@@ -1,0 +1,990 @@
+diff --git a/apps/client/src/house/architecture.ts b/apps/client/src/house/architecture.ts
+index 412e1d4..6afd576 100644
+--- a/apps/client/src/house/architecture.ts
++++ b/apps/client/src/house/architecture.ts
+@@ -10,14 +10,14 @@ import {grounds} from './night'
+ import {bouquet} from './botany'
+ import {floor,wallpaper} from './finish'
+ import {fixture,material as mat} from './light'
+-import {chandelier,spindle,shade,urn,finial,panels,paintings,swag,curtain,trim,rosette,arch,arc,medallion,scroll} from './ornament'
++import {bolection,ogee,bead,gilt,arm,frond,volute,chandelier,spindle,shade,urn,finial,panels,paintings,swag,curtain,trim,rosette,arch,arc,medallion,scroll} from './ornament'
+ import {paint,glow,random} from '../materials'
+ 
+-const {PI,sin,cos}=Math, brass=0xb47c38,gold=0xffce72,honey=0xfaebbd,ink=0x231722,wood=0x482830,oak=0x793f31,dark=0x281923
+-const base=[0x235548,0x77b594,0xbeb892,0x8e3649,0x285462,0x943431,0x57866b,0x2f6572,0x74584c,0x3d66a0,0x584773,0xbab18f,0xb39056,0x386374,0xd07488,0x579388,0xb18656,0x87c7c7]
++const {PI,sin,cos}=Math, brass=0xa67848,gold=0xd7ad70,honey=0xfaebbd,ink=0x231722,wood=0x543829,oak=0x79513a,dark=0x35251d
++const base=[0x235548,0x77b594,0xbeb892,0x8e3649,0x375e61,0x943431,0x57866b,0x3a6263,0x74584c,0x3d66a0,0x584773,0xbab18f,0xb39056,0x345858,0xd07488,0x579388,0xb18656,0x87c7c7]
+ const box=new T.BoxGeometry(),plane=new T.PlaneGeometry(),ball=new T.SphereGeometry(1,10,6),pillar=new T.CylinderGeometry(1,1,1,12),gem=new T.OctahedronGeometry(1)
+-const metals=[brass,gold,0xedba60,0xaf6b2f,0xd26938,0xc4883d,0xffd689]
+-const woods=[oak,wood,dark,ink,0x643531,0x673422,0x954c2c,0x381f1d,0x201921,0x865440,0x936448]
++const metals=[brass,gold,0xb47c38,0xffce72,0xedba60,0xaf6b2f,0xd26938,0xc4883d,0xffd689]
++const woods=[oak,wood,dark,0x482830,0x793f31,0x281923,ink,0x6a4531,0x673422,0x954c2c,0x381f1d,0x201921,0x865440,0x936448]
+ const basic=(map?:T.Texture)=>new T.MeshBasicMaterial({vertexColors:true,map:map||null})
+ const lining=mat();lining.side=T.DoubleSide
+ const solid=mat(),lit=basic(),carving=mat(),furniture=mat()
+@@ -38,8 +38,8 @@ export class Builder{
+   normal.getNormalMatrix(m)
+   color.set(tint)
+   const hex=typeof tint==='number'?tint:tint.getHex()
+-  const kind=material.userData.cut?(hex===0x95dfed?5:hex===0xffedcd?7:8):material.userData.marble?6:metals.includes(hex)?1:woods.includes(hex)?2:hex===0x95dfed?5:
+-   [0x9a2439,0x751834,0x82182b,0x5e1528,0x12767a,0x9e2538].includes(hex)?3:0
++  const kind=material.userData.cut?(hex===0x95dfed?5:hex===0xffedcd?7:8):material.userData.marble?6:metals.includes(hex)?1:woods.includes(hex)?(m.elements[5]>Math.max(Math.hypot(m.elements[0],m.elements[2]),Math.hypot(m.elements[8],m.elements[10]))?2.2:2):hex===0x95dfed?5:
++   [0x751c30,0x5d1125,0x82182b,0x5e1528,0x12767a,0x9e2538].includes(hex)?3:0
+   for(let j=0;j<p.count;j++){
+    tmp.fromBufferAttribute(p,j).applyMatrix4(m);b.p.push(tmp.x,tmp.y,tmp.z)
+    tmp.fromBufferAttribute(n,j).applyNormalMatrix(normal);b.n.push(tmp.x,tmp.y,tmp.z)
+@@ -83,7 +83,7 @@ export function estate(scene:T.Scene){
+  const porcelainRose=new T.MeshStandardMaterial({side:T.DoubleSide,vertexColors:true,roughness:.78,emissive:0x240606})
+  const silver=basic(paint(256,256,c=>{
+   const g=c.createLinearGradient(0,0,200,256)
+-  for(const [t,col] of [[0,'#385b71'],[.32,'#54809a'],[.45,'#90c1ce'],[.46,'#6896a0'],[.57,'#819ca8'],[1,'#293a51']] as const)g.addColorStop(t,col)
++  for(const [t,col] of [[0,'#332823'],[.32,'#54463b'],[.45,'#716759'],[.46,'#726859'],[.57,'#675f56'],[1,'#242222']] as const)g.addColorStop(t,col)
+   c.fillStyle=g;c.fillRect(0,0,256,256)
+  }))
+  const soft=paint(128,128,c=>{glow(c,64,64,64,'#ffaa3f6a');glow(c,64,64,27,'#fff2ac94')})
+@@ -101,9 +101,12 @@ export function estate(scene:T.Scene){
+   const g=new T.Group(),o=center(id),b=new Builder()
+   g.name=rooms[id];g.position.set(o.x,o.y,o.z);groups.push(g);scene.add(g)
+   const tile=mat(floor(id),true);tile.userData.slab=true
+-  tile.userData.marble=[1,4,7,10,13,17].includes(id)
++  tile.userData.marble=[1,2,10,13,17].includes(id)
+   if(id!==4)fixture(id,o.x,o.y+3.82,o.z,id===1?-9.4:id===0?16:10.8)
+-  if(id===4)for(const s of [-1,1])fixture(id,s*2.3,1.51,3,3.5)
++  if(id===4){
++   for(const s of [-1,1])fixture(id,s*2.3,1.51,3,3.5)
++   fixture(id,1.8,6.55,-3.35,-17)
++  }
+   if(id===13)for(const s of [-1,1])fixture(id,s*2.3,6.31,-5,3.2)
+   for(const [x0,z0,x1,z1] of floorParts(id)){
+    const x=(x0+x1)/2,z=(z0+z1)/2,w=x1-x0,d=z1-z0
+@@ -160,6 +163,8 @@ export function estate(scene:T.Scene){
+     flowers.rotation.y=right
+     g.add(flowers)
+     a.scale.y=.9
++    b.item(pillar,p.x-o.x,.037,p.z-o.z,.39,.074,.39,dark)
++    b.item(pillar,p.x-o.x,.084,p.z-o.z,.332,.038,.332,brass)
+    }
+    a.position.set(p.x-o.x,0,p.z-o.z);a.rotation.y=p.turn*PI/2;a.updateMatrixWorld(true)
+    const drawer=drawers.indexOf(p),tray=new Builder(),watch=new Builder(),bedding=new Builder()
+@@ -215,13 +220,15 @@ export function estate(scene:T.Scene){
+     for(let j=0;j<n;j++){
+      const a=s*(edge+len*(j+.5)/n),w=len/n
+      put(a,2.68,.009,w-.012,3.17,1,base[id],plane,paper)
+-     put(a,.61,.012,w-.14,.75,.05,oak)
+-     put(a,.61,.05,w-.21,.68,.042,wood)
+-     put(a,.61,.077,w-.32,.56,.024,0x643531)
+-     put(a,.6,.097,.085,.2,.024,brass,gem)
+-     if(hero.includes(id)){
+-      put(a,.6,.103,.27,.167,.18,brass,medallion)
+-      for(const h of [-1,1])put(a+w*.375*h,.6,.081,.015,.54,.022,brass)
++     // Recessed field with a rubbed gilt inner lip.
++     put(a,.613,.016,w-.118,.724,.03,dark)
++     put(a,.613,.032,1,1,1,oak,bolection(w-.12,.714,ogee))
++     put(a,.613,.068,1,1,1,brass,bolection(w-.292,.542,bead))
++     put(a,.613,.038,w-.35,.48,.024,0x6a4531)
++     // A fine raised border and a cast leaf at each return.
++     put(a,2.677,.011,1,1,1,brass,bolection(w-.178,2.78,bead))
++     for(const u of [-1,1])for(const v of [-1,1]){
++      put(a+u*(w*.5-.18),2.677+v*1.30,.027,.037,.097,.034,brass,frond,carving,-u*v*.78)
+      }
+     }
+     for(const [y,h,d,c] of [[.11,.22,.14,dark],[.215,.035,.155,brass],[1.02,.14,.09,oak],[1.11,.044,.12,gold],[1.16,.04,.086,ink]])
+@@ -231,25 +238,27 @@ export function estate(scene:T.Scene){
+    for(const [y,h,d,c] of [[4.26,.11,.09,brass],[4.37,.14,.15,wood],[4.49,.12,.23,oak],[4.56,.044,.25,gold],[4.65,.14,.32,wood]])
+     put(0,y,d*.479,l*2-.026,h,d,c)
+    for(const s of [-1,1]){
+-    for(const a of gate?[s*(edge+.14),s*(l-.26)]:[s*(l-.26)]){
+-     put(a,2.1,.078,.273,4.18,.155,wood)
+-     for(let j=-2;j<=2;j++)put(a+j*.056,1.95,.144,.028,1.37,.042,j%2?oak:wood,pillar)
+-     for(const [h,w,c] of [[.35,.45,oak],[.43,.413,brass],[.52,.37,wood],[3.27,.36,brass],[3.345,.4,oak],[3.44,.45,gold]])put(a,h,.103,w,.071,.29,c)
+-     put(a,3.747,.178,.144,.21,.11,brass,gem)
+-     put(a,3.747,.2,.111,.139,.14,gold,rosette)
+-     for(const h of [-1,1])put(a+h*.095,2.1,.16,.022,4,.036,brass)
+-     for(const y of [.19,3.52,3.632,4.17])put(a,y,.119,.4,.1,.23,y===3.52?gold:oak)
++    for(const a of gate?[s*(edge+.14),s*(l-.328)]:[s*(l-.328)]){
++     put(a,2.1,.075,.42,4.19,.15,wood)
++     for(const [y,h] of [[.62,.74],[2.24,1.97],[3.84,.49]]){
++      put(a,y,.15,1,1,1,oak,bolection(.377,h,ogee))
++      put(a,y,.173,1,1,1,brass,bolection(.31,h-.066,bead))
++     }
++     for(const [y,h,w,d,c] of [[.101,.21,.555,.267,dark],[.227,.05,.529,.241,oak],[.26,.023,.496,.231,brass],
++      [1.02,.14,.46,.204,oak],[1.112,.038,.523,.239,brass],[1.17,.071,.47,.208,wood],
++      [3.29,.061,.464,.198,oak],[3.353,.071,.524,.215,wood],[3.412,.039,.568,.244,brass],[3.493,.121,.589,.257,oak],[4.153,.105,.47,.215,oak]])
++       put(a,y,d*.481,w,h,d,c)
+     }
+     if(gate&&!occupied(s*(edge+.59),.38)&&!mounts.some(m=>Math.abs(m-s*(edge+.59))<1.9)){
+      const a=s*(edge+.59)
+      fixture(id,o.x+X(a,.53),o.y+2.495,o.z+Z(a,.53),3.55)
+-     put(a,2.24,.092,.195,.45,.084,brass,ball)
++     put(a,2.24,.085,.152,.276,.091,brass,ball)
+      put(a,2.23,.162,.135,.25,.1,wood,ball)
+-     put(a,2.12,.25,.073,.093,.47,brass)
+-     put(a,1.993,.436,.68,.93,.68,brass,urn)
+-     put(a,2.225,.436,.87,1.09,.87,0xffe3a1,shade,hot)
+-     put(a,2.616,.436,.56,.8,.56,brass,finial)
+-     for(const y of [2.305,2.54])put(a,y,.436,.13,.018,.13,brass,pillar)
++     put(a,2.075,0,1,1,1,brass,arm)
++     put(a,2.104,.436,.64,.51,.64,brass,urn)
++     put(a,2.235,.436,.89,1.03,.89,0xffe3a1,shade,hot)
++     put(a,2.682,.436,.38,.42,.38,brass,finial)
++     for(const y of [2.249,2.66])put(a,y,.436,.084,.017,.084,brass,pillar)
+      lamp(g,X(a,.52),2.48,Z(a,.52),1.33)
+     }
+     if(glazed(s*3.83)){
+@@ -285,35 +294,40 @@ export function estate(scene:T.Scene){
+      put(edge*cos(a)+dx*.5,2.818+.82*sin(a)+dy*.5,-.078,Math.hypot(dx,dy)+.004,.042,.171,oak,box,solid,Math.atan2(dy,dx))
+     }
+     put(0,2.816,.012,1,1,1,wood,arch(edge))
+-    put(0,2.816,.056,1,1,1,brass,arc(edge))
+-    put(0,2.965,.061,1,1,.9,oak,arc(edge))
+-    put(0,3.056,.075,1,.99,.69,gold,arc(edge))
+-    put(0,3.8,.174,.17,.31,.139,gold,gem)
+-    put(0,3.8,.295,.117,.181,.041,0x0f4950,gem)
+-    for(const s of [-1,1]){
+-     put(s*(edge-.25),3.875,.11,.244,.26,.32,brass,rosette)
+-     for(let j=0;j<4;j++){
+-      const t=.6+.187*j
+-      put(s*edge*cos(t),2.846+.82*sin(t),.124,.03,.039,.035,gold,ball)
+-     }
++    for(const [y,z,s,t,d,c] of [[2.841,.05,1,1,1.4,wood],[2.925,.066,1.014,1,1.45,oak],
++     [3.009,.11,1.027,.994,.91,wood],[3.067,.115,1.034,.978,.57,brass]]){
++     put(0,y,z,s,t,d,c,arc(edge))
+     }
++    put(0,3.933,.126,.29,.46,.268,wood)
++    put(0,3.916,.264,.21,.346,.044,oak)
++    put(0,3.949,.289,.071,.15,.056,brass,frond)
+    }
+    for(const [j,v] of mirror.entries()){
+     const a=mounts[j],w=v.w
+     put(a,1.85,.193,w,2.94,1,0xffffff,plane,silver)
++    // All relief stays outside the precise scoring rectangle.
++    put(a,1.85,.187,1,1,1,wood,bolection(w+.44,3.38,[[0,-.09],[.012,.05],[.205,.05],[.22,.01]]))
++    put(a,1.85,.235,1,1,1,brass,bolection(w+.37,3.31,gilt))
++    put(a,1.85,.246,1,1,1,gold,bolection(w+.057,2.997,bead))
+     for(const s of [-1,1]){
+-     for(let k=0;k<7;k++)put(a+s*(w/2+.083),.562+k*.424,.262,.048,.132,.031,gold,medallion)
+-     for(const d of [-1,1])put(a+d*(w/2+.069),1.85+s*1.559,.262,.151,.151,.081,gold,rosette)
++     for(const d of [-1,1]){
++      const x=a+s*(w/2+.102),y=1.85+d*1.576
++      put(x,y,.286,.147,.15,.46,brass,rosette)
++      put(x,y,.293,.063,.069,.044,gold,ball)
++      put(x,1.85+d*.986,.282,.48,.34,.45,brass,volute,carving,s*PI/2)
++      put(x-s*.342,y,.286,.46,.36,.42,gold,volute,carving,d===1?0:PI)
++      for(let k=0;k<3;k++)put(x-s*(.093+k*.068),y+d*.048,.313,.048,.156,.074,k===1?gold:brass,frond,carving,s*d*(.61+k*.24))
++     }
++     put(a+s*.37,3.506,.285,.64,.65,.53,brass,volute,carving,s>0?PI*.90:0)
++     put(a+s*.42,3.522,.31,.45,.43,.46,gold,volute,carving,s>0?-.26:PI)
+     }
+-    for(const s of [-1,1]){
+-     put(a+s*(w/2+.103),1.85,.123,.2,3.24,.25,wood)
+-     for(const k of [0,.15])put(a+s*(w/2+k),1.85,.226,.068,3.19,.09,k?brass:gold)
+-     put(a,1.85+s*1.57,.124,w+.37,.2,.25,brass)
+-     put(a,1.85+s*1.475,.24,w,.04,.06,0x85fff5,box,lit)
+-     put(a+s*(w/2+.072),1.85,.264,.095,.21,.095,0x96ffed,gem,lit)
++    for(let k=-4;k<=4;k++){
++     put(a+k*.078,3.645-.036*Math.abs(k),.296,.061,.234-.02*Math.abs(k),.093,k%2?brass:gold,frond,carving,-k*.244)
+     }
+-    for(let k=-3;k<=3;k++)put(a+k*.172,3.58,.126,.147,.37-Math.abs(k)*.073,.09,k===0?0x88ffed:gold,gem,k===0?lit:solid,-k*.26)
++    put(a,3.498,.323,.117,.13,.066,brass,ball)
++    put(a,3.51,.369,.081,.09,.049,gold,ball)
+    }
++   if(id===7&&side===0)continue
+    for(const a of gate?[-(edge+l)/2,(edge+l)/2]:[0]){
+     if(mounts.some(m=>Math.abs(a-m)<2.9)||occupied(a,2)||[2,11,17].includes(id)||(id===5&&side%2===0)||(id===1&&side===0)||(id===10&&side===0))continue
+     if(id===7&&side===2){
+@@ -401,8 +415,8 @@ export function estate(scene:T.Scene){
+    const y=rise*(i+1),z=foot-run*(i+.5)
+    b.item(box,x,y/2,z,w,y,run+.001,wood)
+    b.item(box,x,y-.022,z+.019,w,.05,run+.03,oak)
+-   b.item(box,x,y-.016,z,w*.7,.044,run+.02,0x9a2439)
+-   b.item(box,x,y-rise+.018,z+run/2+.019,w*.694,.022,.029,brass)
++   b.item(box,x,y-.016,z,w*.7,.044,run+.02,0x751c30)
++   b.item(box,x,y-rise+.018,z+run/2+.019,w*.711,.023,.029,brass)
+    for(const sign of [-1,1]){
+     const k=x+sign*w*.294
+     b.item(box,k,y-.08,z+run/2+.019,.015,.16,.011,brass)
+@@ -411,13 +425,13 @@ export function estate(scene:T.Scene){
+     b.item(gem,k-sign*.14,y+.009,z,.052,.009,.095,brass)
+     b.item(box,x+sign*(w*.5-.139),y-.108,z,.253,.28,run+.023,wood)
+    }
+-   b.item(box,x,y-rise/2,z+run/2+.009,w*.7,rise,.01,0x751834)
+-   b.item(box,x,y-.023,z+run/2+.03,w*.73,.022,.021,brass)
++   b.item(box,x,y-rise/2,z+run/2+.009,w*.7,rise,.01,0x5d1125)
++   b.item(box,x,y-.023,z+run/2+.03,w*.71,.014,.015,0x751c30)
+    for(const s of [-1,1]){
+-    b.item(box,x+s*w*.32,y+.007,z,.05,.012,run,gold)
++    b.item(box,x+s*w*.32,y+.007,z,.025,.012,run,brass)
+     if(!(i%2)){
+      const k=x+s*w*.5
+-     b.item(spindle,k,y-.046,z,1,1,1,brass)
++     b.item(spindle,k,y-.046,z,.91,1,.91,oak)
+      b.item(ball,k,y+.48,z,.085,.11,.085,oak)
+      b.item(box,k,y-.152,z,.21,.27,.54,oak)
+     }
+@@ -426,7 +440,7 @@ export function estate(scene:T.Scene){
+   for(const s of [-1,1]){
+    const k=x+s*w*.5
+    b.item(box,k,HEIGHT/2+1,foot-4,.19,.13,Math.hypot(HEIGHT,8)+.1,oak,0,Math.atan2(HEIGHT,8))
+-   b.item(box,k,HEIGHT/2+1.067,foot-4,.14,.028,Math.hypot(HEIGHT,8)+.1,gold,0,Math.atan2(HEIGHT,8))
++   b.item(box,k,HEIGHT/2+1.067,foot-4,.14,.036,Math.hypot(HEIGHT,8)+.1,wood,0,Math.atan2(HEIGHT,8))
+    for(const z of [foot,top]){
+     const y=z===foot?0:HEIGHT
+     b.item(box,k,y+.58,z,.32,1.16,.32,wood)
+@@ -450,7 +464,7 @@ export function estate(scene:T.Scene){
+  }
+  b.finish(stairsGroup)
+  const dust=new T.BufferGeometry(),positions:number[]=[],phases:number[]=[],sizes:number[]=[]
+- for(let k=0;k<2200;k++){
++ for(let k=0;k<1560;k++){
+   positions.push(rand()*48-24,.35+rand()*8.8,rand()*42-21)
+   phases.push(rand()*6.28318)
+   sizes.push(.65+rand()*1.15)
+@@ -477,9 +491,9 @@ export function estate(scene:T.Scene){
+     float nearFade=smoothstep(.75,2.4,dist);
+     float farFade=1.-smoothstep(13.,28.,dist);
+     float twinkle=.62+.38*sin(uTime*1.9+aPhase*3.1);
+-    vAlpha=nearFade*farFade*twinkle*.52;
++    vAlpha=nearFade*farFade*twinkle*.17;
+     vWarm=fract(aPhase*3.7);
+-    gl_PointSize=clamp(aSize*28./max(dist,.5),1.2,7.5);
++    gl_PointSize=clamp(aSize*14./max(dist,.5),1.,4.);
+     gl_Position=projectionMatrix*mv;
+    }`,
+   fragmentShader:`
+diff --git a/apps/client/src/house/finish.ts b/apps/client/src/house/finish.ts
+index 2026859..75b3151 100644
+--- a/apps/client/src/house/finish.ts
++++ b/apps/client/src/house/finish.ts
+@@ -1,6 +1,6 @@
+ import * as T from 'three'
+ import {paint,glow,random} from '../materials'
+-import {center,pieces,fittings,stairs} from '../../../../packages/manor/plan'
++import {facade,center,pieces,fittings,stairs} from '../../../../packages/manor/plan'
+ type Pen=CanvasRenderingContext2D
+ const tau=Math.PI*2
+ const rand=random(1826)
+@@ -23,14 +23,12 @@ function bloom(c:Pen,x:number,y:number,r:number,n:number){
+ export function wallpaper(){
+  return paint(384,768,c=>{
+   const gr=c.createLinearGradient(0,0,0,768)
+-  for(const [k,v] of [[0,'#535052'],[.1,'#aaa6a0'],[.38,'#f1e6db'],[.68,'#ccc3bc'],[1,'#645f58']] as const)gr.addColorStop(k,v)
+-  c.fillStyle=gr;c.fillRect(0,0,384,768);c.strokeStyle='#25151f35'
+-  for(let y=0;y<=768;y+=96)for(let x=(y/96%2)*48;x<=384;x+=96){
+-   c.save();c.translate(x,y);c.scale(.6,1);bloom(c,0,0,37,6);c.restore()
+-   c.beginPath();c.moveTo(x-48,y-96);c.lineTo(x,y);c.lineTo(x+48,y-96);c.stroke()
++  for(const [k,v] of [[0,'#8a7e71'],[.1,'#e1d7c8'],[.42,'#fffaf4'],[.84,'#eee4da'],[1,'#82735f']] as const)gr.addColorStop(k,v)
++  c.fillStyle=gr;c.fillRect(0,0,384,768)
++  // Thin embossed filets, with a quarter-round return at each corner.
++  for(const [x,col,r] of [[15,'#191009a6',4],[18,'#ebbf81a8',2],[22,'#17100c73',2]] as const){
++   c.strokeStyle=col;c.lineWidth=r;c.beginPath();c.roundRect(x,x,384-2*x,768-2*x,20);c.stroke()
+   }
+-  for(const i of [9,15,25])band(c,384,768,i,i===15?'#ffecaba0':'#120e1960',i===9?4:2)
+-  c.strokeStyle='#f3db9590';for(const x of [32,352])for(const y of [32,736])bloom(c,x,y,19,8)
+   grain(c,23)
+  })
+ }
+@@ -68,7 +66,7 @@ function tiles(c:Pen,id:number){
+  }
+ }
+ export function floor(id:number){
+- const o=center(id),marble=[4,7,10,13].includes(id)
++ const o=center(id),marble=[10,13].includes(id)
+  const t=paint(1024,896,c=>{
+   c.fillStyle='#1b141a';c.fillRect(0,0,1024,896)
+   if([1,2,17].includes(id))tiles(c,id)
+@@ -86,20 +84,13 @@ export function floor(id:number){
+     c.save();c.translate(x,y);c.rotate(.7854);c.fillStyle='#be9458';c.fillRect(-4,-4,8,8);c.restore()
+    }
+   }else{
+-   for(let i=0;i<8;i++)for(let j=0;j<7;j++){
+-    c.save();c.translate(i*128+64,j*128+64);if((i+j)%2)c.rotate(Math.PI/2)
+-    for(let n=-64;n<64;n+=16){
+-     c.fillStyle='hsl('+(19+rand()*9)+',37%,'+(22+rand()*15)+'%)';c.fillRect(-63,n,127,15)
+-     for(let a=0;a<15;a++){c.fillStyle=rand()<.5?'#0a04091c':'#eee6b50f';c.fillRect(-64+rand()*64,n+rand()*14,rand()*65,.7)}
+-    }
+-    c.restore()
+-   }
++   // Neutral reserve for the world-space oak shader.
++   c.fillStyle='#fff';c.fillRect(0,0,1024,896)
+   }
+-  for(const i of [23,31,39])band(c,1024,896,i,'#dfa761',i===31?5:1.5)
++  if(marble||id===1||id===17)for(const i of [23,31,39])band(c,1024,896,i,'#c69861',i===31?5:1.5)
+   if(id===1||id===16)marquetry(c,id)
+-  if(![1,2,13,16,17].includes(id)){
+-   const long=id===7||id===4
+-   const w=long?265:id===11?204:542,h=long?896:468
++  if(![1,2,4,7,13,16,17].includes(id)){
++   const w=id===11?204:542,h=468
+    c.save();c.translate(512-w/2,448-h/2)
+    const textile:Record<number,string>={0:'#36482d',3:'#582544',5:'#571d28',6:'#407263',8:'#743626',9:'#1d3560',10:'#463861',11:'#876b54',12:'#a76831',14:'#a44762',15:'#156050'}
+    c.fillStyle=textile[id]||'#84263b';c.fillRect(0,0,w,h)
+@@ -117,31 +108,29 @@ export function floor(id:number){
+     for(let j=0;j<4;j++)bloom(c,j%2?w-82:82,j<2?83:h-83,41,id===14?7:8)
+     c.save();c.translate(w/2,h/2);c.scale(1.38,1)
+     bloom(c,0,0,139,id===14?7:10);c.restore()
+-   }else for(const y of long?[.25,.75]:[.5])bloom(c,w/2,h*y,w*.31,16)
++   }else bloom(c,w/2,h/2,w*.31,16)
+    c.restore()
+   }
+   // Pools of light and contact shade are baked once in room space.
+-  c.globalCompositeOperation='screen'
+-  glow(c,512,426,387,'#ffba612e')
+-  for(const x of [195,820])for(const y of [38,854])glow(c,x,y,160,'#fdb05558')
+-  if(o.x||o.z){
+-   c.save();c.translate(o.x<0?45:o.x>0?985:512,o.z<0?24:o.z>0?872:448)
+-   c.rotate(o.x?(o.x<0?-.38:Math.PI-.38):o.z<0?1.2:-1.95)
+-   const g=c.createLinearGradient(0,0,463,0);g.addColorStop(0,'#76d6ff78');g.addColorStop(1,'#32748200');c.fillStyle=g
+-   for(let i=-3;i<3;i++)c.fillRect(0,i*43,463,38)
+-   c.restore()
+-  }
+-  c.globalCompositeOperation='source-over'
+   for(let k=0;k<4;k++){c.save();c.translate(512,448);c.rotate(k*Math.PI/2)
+    const y=k%2?512:448,g=c.createLinearGradient(0,-y,0,-y+134)
+-   g.addColorStop(0,'#0a0410c9');g.addColorStop(.44,'#0b07132f');g.addColorStop(1,'#13091600');c.fillStyle=g;c.fillRect(-512,-y,1024,134);c.restore()}
++   g.addColorStop(0,'#150c08a5');g.addColorStop(.44,'#170e0b26');g.addColorStop(1,'#13091600');c.fillStyle=g
++   const gap=facade(id,k).edge*64
++   if(gap){
++    c.fillRect(-512,-y,512-gap,134);c.fillRect(gap,-y,512-gap,134)
++    for(const sign of [-1,1])glow(c,sign*gap,-y,57,'#140b0763')
++   }else c.fillRect(-512,-y,1024,134)
++   c.restore()}
+   c.shadowBlur=26;c.shadowColor='#0b0410';c.fillStyle='#0c081b91'
+   for(const p of [...pieces,...fittings,...stairs.map(a=>({x:a.x,y:0,z:a.foot-4,w:a.w,d:8}))])if(p.y===o.y&&Math.abs(p.x-o.x)<8&&Math.abs(p.z-o.z)<7){
+    const x=512+(p.x-o.x)*64,z=448+(p.z-o.z)*64
+-   if('kind' in p&&['fern','palm','basin','globe','armillary','orrery'].includes(String(p.kind))){glow(c,x,z,p.w*50,'#080312ce');continue}
++   if('kind' in p&&p.kind==='fern'){
++    c.save();c.shadowBlur=0;glow(c,x,z,61,'#20140b8f');glow(c,x,z,31,'#120b05ed');c.restore();continue
++   }
++   if('kind' in p&&['palm','basin','globe','armillary','orrery'].includes(String(p.kind))){glow(c,x,z,p.w*50,'#080312ce');continue}
+    c.fillRect(x-p.w*30,z-p.d*30,p.w*60,p.d*60);glow(c,x,z,p.w*54,'#070715a6','transparent',p.d/p.w)
+   }
+-  grain(c,18)
++  grain(c,9)
+  })
+  return t
+ }
+diff --git a/apps/client/src/house/joinery.ts b/apps/client/src/house/joinery.ts
+new file mode 100644
+index 0000000..10d475f
+--- /dev/null
++++ b/apps/client/src/house/joinery.ts
+@@ -0,0 +1,80 @@
++import * as T from 'three'
++import {random} from '../materials'
++
++// Quarter-sawn oak. Each board has an independent cut through the same
++// growth rings. Bake once. RG is surface slope, B is wood value including
++// occlusion at the join, A is linear roughness (no sRGB conversion).
++const size=1536, repeats=3
++function cut(planks:boolean){
++ const side=planks?size:768, data=new Uint8Array(side*side*4),height=new Float32Array(side*side)
++ const rand=random(5246),field=new Float32Array(65536)
++ for(let i=0;i<field.length;i++)field[i]=rand()-.5
++ function noise(x:number,y:number){
++  const i=Math.floor(x),j=Math.floor(y),a=x-i,b=y-j,u=i&255,v=(i+1)&255,h=(j&255)*256,k=((j+1)&255)*256
++  return (field[h+u]*(1-a)+field[h+v]*a)*(1-b)+(field[k+u]*(1-a)+field[k+v]*a)*b
++ }
++ const {abs,min,max,floor,sin,SQRT1_2:q}=Math
++ for(let j=0,i=0;j<side;j++)for(let k=0;k<side;k++,i++){
++  const X=(k+.5)/side,Y=(j+.5)/side
++  let along=X,across=Y,joint=1,seed=0
++  if(planks){
++   const x=X*repeats,y=Y*repeats,dx=x-floor(x)-.5,dy=y-floor(y)-.5
++   const a=abs(dx),b=abs(dy),r=max(a,b),m=min(a,b)
++   seed=77*floor(x)+19*floor(y)
++   // Mitred perimeter, crossed diagonal stiles, inner diamonds and
++   // triangular infill. Joint distances are in units of one panel.
++   if(r>.438){
++    along=a>b?dy:dx;across=r;seed+=a>b?(dx>0?1:2):(dy>0?3:4)
++    joint=min(.5-r,r-.438,(r-m)*q)
++   }else{
++    const s=(a-b)*q,t=(a+b)*q,sign=dx*dy>0?1:-1
++    joint=.438-r
++    if(abs(s)<.044){
++     along=(dx+sign*dy)*q;across=s;seed+=sign>0?5:6
++     joint=min(joint,.044-abs(s))
++     if(sign<0){seed+=dx>0?7:8;joint=min(joint,t-.044)}
++     if(t<.044){along=(dx+dy)*q;across=(dx-dy)*q;seed=77*floor(x)+19*floor(y)+5;joint=min(joint,.044-abs(across))}
++    }else{
++     const wedge=a>b?(dx>0?10:20):(dy>0?30:40)
++     seed+=wedge;along=a>b?dy:dx;across=r
++     joint=min(joint,abs(s)-.044)
++     const line=t-.282
++     if(line>0){
++      along=s;across=t;seed+=sign>0?1:2
++      joint=min(joint,line,abs(line-.071),m)
++      if(line>.071){seed+=3;along=r;across=m}
++     }else{
++      joint=min(joint,-line,abs(r-.274))
++      if(r<.274){seed+=6;along=m;across=r}
++      else{seed+=7;along=r;across=m}
++     }
++    }
++   }
++  }
++  const offset=field[seed*17+301]*122
++  const u=along+offset,v=across+offset
++  const bend=noise(u*3,v*4)*.026+noise(u*8,v*11)*.005
++  const w=v+bend, streak=noise(11*u,224*w),pore=noise(53*u,447*w)
++  const latewood=sin(w*410+noise(4*u,30*w)*5+streak*.8)
++  const grain=.16*noise(u*3,w*38)+.18*streak+.15*pore+.047*latewood+.08*(rand()-.5)
++  const tone=planks?field[seed*3+603]*.31:0
++  const bevel=min(1,max(0,joint)*205), seam=min(1,max(0,joint)*644)
++  const fade=planks?1:min(1,min(X,Y,1-X,1-Y)*16)
++  height[i]=.26*grain*fade-.88*(1-bevel)**2
++  data[i*4+2]=255*(.62+(grain+tone)*fade)*(.41+.41*seam+.18*bevel)
++  data[i*4+3]=255*(.385+.14*field[seed*5+200]+.13*grain*fade+.065*noise(7*u,15*w)+.18*(1-bevel))
++ }
++ for(let y=0,i=0;y<side;y++)for(let x=0;x<side;x++,i++){
++  const dx=height[x===0?i+side-1:i-1]-height[x===side-1?i-side+1:i+1]
++  const dy=height[y===0?i+side*(side-1):i-side]-height[y===side-1?x:i+side]
++  data[i*4]=128+dx*119;data[i*4+1]=128+dy*119
++ }
++ const map=new T.DataTexture(data,side,side)
++ map.generateMipmaps=true;map.magFilter=T.LinearFilter;map.minFilter=T.LinearMipmapLinearFilter
++ map.wrapS=map.wrapT=T.RepeatWrapping;map.anisotropy=8;map.needsUpdate=true
++ return map
++}
++let parquet:T.DataTexture,timber:T.DataTexture
++export function lumber(){
++ return {parquet:parquet??=cut(true),timber:timber??=cut(false)}
++}
+diff --git a/apps/client/src/house/lens.ts b/apps/client/src/house/lens.ts
+index e944698..7b41f7c 100644
+--- a/apps/client/src/house/lens.ts
++++ b/apps/client/src/house/lens.ts
+@@ -98,7 +98,7 @@ void main(){
+  // Velvety separable bloom with warm film halation + golden mirror-catch boost.
+  vec3 haze=texture2D(bloom,vUv).rgb;
+  vec3 halation=mix(vec3(1.03,.97,.92),vec3(1.08,.96,.78),uBank);
+- light+=haze*halation*(.26+uFlash*.16+uSafe*.08);
++ light+=haze*halation*(.18+uFlash*.16+uSafe*.08);
+ 
+  // Subtle silver-gold shutter pulse on catch (clamped so it never whites out).
+  float flashAmp=uFlash*(1.-.45*uReduced);
+@@ -109,13 +109,14 @@ void main(){
+  light+=vec3(.04,.11,.12)*uSafe*(.35+smoothstep(.06,.38,edge));
+ 
+  // Filmic ACES shoulder in linear light (single tone curve).
+- light*=.935;
++ light*=.92;
+  vec3 c=clamp((light*(2.51*light+.03))/(light*(2.43*light+.59)+.14),0.,1.);
+ 
+  // Split-tone film grade: deep velvet cool shadows, subtly warm highlights.
+  float luma=dot(c,vec3(.2126,.7152,.0722));
+- c+=vec3(.004,.009,.018)*pow(1.-c,vec3(3.2));
+- c*=mix(vec3(.97,.99,1.02),vec3(1.035,1.005,.965),smoothstep(.25,.85,luma));
++ c+=vec3(.005,.005,.0045)*pow(1.-c,vec3(3.2));
++ c=mix(vec3(luma),c,.91);
++ c*=mix(vec3(.99,1.,1.01),vec3(1.025,1.005,.985),smoothstep(.25,.85,luma));
+ 
+  // Fading desaturation + subtle crimson-plum pulse at screen periphery.
+  if(uFading>.001){
+@@ -132,7 +133,7 @@ void main(){
+  // Ultra-fine dynamic 35mm film grain (off in reduced motion).
+  if(uReduced<.5){
+   float n=hash(floor(gl_FragCoord.xy)+fract(uTime*17.3)*127.)-.5;
+-  c+=n*(.015+uFading*.016);
++  c+=n*(.003+uFading*.005);
+  }
+ 
+  gl_FragColor=vec4(clamp(c,0.,1.),1.);
+diff --git a/apps/client/src/house/light.ts b/apps/client/src/house/light.ts
+index 075f79a..53e4f99 100644
+--- a/apps/client/src/house/light.ts
++++ b/apps/client/src/house/light.ts
+@@ -1,3 +1,4 @@
++import {lumber} from './joinery'
+ import * as T from 'three'
+ import {random} from '../materials'
+ import {Reflector} from 'three/examples/jsm/objects/Reflector.js'
+@@ -29,6 +30,9 @@ varying vec3 vWorld;
+ varying float vKind;
+ uniform sampler2D uSites;
+ uniform sampler2D uNoise;
++uniform sampler2D uOak;
++uniform sampler2D uWalnut;
++uniform samplerCube uRoom;
+ uniform sampler2D uFloor;
+ uniform mat4 uProjection;
+ uniform float uLevel;
+@@ -51,47 +55,55 @@ float wood=1.-step(.45,abs(vKind-2.));
+ float velvet=1.-step(.45,abs(vKind-3.));
+ float roc=1.-step(.45,abs(vKind-4.));
+ float crystal=1.-step(.45,abs(vKind-5.));
+-float albedo=1.;
+-float spec=.014;
+-vec3 base=diffuseColor.rgb;
++ float rough=.61;
++ float spec=.012;
++ vec3 base=diffuseColor.rgb;
++ float grazing=pow(clamp(1.-nv,0.,1.),3.);
+ #ifdef SLAB
+- float marble=step(.5,vKind-5.0);
++ float marble=step(5.5,vKind);
+  float rowIdForFloor=floor((vWorld.x+24.)/16.)+3.*floor((vWorld.z+21.)/14.)+9.*step(4.,vWorld.y);
+  vec2 uvDist=abs(vMapUv-.5);
+- float rug=step(uvDist.x,.262)*step(uvDist.y,.259);
+- if(rowIdForFloor==4.||rowIdForFloor==7.)rug=step(uvDist.x,.1295);
+- if(rowIdForFloor==11.)rug=step(uvDist.x,.100)*step(uvDist.y,.26);
+- if(rowIdForFloor==1.||rowIdForFloor==2.||rowIdForFloor==13.||rowIdForFloor>=16.)rug=0.;
+- rug=clamp(rug,0.,1.);
+- float geode=fbm(st*1.65);
+- float vein=1.-smoothstep(.0,.036+fwidth(geode),abs(geode-.46));
+- albedo*=.68;
+- albedo+=marble*(1.-rug)*(.32*tooth+vein*.25);
+- spec=mix(.076,.26,marble)*(1.-.96*rug);
+- if(rowIdForFloor==16.)spec=.184;
+- base=mix(base,base*vec3(.8,.87,.95),marble);
++ float rug=step(uvDist.x,.265)*step(uvDist.y,.261);
++ if(rowIdForFloor==11.)rug=step(uvDist.x,.1)*step(uvDist.y,.261);
++ if(rowIdForFloor==1.||rowIdForFloor==2.||rowIdForFloor==4.||rowIdForFloor==7.||rowIdForFloor==13.||rowIdForFloor>=16.)rug=0.;
++ if(marble<.5 && rug<.5){
++  // A diagonal panel spans 1.6 metres. Rotate its slopes back to world axes.
++  vec2 uv=vec2(st.x+st.y,st.y-st.x)*.70710678/4.8;
++  vec4 board=texture2D(uOak,uv);
++  vec2 slope=board.rg-.502;
++  N=normalize(N+vec3(slope.x-slope.y,0.,slope.x+slope.y)*.48);
++  float value=board.b/.62;
++  base*=vec3(.195,.076,.032)*pow(value,2.18)*(.87+.26*tooth);
++  rough=board.a*.91;
++  spec=.074*(1.5-rough*1.55)*smoothstep(.13,.54,board.b);
++ }else{
++  float geode=fbm(st*1.65);
++  float vein=1.-smoothstep(.0,.036+fwidth(geode),abs(geode-.46));
++  base*=.64+marble*(1.-rug)*(.28*tooth+vein*.19);
++  rough=mix(.27,.85,rug);
++  spec=mix(.145,.002,rug);
++ }
+  velvet=rug;
+ #else
+  if(wood>.5){
+-  vec2 w=st.yx;
+-  if(abs(N.y)>.59||abs(N.y)<.01&&mod(st.y,1.)<.22) w=w.yx;
+-  float k=fbm(w*vec2(2.4,13.5));
+-  albedo*=.59+.7*k+.094*cos(210.*w.y+k*27.+tooth*2.);
+-  spec=.064;
++  bool vertical=vKind>2.1&&abs(N.y)<.59;
++  vec4 board=texture2D(uWalnut,(vertical?st.yx:st)*vec2(.57,1.14));
++  vec2 slope=(vertical?board.gr:board.rg)-.502;
++  vec3 tangent=abs(N.x)>.66?vec3(0,0,1):vec3(1,0,0);
++  N=normalize(N+.38*(slope.x*tangent+slope.y*(abs(N.y)>.59?vec3(0,0,1):vec3(0,1,0))));
++  base*=pow(board.b/.62,1.65)*(.93+tooth*.23);
++  rough=board.a+.06;spec=.025;
+  }
+  if(brass>.5){
+-  base*=vec3(1.1,1.14,1.1);spec=.36;
+-  albedo*=1.+tooth*.46;
++  rough=.33+tooth*.21;spec=.42;
++  base*=.62+tooth*.41;
+  }
+- if(roc>.5)albedo+=.33*tooth;
+- if(crystal>.5)spec=.94;
++ if(crystal>.5){spec=.8;rough=.23;}
+ #endif
+- albedo+=fleck.x*(.11+velvet*.23)+tooth*.155;
+- base*=max(.1,albedo);
+- float grazing=pow(1.-nv,3.);
+- N=normalize(N+fleck*(.019+.025*wood+.023*velvet));
++ base*=1.+fleck.x*(.07+velvet*.23)+tooth*.12;
++ N=normalize(N+fleck*(.011+.023*velvet+.011*brass));
+  vec3 R=reflect(-V,N);
+- vec3 specCol=mix(vec3(1.),base,brass*.85);
++ vec3 specCol=mix(vec3(1.),vec3(1.,.65,.3),brass);
+  vec3 pools=vec3(0.),shine=vec3(0.);
+  vec3 anchor=floor((vWorld+vec3(8.,.0,7.))/vec3(16.,4.8,14.));
+  float row=clamp(anchor.x+1.,0.,2.)+3.*clamp(anchor.z+1.,0.,2.)+9.*clamp(anchor.y,0.,1.);
+@@ -99,6 +111,7 @@ vec3 base=diffuseColor.rgb;
+  row=rowIdForFloor;
+  #endif
+  if(abs(vWorld.x)<8.&&abs(vWorld.z)<7.&&vWorld.y>4.58&&vWorld.y<4.797)row=4.;
++ float a2=pow(rough,4.);
+  for(int i=0;i<18;i++){
+   vec4 lamp=texelFetch(uSites,ivec2(i,int(row)),0);
+   if(abs(lamp.w)<.001)break;
+@@ -106,37 +119,52 @@ vec3 base=diffuseColor.rgb;
+   float d=dot(delta,delta);
+   vec3 L=delta*inversesqrt(.00001+d);
+   float moon=step(lamp.w,0.);
+-  float light=abs(lamp.w)/(d+.4+1.5*moon);
++  float light=abs(lamp.w)/(d+.43+1.5*moon);
+   if(uTime>0.&&moon<.5){
+-   float flick=1.+.048*sin(uTime*4.7+lamp.x*2.3+lamp.z*1.9)+.028*sin(uTime*8.9+lamp.y*5.1)+.016*cos(uTime*13.7+lamp.x*4.1);
+-   light*=flick;
++   light*=1.+.033*sin(uTime*4.7+lamp.x*2.3+lamp.z*1.9)+.012*sin(uTime*8.9+lamp.y*5.1);
++  }
++  bool sconce=abs(lamp.w-3.55)<.01;
++  if(sconce){
++   // White glass through the centre with larger pools above and below.
++   float aperture=smoothstep(.27,.94,abs(L.y));
++   light*=.52+1.08*aperture;
+   }
+   if(i==0&&(isLamp>.5||crystal>.5))light*=.013;
+   if(i==0&&vWorld.y>4.55&&vWorld.y<4.797)light*=.23;
+   light*=1.-smoothstep(28.,105.,d);
+-  vec3 paint=mix(vec3(1.,.496,.187),vec3(.241,.68,1.),moon)*light;
++  vec3 paint=mix(vec3(1.,.627,.354),vec3(.48,.72,1.),moon)*light;
+   float ndl=max(dot(N,L),.0);
+-  pools+=paint*(ndl*.74+.15);
+-  float power=mix(41.,105.,brass)+crystal*55.;
+-  float hotspot=pow(max(.0,dot(R,L)),power*.36);
+-  shine+=paint*hotspot*(1.6+brass*3.0+crystal*3.);
++  pools+=paint*(ndl*.68+.096);
++  // GGX with a finite emitter radius to bound near-field highlights.
++  float nh=max(0.,dot(N,normalize(V+L)));
++  float alpha=min(1.,a2+.036/(1.+d));
++  float den=nh*nh*(alpha-1.)+1.;
++  float D=alpha/(3.14159*den*den);
++  float k=.125*(rough+1.)*(rough+1.);
++  float G=ndl/(mix(ndl,1.,k)*mix(nv,1.,k));
++  shine+=paint*min(5.,.155*D*G);
+  }
+  float ceiling=mod(max(vWorld.y,.0)+.002,4.8);
+  float seam=1.-smoothstep(0.,.58,ceiling);
+-
+- float occlusion=(1.-seam*.44*(1.-abs(N.y)))*(1.-smoothstep(4.07,4.8,ceiling)*.36);
++ float occlusion=(1.-seam*.51*(1.-abs(N.y)))*(1.-smoothstep(4.07,4.8,ceiling)*.44);
+  float form=clamp(.56+dot(N,vec3(.22,.39,-.23)),.12,1.);
+- vec3 fill=vec3(.087,.185,.268)*form+vec3(.07,.045,.03);
++ vec3 fill=vec3(.097,.151,.185)*form+vec3(.058,.041,.029);
+  vec3 surface=base*(pools+fill)*occlusion;
+- float gleam=pow(max(0.,dot(R,normalize(vec3(.22,.38,-.75)))),12.);
+- float band=smoothstep(.36,.42,R.y)*(1.-smoothstep(.56,.62,R.y));
+- vec3 env=vec3(.117,.193,.27)*(.27+.73*max(R.y,0.))+vec3(.98,.69,.42)*(band+.04)+vec3(.29,.52,.85)*gleam;
+- surface+=specCol*spec*(shine+env*(brass+crystal+grazing));
+- surface+=base*velvet*(.5+tooth)*grazing;
+- surface+=crystal*(env*1.8+vec3(.06,.17,.2));
++ vec3 env=textureLod(uRoom,R,rough*5.2).rgb;
++ #ifdef SLAB
++ // The elongated image of a wall light breaks up on the worn finish.
++ if(marble<.5&&rug<.5)shine*=vec3(2.65,2.15,1.72);
++ #endif
++ surface+=specCol*spec*(shine+env*(brass*1.65+crystal+grazing*.6))*occlusion;
++ surface+=base*velvet*(.32+tooth*.3)*grazing;
++ surface+=crystal*(env*1.65+vec3(.05,.085,.12));
+  if(vKind>7.5)surface=surface*.74+base*(env+.14)*1.4;
+  if(vKind>6.5&&vKind<7.5)surface=surface*.36+vec3(.7,.418,.23);
+- outgoingLight=surface+outgoingLight*(.195+.087*brass);
++ #ifdef SLAB
++ outgoingLight=surface+outgoingLight*mix(vec3(.082,.057,.042),vec3(.112),max(marble,rug));
++ #else
++ outgoingLight=surface+outgoingLight*(.112+.03*brass);
++ #endif
+  #if NUM_DIR_LIGHT_SHADOWS > 0
+  if(receiveShadow){
+   DirectionalLightShadow s=directionalLightShadows[0];
+@@ -147,20 +175,32 @@ vec3 base=diffuseColor.rgb;
+ #ifdef SLAB
+  if(abs(vWorld.y-uLevel)<.03 && spec>.02){
+   vec4 uvp=uProjection*vec4(vWorld,1.);
+-  vec2 uvf=uvp.xy/uvp.w+fleck.xy*.004+tooth*.003;
+-  float spread=.002+.007*nv;
++  vec2 uvf=uvp.xy/uvp.w+fleck.xy*.002+tooth*.008+N.xz*.11;
++  float spread=.002+rough*rough*(.032+.078*nv);
+   vec3 sum=texture2D(uFloor,uvf).rgb*2.;
+   for(int i=0;i<6;i++){
+    float a=float(i)*2.4;sum+=texture2D(uFloor,uvf+vec2(cos(a),sin(a)*2.)*spread).rgb;
+   }
+-  outgoingLight+=min(sum/8.,vec3(2.1))*spec*(.49+1.9*grazing);
++  outgoingLight+=min(sum/8.,vec3(2.1))*spec*(.34+1.7*grazing);
+  }
+ #endif
+ `
++// Capture the actual entrance, stair and chandelier once, before guests
++// arrive. No reflective cameras are on the architecture layer during capture.
++const probe={value:null as T.CubeTexture|null}
++export function captureBrass(gl:T.WebGLRenderer,scene:T.Scene){
++ const target=new T.WebGLCubeRenderTarget(128,{type:T.HalfFloatType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
++ const camera=new T.CubeCamera(.08,23,target)
++ camera.position.set(0,1.95,12)
++ probe.value=null
++ camera.update(gl,scene)
++ probe.value=target.texture
++}
+ export function material(map?:T.Texture,slab=false){
+  const m=new T.MeshPhongMaterial({map:map||null,vertexColors:true,specular:0x16191a,shininess:40})
+  m.onBeforeCompile=s=>{
+-  Object.assign(s.uniforms,{uNoise:{value:grain},uSites:{value:lights},uProjection:reflected,uLevel:ground,uFloor:polish,uTime:lightClock})
++  const {parquet,timber}=lumber()
++  Object.assign(s.uniforms,{uOak:{value:parquet},uWalnut:{value:timber},uRoom:probe,uNoise:{value:grain},uSites:{value:lights},uProjection:reflected,uLevel:ground,uFloor:polish,uTime:lightClock})
+   s.vertexShader='attribute float kind; varying float vKind; varying vec3 vWorld; varying vec3 vRoom;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvRoom=position;vWorld=(modelMatrix*vec4(position,1.)).xyz;vKind=kind;')
+   s.fragmentShader=(slab?'#define SLAB 1\n':'')+header+s.fragmentShader.replace('#include <opaque_fragment>',finish+'\n#include <opaque_fragment>')
+  }
+diff --git a/apps/client/src/house/miniature.ts b/apps/client/src/house/miniature.ts
+new file mode 100644
+index 0000000..411329a
+--- /dev/null
++++ b/apps/client/src/house/miniature.ts
+@@ -0,0 +1,42 @@
++import * as T from 'three'
++
++// Render once per change of player, using the actual coat and mask. This
++// never reparents the live actor or changes visibility in a scoring mirror.
++export function miniature(gl:T.WebGLRenderer,actor:T.Group,out:HTMLCanvasElement){
++ const scene=new T.Scene(),model=actor.clone()
++ model.position.set(0,0,0);model.rotation.set(0,-.17,0);model.visible=true
++ model.traverse(o=>o.layers.set(0))
++ const camera=new T.OrthographicCamera(-.408,.408,.50,-.50,.05,6)
++ camera.position.set(0,1.39,3);camera.lookAt(0,1.24,0)
++ const key=new T.DirectionalLight(0xffe3b6,2.3)
++ key.position.set(-2,4,2)
++ scene.add(model,key,new T.HemisphereLight(0xfff5e6,0xdd9363,1.85))
++ scene.background=new T.Color(0x614338)
++ const w=out.width,h=out.height,rt=new T.WebGLRenderTarget(w,h,{samples:2})
++ rt.texture.colorSpace=T.SRGBColorSpace
++ const previous=gl.getRenderTarget()
++ gl.setRenderTarget(rt);gl.render(scene,camera);gl.setRenderTarget(previous)
++ const data=new Uint8Array(w*h*4)
++ gl.readRenderTargetPixels(rt,0,0,w,h,data)
++ const c=out.getContext('2d')!,img=c.createImageData(w,h)
++ for(let y=0;y<h;y++)img.data.set(data.subarray(y*w*4,(y+1)*w*4),(h-1-y)*w*4)
++ c.putImageData(img,0,0)
++ rt.dispose()
++}
++export const frame=`<canvas id="miniature" width="164" height="200" aria-hidden="true"></canvas>
++<svg class="gilt" viewBox="0 0 100 124" aria-hidden="true">
++ <defs>
++  <linearGradient id="ormolu" x2="0.35" y2="1">
++   <stop stop-color="#754024"/><stop offset=".17" stop-color="#ffe0a1"/><stop offset=".39" stop-color="#986030"/>
++   <stop offset=".64" stop-color="#f9cc82"/><stop offset=".83" stop-color="#754523"/><stop offset="1" stop-color="#edb868"/>
++  </linearGradient>
++  <g id="crestLeaf" fill="url(#ormolu)" stroke="#5b361c" stroke-width=".75">
++   <path d="M50 14Q40 12 34 17Q25 18 25 12C25 6 33 8 32 12Q28 9 28 13Q29 15 35 11Q42 7 50 14ZM48 13Q37 11 37 4Q44 5 48 13"/>
++   <path d="M50 15Q42 10 50 0Q58 10 50 15Z"/>
++  </g>
++ </defs>
++ <ellipse cx="50" cy="62" rx="42" ry="51" fill="none" stroke="url(#ormolu)" stroke-width="5"/>
++ <ellipse cx="50" cy="62" rx="45" ry="54" fill="none" stroke="#e3b26a" stroke-dasharray="1.3 2.4" stroke-width="1.8"/>
++ <use href="#crestLeaf"/><use href="#crestLeaf" transform="translate(100 0) scale(-1 1)"/>
++ <use href="#crestLeaf" transform="rotate(180 50 62)"/><use href="#crestLeaf" transform="translate(0 124) scale(1 -1)"/>
++</svg>`
+diff --git a/apps/client/src/house/ornament.ts b/apps/client/src/house/ornament.ts
+index 9686262..a65ceb5 100644
+--- a/apps/client/src/house/ornament.ts
++++ b/apps/client/src/house/ornament.ts
+@@ -79,3 +79,41 @@ export function arc(w:number){
+  const pts=Array.from({length:37},(_,i)=>new T.Vector3(cos(i*PI/36)*w,.82*sin(i*PI/36),0))
+  return new T.TubeGeometry(new T.CatmullRomCurve3(pts),42,.062,8,false)
+ }
++
++// Sweep a moulding around four mitred corners. Independent faces preserve
++// sharp arrises and give even a very narrow fillet its own grazing highlight.
++const mouldings=new Map<string,T.BufferGeometry>()
++export function bolection(w:number,h:number,profile:number[][]){
++ const key=[w,h,...profile.flat()].join(':')
++ const saved=mouldings.get(key)
++ if(saved)return saved
++ const pts:number[]=[],g=new T.BufferGeometry()
++ const at=(i:number,j:number)=>{
++  const [d,z]=profile[i]
++  return [(j%4===0||j%4===3?-1:1)*(w/2-d),(j%4<2?-1:1)*(h/2-d),z]
++ }
++ for(let i=1;i<profile.length;i++)for(let j=0;j<4;j++){
++  const a=at(i-1,j),b=at(i-1,j+1),c=at(i,j+1),d=at(i,j)
++  pts.push(...a,...b,...c,...a,...c,...d)
++ }
++ g.setAttribute('position',new T.Float32BufferAttribute(pts,3));g.computeVertexNormals()
++ mouldings.set(key,g)
++ return g
++}
++export const ogee=[[0,0],[.015,.019],[.032,.022],[.044,.012],[.056,.013],[.085,.037],[.105,.039],[.123,.014]]
++export const bead=[[0,0],[.005,.008],[.014,.009],[.021,.002]]
++export const gilt=[[0,0],[.015,.035],[.038,.046],[.064,.018],[.079,.016],[.11,.042],[.134,.044],[.154,.01]]
++export const arm=new T.TubeGeometry(new T.CatmullRomCurve3([[0,0,.14],[0,-.083,.23],[0,-.09,.33],[0,-.04,.405],[0,.05,.436]].map(([x,y,z])=>new T.Vector3(x,y,z))),14,.029,8)
++export const frond=(()=>{
++ const g=new T.PlaneGeometry(1,1,6,12),p=g.attributes.position
++ for(let j=0;j<p.count;j++){
++  const t=p.getY(j)+.5,u=p.getX(j)*2
++  const w=Math.pow(sin(PI*t),.76)*(.69+.29*t)*(.91+.09*cos(t*6*PI))
++  p.setXYZ(j,u*w,2*t-1,.36*sin(t*PI)+w*(1-Math.abs(u))*.52+.24*t*t)
++ }
++ g.computeVertexNormals()
++ return g
++})()
++export const volute=new T.TubeGeometry(new T.CatmullRomCurve3([
++ [-.72,-.22],[-.44,-.16],[-.12,.18],[.23,.37],[.51,.34],[.62,.13],[.53,-.05],[.33,-.035],[.32,.09]
++].map(([x,y])=>new T.Vector3(x,y,0))),26,.052,6)
+diff --git a/apps/client/src/house/play.ts b/apps/client/src/house/play.ts
+index 4982237..7ea41ae 100644
+--- a/apps/client/src/house/play.ts
++++ b/apps/client/src/house/play.ts
+@@ -1,3 +1,4 @@
++import {frame as portraitFrame} from './miniature'
+ import './style.css'
+ import {View} from './view'
+ import {ManorLink} from '../online/manor'
+@@ -38,7 +39,7 @@ export function installHouse(sound:Sound,opts:Options,apply:()=>void,legacy:()=>
+  '<div id="statusBar"><div id="notices" role="status"></div><div id="warning"></div><div id="instruction"></div></div>'+
+  '<div id="floorplan" hidden><div id="fpTitle"></div><canvas width="840" height="735" id="fp"></canvas><div>◆ You &nbsp; · &nbsp; Turquoise mirrors &nbsp; · &nbsp; Gold stairs &amp; watches &nbsp; · &nbsp; M to close</div></div>'+
+  '<div id="ranking" hidden></div><div id="arrival" hidden></div>'
+- holder.insertAdjacentHTML('beforeend','<div id="roundClock" hidden></div><div id="fadeDial" hidden><span id="charge">30</span><svg viewBox="0 0 100 100"><path d="M17 10L28 34 21 42 42 60 20 82M28 34L43 28 46 21M42 60L36 78 48 96M82 12L75 34 64 38 69 57 57 70 72 88M69 57L92 50"/></svg></div><div id="prompt" hidden></div><section id="results" hidden><div><small id="resultHeading"></small><h2 id="victor"></h2><div id="podium"></div><p id="myResult"></p><div id="nextBar"><i></i></div><b id="nextRound"></b></div></section>')
++ holder.insertAdjacentHTML('beforeend','<div id="roundClock" hidden></div><div id="fadeDial" hidden>'+portraitFrame+'<span id="charge">30</span><svg class="cracks" viewBox="0 0 100 100"><path d="M17 10L28 34 21 42 42 60 20 82M28 34L43 28 46 21M42 60L36 78 48 96M82 12L75 34 64 38 69 57 57 70 72 88M69 57L92 50"/></svg></div><div id="prompt" hidden></div><section id="results" hidden><div><small id="resultHeading"></small><h2 id="victor"></h2><div id="podium"></div><p id="myResult"></p><div id="nextBar"><i></i></div><b id="nextRound"></b></div></section>')
+  const panel=document.createElement('dialog')
+  panel.id='houseDialog';panel.setAttribute('aria-labelledby','houseHeading');document.body.append(panel)
+  const canvas=$<HTMLCanvasElement>('houseview')
+@@ -96,7 +97,7 @@ export function installHouse(sound:Sound,opts:Options,apply:()=>void,legacy:()=>
+   if(!active||panel.open)return
+   modal('pause',link?'Inside the manor':'Paused',
+    (link?'<p>Play continues while this menu is open.</p><input id="houseURL" aria-label="Invitation" readonly>'+button('copy','Copy invitation'):'')+
+-   '<p><b>WASD</b> move · <b>Shift</b> run · Mouse or <b>← →</b> turn<br>Wheel zooms · <b>M</b> map · Hold <b>Tab</b> for standings</p>'+
++   '<p><b>WASD</b> move · <b>Shift</b> run · Mouse or <b>← →</b> turn<br><b>V</b> camera · Wheel zooms · <b>M</b> map · Hold <b>Tab</b> for standings</p>'+
+    (touring()?'<label>Visit a room<select id="visit">'+rooms.map((v,i)=>'<option value="'+i+'" '+(roomId(pos!.x,pos!.y,pos!.z)===i?'selected':'')+'>'+v+'</option>').join('')+'</select></label>'+button('visit','Visit selected room'):
+    '<p>Most points in 3 minutes wins. Stop and hold click or <b>Space</b> for 0.6s. Direct +1, mirror +3. Catch someone within 30s or fade, lose up to 2 points and respawn. Mirror catches restore 40s. <b>E</b> use · <b>J</b> jump.</p>')+
+    '<label>Camera speed<input id="speed" type="range" min=".3" max="2" step=".1" value="'+sensitivity+'"></label>'+
+@@ -206,6 +207,7 @@ export function installHouse(sound:Sound,opts:Options,apply:()=>void,legacy:()=>
+   if(e.code==='Escape'||e.code==='KeyP'){if(mapOpen){mapOpen=false;$('floorplan').hidden=true}else pause();return}
+   if(['Tab','Space','ArrowDown','ArrowUp','ArrowRight','ArrowLeft'].includes(e.code))e.preventDefault()
+   if(e.repeat)return
++  if(e.code==='KeyV'&&view)view.firstPerson=!view.firstPerson
+   if(e.code==='KeyE')use=true
+   if(e.code==='KeyJ')jumpBuffer=4
+   if(touring()&&(e.code==='BracketLeft'||e.code==='BracketRight')){
+diff --git a/apps/client/src/house/style.css b/apps/client/src/house/style.css
+index 76b2686..a810604 100644
+--- a/apps/client/src/house/style.css
++++ b/apps/client/src/house/style.css
+@@ -1,7 +1,7 @@
+ #manor,#houseview,#ambience,#arrival{position:fixed;inset:0;width:100%;height:100%}
+ #manor{isolation:isolate;font:500 clamp(14px,1.3vw,22px) 'Alegreya Sans',sans-serif;color:#fff4d7;text-shadow:0 2px 4px #000,0 0 10px #100616}
+ #houseview{outline:none;cursor:crosshair}
+-#ambience{pointer-events:none;background:linear-gradient(0deg,#060817cf,transparent 14%,transparent 81%,#06071593),radial-gradient(ellipse,transparent 55%,#07081c30 83%,#0804188c)}
++#ambience{pointer-events:none;background:linear-gradient(0deg,#100902a6,transparent 14%,transparent 81%,#0c080550),radial-gradient(ellipse,transparent 55%,#0d070316 83%,#10090648)}
+ #manor.danger #ambience{box-shadow:0 0 9vh #ff3928ab inset}
+ #north,#guest,#houseTools,#statusBar,#mark,#bead,#floorplan,#ranking,#dangerArc,#catchFeed,#scorePop{position:absolute;pointer-events:none}
+ #north{top:3.7vh;text-align:center;left:50%;transform:translateX(-50%)}
+@@ -56,16 +56,20 @@
+ #roundClock,#prompt{left:50%;transform:translateX(-50%);background:linear-gradient(90deg,#091c24ad,#08222af0,#091c24ad);border-block:1px solid #e5b763a6;color:#ffdf9a;font-weight:700;text-align:center;padding:.35em 1.27em}
+ #roundClock{top:calc(3.7vh + 3.1em);white-space:pre;font-variant-numeric:tabular-nums;letter-spacing:.14em;font-size:.89em}
+ #prompt{bottom:16%;border-radius:3px;max-width:92vw;width:max-content;letter-spacing:.04em}
+-#fadeDial{--aqua:#89eee0;top:3vh;right:calc(3vw + 3.1em);display:grid;place-items:center;width:3.58em;height:4.16em;border-radius:50%;border:1px solid #f0c382;background:conic-gradient(var(--aqua) var(--life),#08141a99 0);box-shadow:0 0 0 3px #311d10bf,0 0 0 4px #bb8e52}
+-#fadeDial:before{content:"";position:absolute;inset:4px;background:radial-gradient(ellipse at 32% 19%,#447d85,#132b39 59%,#04151e);border-radius:50%}
+-#fadeDial:after{content:"REFLECTION";position:absolute;top:113%;font-size:.63em;font-weight:700;letter-spacing:.12em}
+-#fadeDial.bonus{--aqua:#ffe197}
+-#charge{position:relative;font-weight:700;font-size:1.16em;font-variant-numeric:tabular-nums}
+-#fadeDial svg{position:absolute;width:91%;height:94%;fill:none;stroke:#fbc9b6;stroke-width:1.6;display:none}
+-.fading #fadeDial svg{display:block}
++#fadeDial{--aqua:#eecd8b;top:5.9vh;right:calc(3vw + 3.45em);display:grid;place-items:center;width:4.36em;height:5.4em;border-radius:50%;background:conic-gradient(var(--aqua) var(--life),#23160f 0);box-shadow:0 4px 16px #0a0604}
++#miniature{width:92%;height:93%;border-radius:50%;filter:saturate(.77) sepia(.16)}
++#fadeDial:before{content:"";position:absolute;inset:4%;border-radius:50%;z-index:1;background:linear-gradient(122deg,#ffedca66,transparent 41%);box-shadow:inset 0 0 11px #261006a1}
++#fadeDial .gilt{position:absolute;width:122%;height:123%;filter:drop-shadow(1px 1px 1px #180c01)}
++#fadeDial.bonus{--aqua:#89eee0}
++#charge{position:absolute;top:119%;white-space:nowrap;color:#fff0ca;font-size:.82em;letter-spacing:.055em;font-weight:700;font-variant-numeric:tabular-nums}
++#charge:before{content:"GLASS · ";font-size:.87em}
++.fading #charge:before{content:"FADING · "}
++#fadeDial .cracks{position:absolute;width:91%;height:94%;fill:none;stroke:#ffe0ce;stroke-width:1.45;display:none}
++.fading #fadeDial .cracks{display:block}
+ .fading #fadeDial{--aqua:#ff8f78}
+-.fading #fadeDial:before,.fading #prompt{background:#682333eb;color:#ffe7d5}
+-.fading #ambience{box-shadow:inset 0 0 10vh #c62b47a8}
++.fading #miniature{filter:saturate(.28) sepia(.32) brightness(1.2)}
++.fading #prompt{background:#682333eb;color:#ffe7d5}
++.fading #ambience{box-shadow:inset 0 0 10vh #c62b4763}
+ #results{inset:0;display:grid;place-items:center;background:radial-gradient(#0b2437b8,#030915eb);backdrop-filter:blur(4px);z-index:4}
+ #results>div{width:min(92vw,33em);text-align:center;background:linear-gradient(155deg,#103038f5,#051521fc);border:1px solid #d9a75f;outline:1px solid #c6a46e88;outline-offset:-8px;padding:2.2em 2.4em;box-shadow:0 24px 80px #02060ee0;animation:podiumIn .38s cubic-bezier(.16,.84,.28,1)}
+ @keyframes podiumIn{0%{opacity:0;transform:translateY(14px) scale(.97)}100%{opacity:1;transform:none}}
+@@ -79,5 +83,5 @@
+ #nextBar>i{display:block;height:100%;background:linear-gradient(90deg,#7ff0df,#ffd67a);width:var(--next,100%);transition:width .2s linear}
+ #nextRound{color:#97efdc;letter-spacing:.08em;font-size:.94em}
+ body.reduced #place.arrive,body.reduced #scorePop.pop,body.reduced #catchFeed>div,body.reduced #results>div{animation:none}
+-@media(max-width:740px){#fadeDial{font-size:.8em;top:2.9vh;right:14vw}#north{left:50%;font-size:.78em}#roundClock{font-size:.78em}#guest{font-size:.79em;max-width:29vw}#guest small{letter-spacing:.06em}#prompt{bottom:21%}}
++@media(max-width:740px){#fadeDial{font-size:.72em;top:5.8vh;right:max(14vw,54px)}#north{left:50%;font-size:.78em}#roundClock{font-size:.78em}#guest{font-size:.79em;max-width:29vw}#guest small{letter-spacing:.06em}#prompt{bottom:21%}}
+ 
+diff --git a/apps/client/src/house/view.ts b/apps/client/src/house/view.ts
+index 316d34e..67c9883 100644
+--- a/apps/client/src/house/view.ts
++++ b/apps/client/src/house/view.ts
+@@ -1,10 +1,11 @@
++import {miniature} from './miniature'
+ import * as T from 'three'
+ import {Reflector} from 'three/examples/jsm/objects/Reflector.js'
+ import {estate,slabs} from './architecture'
+ import {roomsInView} from './portals'
+ import {CameraClearance} from './clearance'
+ import {Lens} from './lens'
+-import {Parquet,setLightTime} from './light'
++import {Parquet,setLightTime,captureBrass} from './light'
+ import {Hand} from './hand'
+ import {createActor} from '../cast'
+ import {paint,glow} from '../materials'
+@@ -84,6 +85,8 @@ export class View {
+  rim=new T.PointLight(0x87dfff,3.1,7,1.7)
+  near=new T.PointLight(0xffb464,4.2,8,1.7)
+  shade:T.InstancedMesh
++ private portraitId=-1
++ firstPerson=false
+  lean=0;arm=3.35;zoom=3.35;pitch=.18;time=0
+  width=1;height=1
+  tier=1
+@@ -112,7 +115,7 @@ export class View {
+   this.blockers=[...solids,...slabs]
+   for(const a of stairs)for(let j=0;j<30;j++)this.blockers.push({x:a.x,z:a.foot-(j+.5)*8/30,y:0,w:a.w,d:8/30,h:(j+1)*HEIGHT/30})
+   this.scene.fog=new T.FogExp2(0x213349,.022)
+-  this.scene.add(new T.HemisphereLight(0xe1efff,0xd29a88,.69),this.light,this.rim,this.near)
++  this.scene.add(new T.HemisphereLight(0xe1efff,0xd29a88,.56),this.light,this.rim,this.near)
+   const sun=this.key
+   sun.castShadow=true
+   sun.shadow.mapSize.set(1536,1536)
+@@ -121,12 +124,13 @@ export class View {
+   sun.shadow.bias=-.0005;sun.shadow.normalBias=.033;sun.shadow.radius=3.65
+   this.scene.add(sun,sun.target)
+   gl.shadowMap.enabled=true;gl.shadowMap.type=T.PCFShadowMap
+-  const blue=new T.DirectionalLight(0x9cdfff,1.12);blue.position.set(-3,4,-5);this.scene.add(blue)
++  const blue=new T.DirectionalLight(0xc3d6eb,.79);blue.position.set(-3,4,-5);this.scene.add(blue)
+   // Main geometry is layer 0, glass is 1, reflected rooms are 2 and 3.
+   this.scene.traverse(obj=>obj.layers.mask=obj instanceof T.Light?61:45)
++  captureBrass(gl,this.scene)
+   this.camera.layers.enable(1)
+   for(let i=0;i<2;i++){
+-   const m=new Reflector(new T.PlaneGeometry(1,2.94),{color:0x82a8ae,textureWidth:1024,textureHeight:640,clipBias:.001,multisample:0})
++   const m=new Reflector(new T.PlaneGeometry(1,2.94),{color:0xb7adaa,textureWidth:1024,textureHeight:640,clipBias:.001,multisample:0})
+    m.layers.set(1);m.getReflectionCamera(this.camera).layers.set(2+i)
+    m.visible=false;this.mirrors.push(m);this.scene.add(m)
+   }
+@@ -216,6 +220,11 @@ export class View {
+   }
+   this.shade.count=n;this.shade.instanceMatrix.needsUpdate=true
+   const self=this.actors.get(p.id)!,pos=self.root.position
++  if(playing&&this.portraitId!==p.id){
++   const canvas=document.querySelector<HTMLCanvasElement>('#miniature')
++   if(canvas)miniature(gl,self.root,canvas)
++   this.portraitId=p.id
++  }
+   // Distance-driven stride breath, subtle strafe banking, and landing cushion dip.
+   const dx=this.hasPrev?p.x-this.prevX:0,dz=this.hasPrev?p.z-this.prevZ:0
+   const moved=Math.hypot(dx,dz)
+@@ -236,8 +245,8 @@ export class View {
+   this.lean=T.MathUtils.damp(this.lean,searching?.62:0,11,dt)
+   const pitch=bound(this.pitch+this.lean*.33,-.58,.92)
+   const run=running&&p.moving&&!reduced
+-  const distance=p.raised?Math.min(this.zoom,2.24):this.zoom+(run?.34:0)
+-  const shoulder=p.raised?.61:.53+this.lean
++  const distance=this.firstPerson?0:p.raised?Math.min(this.zoom,2.24):this.zoom+(run?.34:0)
++  const shoulder=this.firstPerson?0:p.raised?.61:.53+this.lean
+   const bob=!reduced&&!p.raised&&p.moving&&!p.vy?sin(this.stride*2)*(run?.024:.011):0
+   // Follow only part of the vertical travel. The lens can pass under a
+   // canopy while the guest's feet bounce and their eyes still gain height.
+@@ -310,8 +319,14 @@ export class View {
+    const v=cam.position
+    sphere.center.set(m.x,m.y+1.85,m.z)
+    if(!frustum.intersectsSphere(sphere)||(v.x-m.x)*m.nx+(v.z-m.z)*m.nz<=0)continue
++   // A sphere can straddle the screen while all of the glass is offscreen.
++   // Reserve the two reflection renders for visible rectangles.
++   if(i!==target?.via&&frustum.planes.some(plane=>{
++    const n=plane.normal
++    return plane.distanceToPoint(sphere.center)<-1.47*Math.abs(n.y)-.5*m.w*Math.abs(n.x*m.nz-n.z*m.nx)
++   }))continue
+    const d=v.distanceTo(sphere.center)
+-   if(i!==target?.via&&(d>19||clear(v,sphere.center,walls,0)<d-.01))continue
++   if(i!==target?.via&&(d>25||clear(v,sphere.center,walls,0)<d-.01))continue
+    choices.push({i,value:i===target?.via?-1:d})
+   }
+   choices.sort((a,b)=>a.value-b.value)
+@@ -319,6 +334,8 @@ export class View {
+    m.visible=!!choices[j]
+    if(!m.visible)return
+    const s=mirrors[choices[j].i]
++   const finish=(m.material as T.ShaderMaterial).uniforms.color.value as T.Color
++   finish.setHex(choices[j].i===target?.via?0xb5e8eb:0xb9b9b3)
+    m.position.set(s.x,s.y+1.85,s.z);m.scale.x=s.w;m.rotation.y=Math.atan2(s.nx,s.nz)
+   })
+   const masks=roomsInView(cam,choices.slice(0,2).map(c=>c.i))

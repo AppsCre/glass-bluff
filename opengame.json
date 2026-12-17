@@ -1,0 +1,14 @@
+{
+  "$schema": "https://opengame.io/schema/opengame.json",
+  "title": "Glass Bluff",
+  "tagline": "auto",
+  "description": "Roam an 18-room mansion in third person. Frame a rival in your hand mirror or catch their likeness in a wall mirror. Explore alone or play against up to 31 roaming guests.",
+  "genre": "auto",
+  "kind": "game",
+  "build": {
+    "command": "npm run build",
+    "output": "dist/client"
+  },
+  "controls": "auto",
+  "players": "auto"
+}
