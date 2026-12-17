@@ -6,6 +6,7 @@ import {CameraClearance} from './clearance'
 import {Lens} from './lens'
 import {Parquet,setLightTime} from './light'
 import {Hand} from './hand'
+import {ManorFX} from './fx'
 import {createActor} from '../cast'
 import {paint,glow} from '../materials'
 import {solids,walls,mirrors,stairs,HEIGHT,roomId,center,type Box} from '../../../../packages/manor/plan'
@@ -41,15 +42,6 @@ const roomFog:[number,number][]=[
  [0x2a242c,.020],[0x1c3044,.019],[0x2e1d2e,.021],
  [0x193135,.020],[0x292129,.020],[0x183942,.019],
 ]
-type TraceFX={
- age:number
- duration:number
- group:T.Group
- ring?:T.Mesh
- halo?:T.Mesh
- lines:T.Mesh[]
- dispose:()=>void
-}
 const palettes=[0,0,.14,-.09,.32,.43,.51,.74]
 function puppet(id:number){
  const a=createActor(id%2?0:1)
@@ -91,6 +83,7 @@ export class View {
  hand=new Hand()
  lens=new Lens()
  floor=new Parquet()
+ fx:ManorFX
  private fogTarget=new T.Color(0x213349)
  private stride=0
  private prevX=0
@@ -102,7 +95,6 @@ export class View {
  private flash=0
  private bankFlash=0
  private fovKick=0
- private traces:TraceFX[]=[]
  constructor(public canvas:HTMLCanvasElement){
   const gl=this.gl=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'})
   gl.info.autoReset=false
@@ -133,6 +125,7 @@ export class View {
   const shadow=paint(64,64,c=>{glow(c,32,32,32,'#090311bf');glow(c,32,32,21,'#0008')})
   this.shade=new T.InstancedMesh(new T.PlaneGeometry(1.16,1.02).rotateX(-PI/2),new T.MeshBasicMaterial({map:shadow,transparent:true,depthWrite:false}),32)
   this.shade.frustumCulled=false;this.shade.layers.mask=45;this.scene.add(this.shade)
+  this.fx=new ManorFX(this.scene)
   this.resize()
  }
  resize(){
@@ -143,47 +136,7 @@ export class View {
  }
  celebrate(who:Person,subject:Person,via:number,mine:boolean,reduced=false){
   const isBank=via>=0
-  const startPt=new T.Vector3(subject.x,subject.y+1.38+subject.lift,subject.z)
-  const endPt=new T.Vector3(who.x,who.y+1.38+who.lift,who.z)
-  const hit=isBank?contact(who,subject,via):null
-  const pts=hit?[startPt,new T.Vector3(hit.x,hit.y,hit.z),endPt]:[startPt,endPt]
-  const group=new T.Group()
-  const lines:T.Mesh[]=[]
-  const disposables:(T.BufferGeometry|T.Material)[]=[]
-  const beamCol=isBank?new T.Color(2.4,1.88,.82):new T.Color(1.05,2.25,2.1)
-  for(let i=0;i<pts.length-1;i++){
-   const a=pts[i],b=pts[i+1]
-   const len=a.distanceTo(b)
-   if(len<.05)continue
-   const curve=new T.LineCurve3(a,b)
-   const geo=new T.TubeGeometry(curve,1,isBank?.032:.024,6,false)
-   const mat=new T.MeshBasicMaterial({color:beamCol,transparent:true,opacity:.95,depthWrite:false,blending:T.AdditiveBlending})
-   const mesh=new T.Mesh(geo,mat)
-   mesh.layers.mask=13
-   group.add(mesh);lines.push(mesh);disposables.push(geo,mat)
-  }
-  let ring:T.Mesh|undefined
-  if(hit&&mirrors[via]){
-   const m=mirrors[via]
-   const geo=new T.RingGeometry(.14,.26,32)
-   const mat=new T.MeshBasicMaterial({color:new T.Color(2.8,2.2,.95),transparent:true,opacity:1,side:T.DoubleSide,depthWrite:false,blending:T.AdditiveBlending})
-   ring=new T.Mesh(geo,mat)
-   ring.position.set(hit.x+m.nx*.03,hit.y,hit.z+m.nz*.03)
-   ring.rotation.y=Math.atan2(m.nx,m.nz)
-   ring.layers.mask=13
-   group.add(ring);disposables.push(geo,mat)
-  }
-  const haloGeo=new T.RingGeometry(.38,.50,32).rotateX(-PI/2)
-  const haloMat=new T.MeshBasicMaterial({color:beamCol,transparent:true,opacity:.92,side:T.DoubleSide,depthWrite:false,blending:T.AdditiveBlending})
-  const halo=new T.Mesh(haloGeo,haloMat)
-  halo.position.set(subject.x,subject.y+.95+subject.lift,subject.z)
-  halo.layers.mask=13
-  group.add(halo);disposables.push(haloGeo,haloMat)
-  this.scene.add(group)
-  this.traces.push({
-   age:0,duration:isBank?1.55:1.2,group,ring,halo,lines,
-   dispose:()=>{this.scene.remove(group);for(const d of disposables)d.dispose()}
-  })
+  this.fx.celebrate(who,subject,via,reduced)
   if(mine){
    this.flash=isBank?1:.72
    this.bankFlash=isBank?1:0
@@ -285,24 +238,6 @@ export class View {
   this.rim.position.set(pos.x+f*2+1,pos.y+2.7,pos.z-g*2)
   this.near.position.set(pos.x-f*1.4-1.1,pos.y+2.35,pos.z+g*1.4)
   this.world.motes.visible=!reduced
-  for(let i=this.traces.length-1;i>=0;i--){
-   const tr=this.traces[i]
-   tr.age+=dt
-   if(tr.age>=tr.duration){tr.dispose();this.traces.splice(i,1);continue}
-   const k=tr.age/tr.duration
-   const fade=Math.pow(1-k,1.65)
-   for(const m of tr.lines)(m.material as T.MeshBasicMaterial).opacity=fade*.92
-   if(tr.ring){
-    const s=1+k*3.2
-    tr.ring.scale.setScalar(s)
-    ;(tr.ring.material as T.MeshBasicMaterial).opacity=fade
-   }
-   if(tr.halo){
-    tr.halo.scale.setScalar(1+k*2.1)
-    tr.halo.position.y+=dt*.42
-    ;(tr.halo.material as T.MeshBasicMaterial).opacity=fade*.85
-   }
-  }
   const target=candidate({...p,yaw},people)
   frustum.setFromProjectionMatrix(mat.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse))
   const choices:{i:number,value:number}[]=[]
@@ -321,7 +256,9 @@ export class View {
    const s=mirrors[choices[j].i]
    m.position.set(s.x,s.y+1.85,s.z);m.scale.x=s.w;m.rotation.y=Math.atan2(s.nx,s.nz)
   })
-  const masks=roomsInView(cam,choices.slice(0,2).map(c=>c.i))
+  const activeGlass=choices.slice(0,2).map(c=>c.i)
+  const masks=roomsInView(cam,activeGlass)
+  this.fx.update(p,people,activeGlass,target,masks,looted,dt,t,reduced,playing)
   for(const [id,a] of this.world.groups.entries()){
    // Layer 5 is reserved for the soft floor image. Distant rooms and small
    // carved accents cannot be resolved at its reduced resolution.

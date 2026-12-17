@@ -135,12 +135,12 @@ function salon(k:Kit,x:number,z:number,kind:string){
    put(urn,x+.233,2.25,z+s*1.69,1.4,1.68,1.4,green)
   }
   for(const [y,d,c] of [[.083,4.53,marble],[1.996,4.24,marble],[2.12,4.49,brass],[2.21,4.51,cream]])box(x+.029,y,z,.93+.034*y,.14,d,c)
-  for(const phase of [0,1])k.moving([x,.194,z],()=>{
-   for(let i=-6+phase;i<=6;i+=2){
-    const Z=z+i*.181
-    put(cone,x+.313,.525,Z,.147,.565+.4*cos(i*2.3),.153,0xff6819,0,0,.09,k.lit)
-   }
-  },(pivot,t)=>pivot.scale.y=1+.128*sin(8*t+phase*PI)+.098*sin(11.1*t+phase))
+  // Glowing ember bed — volumetric shader flames & rising sparks are rendered by ManorFX.
+  for(let i=-5;i<=5;i++){
+   const Z=z+i*.21
+   box(x+.30,.24,Z,.24,.11,.19,0x2a1410)
+   ball(x+.31,.29,Z,.11,.06,.11,0xff6a1c)
+  }
   for(let i=-6;i<=6;i++){
    const Z=z+i*.181
    rod([x+.458,.169,Z],[x+.458,.493,Z],.024,brass)

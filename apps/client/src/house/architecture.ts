@@ -94,8 +94,8 @@ export function estate(scene:T.Scene){
  const rand=random(1811)
  const fixtureGlow=(g:T.Group,x:number,y:number,z:number,r:number)=>lamp(g,x,y,z,r)
  const hero=[7,4,13,16,10,5,1,3]
- function lamp(group:T.Group,x:number,y:number,z:number,r:number){
-  const s=new T.Sprite(corona);s.position.set(x,y,z);s.scale.setScalar(r);group.add(s)
+ function lamp(_group:T.Group,_x:number,_y:number,_z:number,_r:number){
+  // Handled globally by ManorFX instanced optical corona & starburst shader.
  }
  for(let id=0;id<rooms.length;id++){
   const g=new T.Group(),o=center(id),b=new Builder()
@@ -309,10 +309,10 @@ export function estate(scene:T.Scene){
      put(a+s*(w/2+.103),1.85,.123,.2,3.24,.25,wood)
      for(const k of [0,.15])put(a+s*(w/2+k),1.85,.226,.068,3.19,.09,k?brass:gold)
      put(a,1.85+s*1.57,.124,w+.37,.2,.25,brass)
-     put(a,1.85+s*1.475,.24,w,.04,.06,0x85fff5,box,lit)
-     put(a+s*(w/2+.072),1.85,.264,.095,.21,.095,0x96ffed,gem,lit)
+     put(a,1.85+s*1.475,.24,w,.036,.055,brass,box,solid)
+     put(a+s*(w/2+.072),1.85,.264,.095,.21,.095,gold,gem,solid)
     }
-    for(let k=-3;k<=3;k++)put(a+k*.172,3.58,.126,.147,.37-Math.abs(k)*.073,.09,k===0?0x88ffed:gold,gem,k===0?lit:solid,-k*.26)
+    for(let k=-3;k<=3;k++)put(a+k*.172,3.58,.126,.147,.37-Math.abs(k)*.073,.09,k===0?0xfff0c2:gold,gem,solid,-k*.26)
    }
    for(const a of gate?[-(edge+l)/2,(edge+l)/2]:[0]){
     if(mounts.some(m=>Math.abs(a-m)<2.9)||occupied(a,2)||[2,11,17].includes(id)||(id===5&&side%2===0)||(id===1&&side===0)||(id===10&&side===0))continue
