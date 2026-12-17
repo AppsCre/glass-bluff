@@ -8,6 +8,8 @@ import {Parquet,setLightTime} from './light'
 import {Hand} from './hand'
 import {ManorFX} from './fx'
 import {createActor} from '../cast'
+import {porcelain,isPorcelainReady} from '../cast/pear'
+import {houseLook,type Look} from '../../../../packages/manor/recipe'
 import {paint,glow} from '../materials'
 import {solids,walls,mirrors,stairs,HEIGHT,roomId,center,type Box} from '../../../../packages/manor/plan'
 import {candidate,visible,contact,sofas,underfoot,interaction,HOLD,HZ,type Person} from '../../../../packages/manor/sim'
@@ -43,7 +45,23 @@ const roomFog:[number,number][]=[
  [0x193135,.020],[0x292129,.020],[0x183942,.019],
 ]
 const palettes=[0,0,.14,-.09,.32,.43,.51,.74]
-function puppet(id:number){
+type ActorRig={
+ root:T.Group
+ mirror:T.Object3D
+ update:(facing:number,open:number,speed:number,time:number,dt:number,seated?:boolean,vy?:number,reach?:number,turnHint?:number,lookOffset?:number)=>void
+ dispose:()=>void
+ style:Look
+ isPorcelain:boolean
+ yaw:number
+ placed:boolean
+ lastX:number
+ lastZ:number
+ vx:number
+ vz:number
+}
+function puppet(id:number,style:Look):ActorRig{
+ const hero=porcelain(style)
+ if(hero)return {...hero,style,isPorcelain:true,dispose:()=>{},yaw:0,placed:false,lastX:0,lastZ:0,vx:0,vz:0}
  const a=createActor(id%2?0:1)
  // Preserve skin, hair and gold while varying each coat and hat.
  if(id>2)a.root.traverse(obj=>{
@@ -60,7 +78,26 @@ function puppet(id:number){
  const dispose=()=>{
   a.root.traverse(m=>{if(m instanceof T.Mesh){m.geometry.dispose();m.material.dispose()}})
  }
- return {...a,dispose,yaw:0,placed:false}
+ return {...a,style,isPorcelain:false,dispose,yaw:0,placed:false,lastX:0,lastZ:0,vx:0,vz:0}
+}
+// Build a lightweight procedural manor environment map so PBR porcelain glaze
+// and ormolu gold reflect warm chandeliers and cool moonlit windows.
+function buildManorEnv(gl:T.WebGLRenderer){
+ const pmrem=new T.PMREMGenerator(gl)
+ const envScene=new T.Scene()
+ envScene.background=new T.Color(0x16222c)
+ const panel=(w:number,h:number,col:number,x:number,y:number,z:number,rx=0,ry=0)=>{
+  const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({color:col,side:T.DoubleSide}))
+  m.position.set(x,y,z);m.rotation.set(rx,ry,0);envScene.add(m)
+ }
+ panel(8,8,0xffe0a8,0,6,0,PI/2,0)       // Warm overhead chandelier glow
+ panel(6,3,0xffbd70,7,2.5,0,0,-PI/2)    // Warm sconce right wall
+ panel(6,3,0xffc67d,-7,2.5,0,0,PI/2)    // Warm sconce left wall
+ panel(5,4,0x6eb6e8,0,2.5,-7,0,0)       // Cool moonlit window backdrop
+ panel(10,10,0x3d2219,0,-4,0,-PI/2,0)   // Warm dark walnut floor bounce
+ const rt=pmrem.fromScene(envScene,.04)
+ pmrem.dispose()
+ return rt.texture
 }
 export class View {
  scene=new T.Scene()
@@ -99,6 +136,7 @@ export class View {
   const gl=this.gl=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'})
   gl.info.autoReset=false
   gl.setClearColor(0x292030)
+  this.scene.environment=buildManorEnv(gl)
   this.world=estate(this.scene)
   this.clearance=new CameraClearance(this.scene)
   this.blockers=[...solids,...slabs]
@@ -151,17 +189,72 @@ export class View {
   for(const [id,a] of this.actors)if(!people.some(p=>p.id===id)){scene.remove(a.root);a.dispose();this.actors.delete(id)}
   let n=0
   const ease=1-Math.exp(-dt*26)
+  const velEase=1-Math.exp(-dt*18)
+  const porcelainReady=isPorcelainReady()
   for(const v of people){
    let a=this.actors.get(v.id)
-   if(!a){a=puppet(v.id);this.actors.set(v.id,a);scene.add(a.root)}
+   const style=houseLook(v.id)
+   // Hot-swap fallback cast to the Porcelain Portraitist as soon as Pear.glb decodes.
+   if(a&&!a.isPorcelain&&porcelainReady){
+    const oldYaw=a.yaw,oldPos=a.root.position.clone(),oldPlaced=a.placed
+    scene.remove(a.root);a.dispose()
+    a=puppet(v.id,style);a.yaw=oldYaw;a.root.position.copy(oldPos);a.placed=oldPlaced
+    a.lastX=v.x;a.lastZ=v.z
+    this.actors.set(v.id,a);scene.add(a.root)
+   }
+   if(!a){
+    a=puppet(v.id,style);a.lastX=v.x;a.lastZ=v.z
+    this.actors.set(v.id,a);scene.add(a.root)
+   }
    const own=v.id===p.id
    const dest=q.set(v.x,v.y+v.lift+.022,v.z)
-   const teleport=a.root.position.distanceToSquared(dest)>16
-   a.root.position.lerp(dest,a.placed&&!teleport?ease:1)
-   const facing=v.seat?PI-sofas[v.seat-1].turn*PI/2:own?yaw:v.yaw
-   a.yaw+=wrap(facing-a.yaw)*(a.placed&&!own?ease:1)
+   const teleport=!a.placed||a.root.position.distanceToSquared(dest)>16
+   a.root.position.lerp(dest,teleport?1:ease)
+
+   // Measure smoothed horizontal velocity in world space so the character turns
+   // cleanly to face the direction it walks (never moonwalking backward or sideways).
+   const stepX=teleport?0:v.x-a.lastX,stepZ=teleport?0:v.z-a.lastZ
+   a.lastX=v.x;a.lastZ=v.z
+   const invDt=1/Math.max(dt,.01)
+   const instVx=stepX*invDt,instVz=stepZ*invDt
+   if(teleport){a.vx=0;a.vz=0}
+   else if(v.moving){
+    // Only refresh velocity on ticks where sim advanced, avoiding 60Hz zero-dip flicker.
+    if(Math.hypot(stepX,stepZ)>1e-4){a.vx+=(instVx-a.vx)*velEase;a.vz+=(instVz-a.vz)*velEase}
+   }else{
+    a.vx*=1-velEase;a.vz*=1-velEase
+   }
+   const velMag=Math.hypot(a.vx,a.vz)
+   const aimYaw=own?yaw:v.yaw
+   let desiredYaw=a.yaw
+   let turnSpeed=14.5
+   if(v.seat){
+    desiredYaw=PI-sofas[v.seat-1].turn*PI/2
+    turnSpeed=16
+   }else if(v.raised){
+    desiredYaw=aimYaw
+    turnSpeed=28
+   }else if(v.reach>0){
+    desiredYaw=aimYaw
+    turnSpeed=18
+   }else if(v.moving&&velMag>.25){
+    // Turn toward actual travel direction (pressing S turns around toward the camera!).
+    desiredYaw=Math.atan2(a.vx,-a.vz)
+    turnSpeed=14.5
+   }else if(teleport){
+    desiredYaw=aimYaw
+   }
+   const turnDelta=wrap(desiredYaw-a.yaw)
+   if(teleport)a.yaw=desiredYaw
+   else a.yaw+=turnDelta*(1-Math.exp(-dt*turnSpeed))
    a.placed=true
-   a.update(a.yaw-PI/2,v.raised?10:0,v.moving&&!v.vy?(own&&running?1.25:1):0,this.time,dt,!!v.seat,v.vy,v.reach)
+
+   // Expressive idle head glance toward camera direction when standing still,
+   // plus natural corner-banking hint when turning while running.
+   const rawLook=own&&!v.raised&&!v.seat?wrap(a.yaw-yaw):0
+   const lookOffset=Math.abs(rawLook)<1.2?rawLook:0
+   const turnHint=v.moving&&!v.raised&&!v.seat?turnDelta:0
+   a.update(a.yaw-PI/2,v.raised?10:0,v.moving&&!v.vy?(own&&running?1.25:1):0,this.time,dt,!!v.seat,v.vy,v.reach,turnHint,lookOffset)
    const t=a.root.position
    const support=underfoot(v)
    this.shade.setMatrixAt(n++,mat.makeTranslation(t.x,v.y+support+.014,t.z))
