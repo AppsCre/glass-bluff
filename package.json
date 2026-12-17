@@ -1,0 +1,30 @@
+{
+  "name": "glass-bluff",
+  "version": "0.1.0",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc --noEmit && vite build",
+    "music": "node tools/build-music.mjs",
+    "offline": "npm run build && node tools/standalone.mjs",
+    "start": "node --experimental-strip-types apps/rooms/index.ts",
+    "test": "node --experimental-strip-types --test packages/rules/index.test.ts packages/manor/sim.test.ts packages/manor/estate.test.ts packages/manor/round.test.ts",
+    "typecheck": "tsc --noEmit",
+    "verify": "node design/measure.mjs && node production/check.mjs node_modules/three/build/three.module.js",
+    "test:rooms": "node --experimental-strip-types --test apps/rooms/index.test.ts apps/rooms/manor.test.ts"
+  },
+  "dependencies": {
+    "@fontsource/alegreya-sans": "^5.2.0",
+    "@fontsource/cinzel": "^5.2.0",
+    "three": "0.187.0",
+    "ws": "8.21.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22",
+    "@types/three": "^0.187.0",
+    "@types/ws": "^8",
+    "typescript": "5.9.3",
+    "vite": "^6.4.6"
+  }
+}
