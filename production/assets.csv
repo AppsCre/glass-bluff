@@ -1,0 +1,27 @@
+id,owner,deliverable,units,source_plan,format,tri_cap_total,transfer_KiB,caller,acceptance,state
+room-floor,environment,inset tiles and carpet,1,original procedural mesh,GLB,4500,130,court,correct joints and carpet bounds,planned
+room-shell,environment,panels and corner casing,1,original modular modeling,GLB,12000,240,court,no playable occlusion,planned
+room-dais,environment,engraved cabinet,1,original bevel and relief bake,GLB,6500,130,court,foundation matches blocker,planned
+room-screens,environment,screen pair,2,original shared screen kit,GLB,6500,120,court,symmetric footprint,planned
+room-crown,environment,three leaf glass frame,1,original carved molding,GLB,4500,110,court,six meter opening,planned
+room-returns,environment,Fan and Key surrounds,2,original terminal motifs,GLB,8000,180,court,equal readable spans,planned
+room-gallery,environment,niches drapes seats and lamps,1,original peripheral kit,GLB,12000,220,court,ultrawide full frame,planned
+surface-a,environment,worn tile grain trim and packed masks,1,original baked atlas,KTX2,0,740,materials,no tiling crawl,planned
+surface-b,environment,velvet and printed details,1,original baked atlas,KTX2,0,370,materials,correct roughness,planned
+room-light,renderer,static indirect and soft environment,1,own bake or verified raw CC0,local texture,0,520,materials,legible neutral foil,planned
+cast-lark,cast,scalloped cape and clasp,1,original rigged character,GLB,16000,420,actor,eight pose read,planned
+cast-fox,cast,forked coat and pin,1,original rigged character,GLB,16000,420,actor,equal area to Lark,planned
+cast-skin,cast,garments and face sheets,2,original painted atlas,KTX2,0,680,actor,profile survives capture,planned
+cast-motion,cast,shared skeleton clips and markers,1,original keyed movements,GLB,0,330,actor,cancel every tick,planned
+cast-glass,cast,grip and raised rim pair,2,original handheld prop,GLB,3600,95,actor,faces socket correctly,planned
+bust,cast,live portrait proxies,2,original head variants,GLB,12000,180,portrait,authentic expression and direction,planned
+bust-fallback,cast,directional matched cameo sheets,2,own bust renders,WebP,0,135,portrait,identity unchanged,planned
+lesson,cast,brass dress form,1,original wood and brass body,GLB,4000,90,lesson,distinct training silhouette,planned
+glass-fx,renderer,foil mask and pearl stamp,1,original authored mask,PNG,0,75,effects,no fake highlights,planned
+air-fx,renderer,lint and paper scatter,1,own alpha sheet,PNG,0,28,effects,no information-like dots,planned
+ui-seals,interaction,seat seals route symbols and score slots,1,original vector drawing,SVG,0,52,hud,clear in grayscale,planned
+ui-print,interaction,ink tooth and deckle,1,original stationary mask,WebP,0,80,results,no recording of player screen,planned
+ui-type,interaction,wordmark and interface type,1,custom outlines and system UI,SVG,0,30,boot,offline and readable,planned
+ui-controls,interaction,keyboard and mouse actions,1,original outlines,SVG,0,36,lesson,reflect rebinds,planned
+ui-backdrop,interaction,local first paint,1,own render of Salon,WebP,0,155,boot,correct camera and loading status,planned
+listing,lead,cover screenshots and gameplay demonstration,1,own final release captures,external,0,0,listing,separate from runtime export,planned

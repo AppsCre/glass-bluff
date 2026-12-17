@@ -1,0 +1,150 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Silver Salon • Camera and timing study</title>
+<style>
+:root{color-scheme:dark;--gold:#e3c28b;--paper:#fbefd7;--dim:#b0c6c5;--mint:#8eebe1;--red:#ffa58b}
+*{box-sizing:border-box}body{margin:auto;max-width:1440px;padding:3vw 4vw;background:radial-gradient(ellipse at 40% 0,#223c42,#0c181f 78%);color:var(--paper);font:15px/1.45 system-ui,sans-serif}
+header,.line,.tally{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}
+header,.kicker,dt,button,legend{font:600 11px/1.45 system-ui;letter-spacing:.14em;text-transform:uppercase;color:var(--gold)}
+header{border-block:1px solid #89735577;padding:11px 0}
+h1,h2{font:400 clamp(34px,4.4vw,65px)/1.06 Georgia,serif;letter-spacing:-.038em;margin:.46em 0}
+h2{font-size:clamp(27px,2.7vw,40px)}h1 i{font-size:.6em;color:var(--gold);padding-left:.24em}
+.layout{display:grid;grid-template-columns:1.95fr 1fr;gap:4%;align-items:center}
+svg{width:100%;height:auto;display:block}fieldset{padding:0;border:0;margin:0}
+nav{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}button,select{border:1px solid #ad97685f;background:#14252a;color:var(--paper);padding:10px 12px;cursor:pointer}
+button[aria-pressed=true]{color:#07171f;background:var(--gold)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--mint)}
+article{padding-top:10px}section{border-top:1px solid #ad976855;padding:18px 0;margin-top:18px}
+p,small{color:var(--dim)}input{accent-color:var(--gold);vertical-align:middle}
+input[type=range]{width:100%;margin:8px 0 15px}label{display:block}
+b,output{color:var(--mint);font-weight:600}#time{font:400 38px Georgia;color:var(--paper)}
+.tally{border-top:1px solid #ad976855;padding-top:13px}
+.tally span{color:var(--dim);font-size:13px}dd{margin:0}
+#bar{height:28px;display:flex;background:#0002;overflow:hidden;margin:15px 0 8px}
+#bar span{border-right:2px solid #0c181f}
+.key{display:flex;flex-wrap:wrap;gap:7px 15px;font-size:13px}
+.key span:before{content:'◆';color:var(--dot);margin-right:5px}
+#caption{min-height:3em}a{color:var(--gold)}
+@media(max-width:900px){.layout{display:block}h1 i{display:block;padding:5px 0}header{font-size:10px}button{flex:1}section{padding:10px 0}select{padding:6px}}
+</style>
+<header><span>◆ &nbsp; Glass Bluff &nbsp; / &nbsp; Production studies</span><span>01 &nbsp; The Silver Salon</span></header>
+<h1>Where the glass goes <i>Camera & timing</i></h1>
+<div class="layout">
+<main>
+<nav aria-label="Study position"></nav>
+<svg role="img" aria-label="Projection of the Silver Salon with two portraitists and a geometric sightline" viewBox="-60 -74 1120 660">
+<defs>
+<pattern id="grid" width="50" height="44.14738" patternUnits="userSpaceOnUse"><rect width="50" height="44.14738" fill="#20373b" stroke="#335052"/><path d="M25 19l3 3-3 3-3-3z" fill="#4e6866"/></pattern>
+<pattern id="wood" width="10" height="10" patternUnits="userSpaceOnUse"><rect width="10" height="10" fill="#302d2a"/><path d="M0 10L10 0" stroke="#4b4235"/></pattern>
+<linearGradient id="silver"><stop stop-color="#72a1ad"/><stop offset=".35" stop-color="#fffde2"/><stop offset=".6" stop-color="#93bdc6"/><stop offset="1" stop-color="#c7feef"/></linearGradient>
+</defs><g id="world"></g></svg>
+<div class="tally" id="scale"></div>
+</main>
+<article>
+<div class="kicker">01 &nbsp; / &nbsp; Projection</div><h2 id="title"></h2>
+<p id="caption"></p>
+<label class="line">Target viewport <select aria-label="Target viewport" id="size"></select></label>
+<p><label><input type="checkbox" id="lip" checked> Show the silver reading ledge</label>
+<label><input type="checkbox" id="trace" checked> Show post-point route</label></p>
+<p id="readout" aria-live="polite"></p>
+<small>Fixed 62° elevation. Diagram fitted to this page. Measurements refer to the selected viewport in CSS pixels.</small>
+</article></div>
+<section class="layout">
+<div><div class="kicker">02 &nbsp; / &nbsp; The eight-step escape</div>
+<h2>How much warning survives?</h2>
+<div class="line"><span>Estimated time to notice and act</span><output id="time"></output></div>
+<div id="bar"></div><div id="key" class="key"></div>
+<p id="verdict" aria-live="polite"></p>
+</div>
+<fieldset><legend>Test the timing assumptions</legend>
+<div class="line"><label for="delay">Round trip</label><output id="delayN"></output></div>
+<input type="range" id="delay" min="0" max="300" step="5" value="100">
+<div class="line"><label for="warn">Warn after</label><output id="warnN"></output></div>
+<input type="range" id="warn" min="1" max="20" value="6">
+<div class="line"><label for="lead">Input lead</label><output id="leadN"></output></div>
+<input type="range" id="lead" min="0" max="8" value="3">
+<button id="reset">Restore proposal</button>
+</fieldset>
+</section>
+<small>Planning instrument only. Dotted routes explain the geometry. The timing estimate assumes symmetric links and one display tick, without jitter or input polling. <a href="../design/Salon.html">See six tactical situations</a></small>
+<script id="base" type="application/json">{
+  "revision": "salon-01",
+  "protocol": 1,
+  "room": {
+    "bounds": [0,0,20,12],
+    "solids": {"dais":[8,4,12,8], "fanScreen":[3.5,5,5,7], "keyScreen":[15,5,16.5,7]},
+    "panes": {"N":[1,0,7,13], "W":[0,0,4,8], "E":[0,20,4,8]},
+    "starts": [[6.5,7.5],[13.5,7.5]],
+    "carpet": [8.5,9,11.5,12],
+    "radius": 0.30,
+    "speed": 4,
+    "epsilon": 1e-9
+  },
+  "duel": {
+    "hz":60, "open":10, "hold":30, "warn":6, "halfAngleDeg":12, "turnDegPerSecond":90,
+    "start":120, "live":1440, "reveal":120, "portraits":3, "blankLimit":3
+  },
+  "view": {
+    "elevation":62, "width":22, "north":1, "south":0.5, "topUi":0.08, "bottomUi":0.04,
+    "paneLip":0.52, "handWidth":0.38, "portraitMinPx":22, "blockerCap":0.42,
+    "sizes":[[1024,640],[1366,768],[1920,1080],[2560,1440],[3440,1440]]
+  },
+  "net": {
+    "lead":3, "snapHz":30, "offlineAfterTicks":12, "rejoinSeconds":15, "maxInputHz":90,
+    "maxInboundBytes":1024, "roomIdleSeconds":600, "expectRttMs":[0,40,100,180]
+  },
+  "budget": {
+    "firstPlayMiB":6, "totalClientMiB":12, "audioMiB":2, "audioPcmMiB":32,
+    "frameP95Ms":20, "draws":120, "triangles":180000, "hotTextureMiB":112,
+    "pixelCap":2400000, "voiceCap":24
+  }
+}</script>
+<script>
+const $=id=>document.getElementById(id), {room,view,duel,net}=JSON.parse($('base').textContent)
+const ang=view.elevation*Math.PI/180,S=Math.sin(ang),C=Math.cos(ang),F=50, floor=12*S*F
+const positions=[
+ ['Door','A direct portrait','Lark watches the carpet. The dotted line joins floor marks. A visible head above the screen never makes a blocked path valid.',[5.5,7.5],[10,10],null],
+ ['Crown','Across the dais','Fox commits to Crown. Both legs clear the dais. The dot on its inner edge stays fixed even when the picture above it grows.',[5.5,7.5],[14.5,7.5],[10,0]],
+ ['Fan','The side return','Fox stands outside the small screen. Compare Fan with the ledge switched off. Its upright glass has zero projected width.',[5.5,7.5],[1.5,6.25],[0,6.517857142857143]],
+ ['Key','The reverse flank','Key has the same job from the opposite pocket. Different decoration must leave an equally visible surface on both sides.',[14.5,7.5],[18.5,6.25],[20,6.517857142857143]],
+ ['Break','One tile of cover','Lark moves toward the dais. The Crown route is already gone on movement step eight. Both the wall likeness and the hand portrait clear.',[6.5,7.5],[14.5,7.5],null]
+]
+let idx=2
+function rect(x,y,w,h,f,c='#a88b5b',sw=2){return '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="'+f+'" stroke="'+c+'" stroke-width="'+sw+'"/>'}
+const pos=([x,y])=>[F*x,F*S*y],trans=p=>'transform="translate('+p.join(',')+')"'
+function redraw(){
+ const [w,h]=view.sizes[+$('size').value],scale=Math.min(w/view.width,h*(1-view.topUi-view.bottomUi)/(12*S+view.north+view.south))
+ const [name,t,cap,a,b,m]=positions[idx],l=$('lip').checked?view.paneLip*F:0, height=F*C*view.blockerCap
+ $('title').textContent=t;$('caption').textContent=cap
+ let g=rect(-40,-48,1080,floor+68,'#152128')+rect(0,0,1000,floor,'url(#grid)','#ac8c57',4)+rect(12,11,976,floor-22,'none','#8b744d',1)+rect(425,450*S,150,150*S,'#743b35')+rect(435,450*S+10,130,150*S-10,'none','#af7753')
+ for(const [id,[x,y,r,d]] of Object.entries(room.solids)){
+ const x0=x*F,y0=y*S*F,W=(r-x)*F,H=(d-y)*F*S
+ g+=rect(x0,y0,W,H,'#0e191c')+rect(x0,y0-height,W,H,'url(#wood)')+rect(x0+8,y0-height+8,W-16,H-16,'none','#80694c',1)
+ }
+ g+=rect(350,-16-l*S,300,16+l*S,'url(#silver)')
+ for(const x of [0,1000])g+=l?rect(x===0?-l:x,200*S,l,200*S,'url(#silver)'):rect(x,200*S,0.2,200*S,'#fff','#93855c',1)
+ for(const [p,s,r] of [[[500,-51],'CROWN',0],[[-36,300*S],'FAN',-90],[[1036,300*S],'KEY',90],[[500,540*S],'VELVET DOOR',0],[[500,297*S],'DAIS',0]])g+='<text text-anchor="middle" fill="#e5c791" font-size="16" font-family="Georgia" letter-spacing="3" transform="translate('+p+') rotate('+r+')">'+s+'</text>'
+ if($('trace').checked&&idx!==4)g+='<polyline points="'+[a,m,b].filter(Boolean).map(pos).join(' ')+'" fill="none" stroke="'+(idx?'#ffa58b':'#8eebe1')+'" stroke-width="5" stroke-linecap="round" stroke-dasharray="1 10"/>'
+ if(m&&(l||idx===1))g+='<g '+trans(pos(m))+'><circle r="7" fill="#fdf6dd" stroke="#152128" stroke-width="3"/><circle cx="'+(m[0]===0?-l/2:m[0]===20?l/2:0)+'" cy="'+(idx===1?-18:0)+'" r="8" fill="#11262b" stroke="#8eebe1" stroke-width="3"/></g>'
+ for(const [p,c,i] of [[a,'#8eebe1',0],[b,'#ffa58b',1]])g+='<g '+trans(pos(p))+'><ellipse cy="3" rx="21" ry="10" fill="#0c181f"/><path d="M-17 -3L-12 -27Q0 -38 12 -27L17 -3L0 -10Z" fill="'+c+'"/><circle cy="-32" r="11" fill="#142730" stroke="'+c+'" stroke-width="4"/>'+(i?'<path d="M0 -7l7 7-7 7-7-7Z" fill="'+c+'"/>':'<circle r="6" fill="'+c+'"/>')+'</g>'
+ $('world').innerHTML=g
+ $('scale').innerHTML=['Scale|'+scale.toFixed(1)+' px/m','Side glass|'+(l/F*scale).toFixed(1)+' px','Hand|'+(view.handWidth*scale).toFixed(1)+' px','Cover gap|'+((room.radius*S-view.blockerCap*C)*scale).toFixed(1)+' px'].map(d=>'<span>'+d.split('|')[0]+' <b>'+d.split('|')[1]+'</b></span>').join('')
+ $('readout').textContent=l?'The ledge sits outside the court. Its inner seam carries the exact aiming point.':'The left and right faces disappear from this camera. The brass edge on its own cannot hold a portrait.'
+ document.querySelectorAll('nav button').forEach((b,i)=>b.setAttribute('aria-pressed',i===idx))
+}
+function update(){
+ const rt=+$('delay').value,u=+$('warn').value,n=+$('lead').value,tick=1000/duel.hz
+ const total=(duel.hold-u)*tick,wire=rt/2+Math.max(rt/2,n*tick),move=8*tick,margin=total-wire-move-tick
+ $('delayN').value=rt+' ms';$('warnN').value=u+' ticks';$('leadN').value=n+' ticks'
+ const bars=[['Network + queue',wire,'#ba895b'],['Display',tick,'#dfd7c2'],['Decision',Math.max(0,margin),'#8eebe1'],['Move',move,'#d38475']]
+ $('time').value=Math.round(margin)+' ms'
+ $('bar').innerHTML=bars.map(([l,v,c])=>'<span style="flex:'+v+';background:'+c+'"></span>').join('')
+ $('key').innerHTML=bars.map(([l,v,c])=>'<span style="--dot:'+c+'">'+l+' '+Math.round(v)+' ms</span>').join('')
+ $('verdict').textContent=margin<=0?'The costs consume the entire warning window. The bar shows the overrun.':'There are '+Math.round(total)+' ms from warning to catch. The remaining '+Math.round(margin)+' ms must cover noticing the cue and initiating the escape. Test both seats with real people.'
+}
+positions.forEach((p,i)=>{const btn=document.createElement('button');btn.textContent=p[0];btn.onclick=()=>{idx=i;redraw()};document.querySelector('nav').append(btn)})
+view.sizes.forEach(([w,h],i)=>$('size').add(new Option(w+' × '+h,i)))
+for(const id of ['size','lip','trace'])$(id).onchange=redraw
+for(const id of ['warn','lead','delay'])$(id).oninput=update
+$('reset').onclick=()=>{$('delay').value=100;$('warn').value=duel.warn;$('lead').value=net.lead;update()}
+redraw();update()
+</script></html>
