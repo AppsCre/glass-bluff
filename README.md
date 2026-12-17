@@ -1,6 +1,6 @@
-# Glass Bluff · Bellweather Manor
+# Glass Bluff · Nocturne
 
-[Play on this computer](http://localhost:8787/) · [Standalone game](Glass%20Bluff.html) · [Browse all 18 rooms](evidence/rooms/index.html) · [Watch the 16-second tour](evidence/house-tour.mp4) · [Compare five rooms](evidence/compare.html) · [A banked catch](evidence/manor-bank.jpg)
+[Play this preview](http://127.0.0.1:8791/) · [Standalone game](Glass%20Bluff.html) · [Compare and tour all 18 rooms](Compare.html) · [Art and implementation notes](NOCTURNE.md) · [A banked catch](evidence/manor-bank.jpg)
 
 The main game is a three-minute third-person portrait hunt in a two-storey mansion. Walk straight ahead through the entrance hall to find the grand staircase. Upstairs, cross the gallery into the linen room and take the service stairs back to the kitchen. The two stairways let you slip away and approach rivals from a different direction.
 
@@ -20,6 +20,7 @@ Open `Glass Bluff.html` in a desktop browser with WebGL 2 for the offline editio
 | --- | --- |
 | WASD, Shift | Move relative to the camera, hold Shift to sprint |
 | Mouse, right drag or left/right arrows | Turn. Drag with the right button if the browser releases the cursor |
+| V | Switch between third person and eye level |
 | Scroll wheel | Adjust camera distance |
 | Left click or Space | Stop and hold to collect a portrait. Move to cancel |
 | J | Jump. Move toward a bed as you jump to land and bounce on the mattress |
@@ -101,9 +102,7 @@ For a new solid, register a footprint and height in plan.ts and adjust its detai
 - With Playwright available to Node, Chrome installed and the server running, `node tools/manor.cjs` checks the main and service stairs, a 32-character crowd, map, two-browser direct and wall catches, and the standalone edition. Individual scenarios are `visit`, `service`, `busy`, `party` and `offline`. Screenshots go to [evidence](evidence/).
 - `node tools/geometry.cjs` checks the generated meshes for placement coverage, nonfinite vertices, protrusions at body height and overlapping rectangular faces. The scan checks substantial same-plane overlaps with different tints. It cannot rule out every possible artifact on curved surfaces.
 - `node tools/camera.cjs` checks the camera near plane against the actual mesh triangles at 16 headings and four pitches at each tour stop, doorway and stair sample. [Clearance report](evidence/camera.json) · [Geometry report](evidence/geometry.json)
-- `node tools/rooms.cjs` captures all 18 stops from the game. `node tools/gallery.cjs` verifies the gallery, and `node tools/walkthrough.cjs` records six silent in-game shots using FFmpeg. These tools require Playwright and Chrome. The film uses 24 captured frames per second and is not a device performance benchmark.
 - `node tools/soiree.cjs` follows a full match, Fading, results and rematch in two local browsers. `node tools/interact.cjs` exercises all four interaction types. `node tools/shared-house.cjs` checks seats and drawers from a second client.
-- After the browser checks, `node tools/atelier.cjs` tests the local [before and after viewer](evidence/compare.html) and captures two 1920 × 1080 views in Explore alone with the HUD hidden. Walking speed and frame timing can produce small differences in camera position between builds.
-- [Local packaging report](evidence/opengame.json) covers the browser client. A static host alone cannot host multiplayer. The test server is local and has no public deployment.
 
 The renderer prioritizes two full planar mirrors per view, including the targeted mirror. Other panes use a silver surface until selected. Mirrors do not recursively render each other. Movement is blocked by the house and furnishings. Guests must make room for one another in tight spaces. The 32-client capacity test measures networking on one machine. It does not establish frame rates across devices, public-network latency, or play balance.
+- Use `node tools/nocturne.cjs after 7 4 0 16 1 14 6 9 8 17 2 3 5 10 11 12 13 15` and `node tools/nocturne.cjs after match` to refresh the new captures after rebuilding. These scripts require Playwright and Chrome.

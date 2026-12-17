@@ -1,10 +1,11 @@
+import {miniature} from './miniature'
 import * as T from 'three'
 import {Reflector} from 'three/examples/jsm/objects/Reflector.js'
 import {estate,slabs} from './architecture'
 import {roomsInView} from './portals'
 import {CameraClearance} from './clearance'
 import {Lens} from './lens'
-import {Parquet,setLightTime} from './light'
+import {Parquet,setLightTime,captureBrass} from './light'
 import {Hand} from './hand'
 import {createActor} from '../cast'
 import {paint,glow} from '../materials'
@@ -84,6 +85,8 @@ export class View {
  rim=new T.PointLight(0x87dfff,3.1,7,1.7)
  near=new T.PointLight(0xffb464,4.2,8,1.7)
  shade:T.InstancedMesh
+ private portraitId=-1
+ firstPerson=false
  lean=0;arm=3.35;zoom=3.35;pitch=.18;time=0
  width=1;height=1
  tier=1
@@ -112,7 +115,7 @@ export class View {
   this.blockers=[...solids,...slabs]
   for(const a of stairs)for(let j=0;j<30;j++)this.blockers.push({x:a.x,z:a.foot-(j+.5)*8/30,y:0,w:a.w,d:8/30,h:(j+1)*HEIGHT/30})
   this.scene.fog=new T.FogExp2(0x213349,.022)
-  this.scene.add(new T.HemisphereLight(0xe1efff,0xd29a88,.69),this.light,this.rim,this.near)
+  this.scene.add(new T.HemisphereLight(0xe1efff,0xd29a88,.56),this.light,this.rim,this.near)
   const sun=this.key
   sun.castShadow=true
   sun.shadow.mapSize.set(1536,1536)
@@ -121,12 +124,13 @@ export class View {
   sun.shadow.bias=-.0005;sun.shadow.normalBias=.033;sun.shadow.radius=3.65
   this.scene.add(sun,sun.target)
   gl.shadowMap.enabled=true;gl.shadowMap.type=T.PCFShadowMap
-  const blue=new T.DirectionalLight(0x9cdfff,1.12);blue.position.set(-3,4,-5);this.scene.add(blue)
+  const blue=new T.DirectionalLight(0xc3d6eb,.79);blue.position.set(-3,4,-5);this.scene.add(blue)
   // Main geometry is layer 0, glass is 1, reflected rooms are 2 and 3.
   this.scene.traverse(obj=>obj.layers.mask=obj instanceof T.Light?61:45)
+  captureBrass(gl,this.scene)
   this.camera.layers.enable(1)
   for(let i=0;i<2;i++){
-   const m=new Reflector(new T.PlaneGeometry(1,2.94),{color:0x82a8ae,textureWidth:1024,textureHeight:640,clipBias:.001,multisample:0})
+   const m=new Reflector(new T.PlaneGeometry(1,2.94),{color:0xb7adaa,textureWidth:1024,textureHeight:640,clipBias:.001,multisample:0})
    m.layers.set(1);m.getReflectionCamera(this.camera).layers.set(2+i)
    m.visible=false;this.mirrors.push(m);this.scene.add(m)
   }
@@ -216,6 +220,11 @@ export class View {
   }
   this.shade.count=n;this.shade.instanceMatrix.needsUpdate=true
   const self=this.actors.get(p.id)!,pos=self.root.position
+  if(playing&&this.portraitId!==p.id){
+   const canvas=document.querySelector<HTMLCanvasElement>('#miniature')
+   if(canvas)miniature(gl,self.root,canvas)
+   this.portraitId=p.id
+  }
   // Distance-driven stride breath, subtle strafe banking, and landing cushion dip.
   const dx=this.hasPrev?p.x-this.prevX:0,dz=this.hasPrev?p.z-this.prevZ:0
   const moved=Math.hypot(dx,dz)
@@ -236,8 +245,8 @@ export class View {
   this.lean=T.MathUtils.damp(this.lean,searching?.62:0,11,dt)
   const pitch=bound(this.pitch+this.lean*.33,-.58,.92)
   const run=running&&p.moving&&!reduced
-  const distance=p.raised?Math.min(this.zoom,2.24):this.zoom+(run?.34:0)
-  const shoulder=p.raised?.61:.53+this.lean
+  const distance=this.firstPerson?0:p.raised?Math.min(this.zoom,2.24):this.zoom+(run?.34:0)
+  const shoulder=this.firstPerson?0:p.raised?.61:.53+this.lean
   const bob=!reduced&&!p.raised&&p.moving&&!p.vy?sin(this.stride*2)*(run?.024:.011):0
   // Follow only part of the vertical travel. The lens can pass under a
   // canopy while the guest's feet bounce and their eyes still gain height.
@@ -310,8 +319,14 @@ export class View {
    const v=cam.position
    sphere.center.set(m.x,m.y+1.85,m.z)
    if(!frustum.intersectsSphere(sphere)||(v.x-m.x)*m.nx+(v.z-m.z)*m.nz<=0)continue
+   // A sphere can straddle the screen while all of the glass is offscreen.
+   // Reserve the two reflection renders for visible rectangles.
+   if(i!==target?.via&&frustum.planes.some(plane=>{
+    const n=plane.normal
+    return plane.distanceToPoint(sphere.center)<-1.47*Math.abs(n.y)-.5*m.w*Math.abs(n.x*m.nz-n.z*m.nx)
+   }))continue
    const d=v.distanceTo(sphere.center)
-   if(i!==target?.via&&(d>19||clear(v,sphere.center,walls,0)<d-.01))continue
+   if(i!==target?.via&&(d>25||clear(v,sphere.center,walls,0)<d-.01))continue
    choices.push({i,value:i===target?.via?-1:d})
   }
   choices.sort((a,b)=>a.value-b.value)
@@ -319,6 +334,8 @@ export class View {
    m.visible=!!choices[j]
    if(!m.visible)return
    const s=mirrors[choices[j].i]
+   const finish=(m.material as T.ShaderMaterial).uniforms.color.value as T.Color
+   finish.setHex(choices[j].i===target?.via?0xb5e8eb:0xb9b9b3)
    m.position.set(s.x,s.y+1.85,s.z);m.scale.x=s.w;m.rotation.y=Math.atan2(s.nx,s.nz)
   })
   const masks=roomsInView(cam,choices.slice(0,2).map(c=>c.i))

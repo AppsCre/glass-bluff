@@ -1,0 +1,38 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nocturne • Bellweather Manor</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:3vh 4vw;background:#101919;color:#fae8c6;font:16px system-ui;max-width:1600px}
+header,nav{display:flex;align-items:center;justify-content:space-between;gap:.85rem;flex-wrap:wrap}
+small{font:600 11px system-ui;letter-spacing:.24em;text-transform:uppercase;color:#dfb780}
+h1{margin:.25em 0 .45em;font:400 clamp(21px,3vw,40px) Georgia}
+select,a{color:#f8dfb0;background:#192625;text-decoration:none;border:1px solid #806743;padding:.68rem 1em;font:inherit;border-radius:5px}
+a:hover,select:hover{background:#32413c}
+figure{margin:0 auto;position:relative;max-width:min(100%,134vh);aspect-ratio:16/9;overflow:hidden;background:#271f1b;--cut:43%}
+img{position:absolute;width:100%;height:100%}#before{clip-path:inset(0 calc(100% - var(--cut)) 0 0)}
+input{position:absolute;inset:0;opacity:0;cursor:ew-resize;width:100%;height:100%;margin:0}
+figure:focus-within{outline:2px solid #b78e57}
+i{position:absolute;left:var(--cut);top:0;height:100%;border-left:1px solid #ffe2ac;pointer-events:none}
+i:after{content:"‹  ›";position:absolute;white-space:pre;top:50%;transform:translate(-50%,-50%);padding:8px 11px;border-radius:50%;background:#132420;border:1px solid #deb981;font-style:normal}
+footer{margin-top:1em;color:#cabeaa;font-size:.88em;text-align:center}
+</style>
+<header><div><small>Glass Bluff &nbsp; / &nbsp; Nocturne</small><h1>Bellweather Manor</h1></div>
+<nav><select aria-label="Room"></select><a href="Glass%20Bluff.html">Play offline ↗</a></nav></header>
+<figure><img id="after" alt="Nocturne"><img id="before" alt="Original manor"><i></i><input type="range" min="0" max="100" value="43" aria-label="Amount of original image"></figure>
+<footer></footer>
+<script>
+const $=s=>document.querySelector(s), list=$('select'), slider=$('input')
+const rooms=['Library','Winter Garden','Kitchen','Music Room','Grand Stair','Dining Room','Drawing Room','Entrance Hall','The Study','Blue Chamber','Moon Gallery','Linen Room','Reading Room','Upper Landing','Rose Suite','Guest Chamber','Ballroom','Bathing Room']
+const both=[7,4,0,16,1,14]
+for(const i of both)list.add(new Option('Compare • '+rooms[i],i))
+for(const [id,name] of Object.entries({'7-eye':'Entrance at eye level','4-eye':'Stair at eye level',party:'The soirée',warning:'The Fading',pier:'In the looking glass'}))list.add(new Option(name,id))
+rooms.forEach((r,i)=>{if(!both.includes(i))list.add(new Option(r,i))})
+slider.oninput=()=>$('figure').style.setProperty('--cut',slider.value+'%')
+list.onchange=()=>{
+ const id=list.value, compare=both.includes(+id)
+ $('#after').src='evidence/after/'+id+'.jpg'
+ if(compare)$('#before').src='evidence/before/'+id+'.jpg'
+ for(const e of [$('#before'),$('i'),slider])e.hidden=!compare
+ $('footer').textContent=compare?'Original on the left  ·  Drag the divider or use the arrow keys  ·  Nocturne on the right':'Nocturne  ·  Captured in Chrome at 1440 × 810'
+}
+list.onchange()
+</script></html>

@@ -10,14 +10,14 @@ import {grounds} from './night'
 import {bouquet} from './botany'
 import {floor,wallpaper} from './finish'
 import {fixture,material as mat} from './light'
-import {chandelier,spindle,shade,urn,finial,panels,paintings,swag,curtain,trim,rosette,arch,arc,medallion,scroll} from './ornament'
+import {bolection,ogee,bead,gilt,arm,frond,volute,chandelier,spindle,shade,urn,finial,panels,paintings,swag,curtain,trim,rosette,arch,arc,medallion,scroll} from './ornament'
 import {paint,glow,random} from '../materials'
 
-const {PI,sin,cos}=Math, brass=0xb47c38,gold=0xffce72,honey=0xfaebbd,ink=0x231722,wood=0x482830,oak=0x793f31,dark=0x281923
-const base=[0x235548,0x77b594,0xbeb892,0x8e3649,0x285462,0x943431,0x57866b,0x2f6572,0x74584c,0x3d66a0,0x584773,0xbab18f,0xb39056,0x386374,0xd07488,0x579388,0xb18656,0x87c7c7]
+const {PI,sin,cos}=Math, brass=0xa67848,gold=0xd7ad70,honey=0xfaebbd,ink=0x231722,wood=0x543829,oak=0x79513a,dark=0x35251d
+const base=[0x235548,0x77b594,0xbeb892,0x8e3649,0x375e61,0x943431,0x57866b,0x3a6263,0x74584c,0x3d66a0,0x584773,0xbab18f,0xb39056,0x345858,0xd07488,0x579388,0xb18656,0x87c7c7]
 const box=new T.BoxGeometry(),plane=new T.PlaneGeometry(),ball=new T.SphereGeometry(1,10,6),pillar=new T.CylinderGeometry(1,1,1,12),gem=new T.OctahedronGeometry(1)
-const metals=[brass,gold,0xedba60,0xaf6b2f,0xd26938,0xc4883d,0xffd689]
-const woods=[oak,wood,dark,ink,0x643531,0x673422,0x954c2c,0x381f1d,0x201921,0x865440,0x936448]
+const metals=[brass,gold,0xb47c38,0xffce72,0xedba60,0xaf6b2f,0xd26938,0xc4883d,0xffd689]
+const woods=[oak,wood,dark,0x482830,0x793f31,0x281923,ink,0x6a4531,0x673422,0x954c2c,0x381f1d,0x201921,0x865440,0x936448]
 const basic=(map?:T.Texture)=>new T.MeshBasicMaterial({vertexColors:true,map:map||null})
 const lining=mat();lining.side=T.DoubleSide
 const solid=mat(),lit=basic(),carving=mat(),furniture=mat()
@@ -38,8 +38,8 @@ export class Builder{
   normal.getNormalMatrix(m)
   color.set(tint)
   const hex=typeof tint==='number'?tint:tint.getHex()
-  const kind=material.userData.cut?(hex===0x95dfed?5:hex===0xffedcd?7:8):material.userData.marble?6:metals.includes(hex)?1:woods.includes(hex)?2:hex===0x95dfed?5:
-   [0x9a2439,0x751834,0x82182b,0x5e1528,0x12767a,0x9e2538].includes(hex)?3:0
+  const kind=material.userData.cut?(hex===0x95dfed?5:hex===0xffedcd?7:8):material.userData.marble?6:metals.includes(hex)?1:woods.includes(hex)?(m.elements[5]>Math.max(Math.hypot(m.elements[0],m.elements[2]),Math.hypot(m.elements[8],m.elements[10]))?2.2:2):hex===0x95dfed?5:
+   [0x751c30,0x5d1125,0x82182b,0x5e1528,0x12767a,0x9e2538].includes(hex)?3:0
   for(let j=0;j<p.count;j++){
    tmp.fromBufferAttribute(p,j).applyMatrix4(m);b.p.push(tmp.x,tmp.y,tmp.z)
    tmp.fromBufferAttribute(n,j).applyNormalMatrix(normal);b.n.push(tmp.x,tmp.y,tmp.z)
@@ -83,7 +83,7 @@ export function estate(scene:T.Scene){
  const porcelainRose=new T.MeshStandardMaterial({side:T.DoubleSide,vertexColors:true,roughness:.78,emissive:0x240606})
  const silver=basic(paint(256,256,c=>{
   const g=c.createLinearGradient(0,0,200,256)
-  for(const [t,col] of [[0,'#385b71'],[.32,'#54809a'],[.45,'#90c1ce'],[.46,'#6896a0'],[.57,'#819ca8'],[1,'#293a51']] as const)g.addColorStop(t,col)
+  for(const [t,col] of [[0,'#332823'],[.32,'#54463b'],[.45,'#716759'],[.46,'#726859'],[.57,'#675f56'],[1,'#242222']] as const)g.addColorStop(t,col)
   c.fillStyle=g;c.fillRect(0,0,256,256)
  }))
  const soft=paint(128,128,c=>{glow(c,64,64,64,'#ffaa3f6a');glow(c,64,64,27,'#fff2ac94')})
@@ -101,9 +101,12 @@ export function estate(scene:T.Scene){
   const g=new T.Group(),o=center(id),b=new Builder()
   g.name=rooms[id];g.position.set(o.x,o.y,o.z);groups.push(g);scene.add(g)
   const tile=mat(floor(id),true);tile.userData.slab=true
-  tile.userData.marble=[1,4,7,10,13,17].includes(id)
+  tile.userData.marble=[1,2,10,13,17].includes(id)
   if(id!==4)fixture(id,o.x,o.y+3.82,o.z,id===1?-9.4:id===0?16:10.8)
-  if(id===4)for(const s of [-1,1])fixture(id,s*2.3,1.51,3,3.5)
+  if(id===4){
+   for(const s of [-1,1])fixture(id,s*2.3,1.51,3,3.5)
+   fixture(id,1.8,6.55,-3.35,-17)
+  }
   if(id===13)for(const s of [-1,1])fixture(id,s*2.3,6.31,-5,3.2)
   for(const [x0,z0,x1,z1] of floorParts(id)){
    const x=(x0+x1)/2,z=(z0+z1)/2,w=x1-x0,d=z1-z0
@@ -160,6 +163,8 @@ export function estate(scene:T.Scene){
     flowers.rotation.y=right
     g.add(flowers)
     a.scale.y=.9
+    b.item(pillar,p.x-o.x,.037,p.z-o.z,.39,.074,.39,dark)
+    b.item(pillar,p.x-o.x,.084,p.z-o.z,.332,.038,.332,brass)
    }
    a.position.set(p.x-o.x,0,p.z-o.z);a.rotation.y=p.turn*PI/2;a.updateMatrixWorld(true)
    const drawer=drawers.indexOf(p),tray=new Builder(),watch=new Builder(),bedding=new Builder()
@@ -215,13 +220,15 @@ export function estate(scene:T.Scene){
     for(let j=0;j<n;j++){
      const a=s*(edge+len*(j+.5)/n),w=len/n
      put(a,2.68,.009,w-.012,3.17,1,base[id],plane,paper)
-     put(a,.61,.012,w-.14,.75,.05,oak)
-     put(a,.61,.05,w-.21,.68,.042,wood)
-     put(a,.61,.077,w-.32,.56,.024,0x643531)
-     put(a,.6,.097,.085,.2,.024,brass,gem)
-     if(hero.includes(id)){
-      put(a,.6,.103,.27,.167,.18,brass,medallion)
-      for(const h of [-1,1])put(a+w*.375*h,.6,.081,.015,.54,.022,brass)
+     // Recessed field with a rubbed gilt inner lip.
+     put(a,.613,.016,w-.118,.724,.03,dark)
+     put(a,.613,.032,1,1,1,oak,bolection(w-.12,.714,ogee))
+     put(a,.613,.068,1,1,1,brass,bolection(w-.292,.542,bead))
+     put(a,.613,.038,w-.35,.48,.024,0x6a4531)
+     // A fine raised border and a cast leaf at each return.
+     put(a,2.677,.011,1,1,1,brass,bolection(w-.178,2.78,bead))
+     for(const u of [-1,1])for(const v of [-1,1]){
+      put(a+u*(w*.5-.18),2.677+v*1.30,.027,.037,.097,.034,brass,frond,carving,-u*v*.78)
      }
     }
     for(const [y,h,d,c] of [[.11,.22,.14,dark],[.215,.035,.155,brass],[1.02,.14,.09,oak],[1.11,.044,.12,gold],[1.16,.04,.086,ink]])
@@ -231,25 +238,27 @@ export function estate(scene:T.Scene){
    for(const [y,h,d,c] of [[4.26,.11,.09,brass],[4.37,.14,.15,wood],[4.49,.12,.23,oak],[4.56,.044,.25,gold],[4.65,.14,.32,wood]])
     put(0,y,d*.479,l*2-.026,h,d,c)
    for(const s of [-1,1]){
-    for(const a of gate?[s*(edge+.14),s*(l-.26)]:[s*(l-.26)]){
-     put(a,2.1,.078,.273,4.18,.155,wood)
-     for(let j=-2;j<=2;j++)put(a+j*.056,1.95,.144,.028,1.37,.042,j%2?oak:wood,pillar)
-     for(const [h,w,c] of [[.35,.45,oak],[.43,.413,brass],[.52,.37,wood],[3.27,.36,brass],[3.345,.4,oak],[3.44,.45,gold]])put(a,h,.103,w,.071,.29,c)
-     put(a,3.747,.178,.144,.21,.11,brass,gem)
-     put(a,3.747,.2,.111,.139,.14,gold,rosette)
-     for(const h of [-1,1])put(a+h*.095,2.1,.16,.022,4,.036,brass)
-     for(const y of [.19,3.52,3.632,4.17])put(a,y,.119,.4,.1,.23,y===3.52?gold:oak)
+    for(const a of gate?[s*(edge+.14),s*(l-.328)]:[s*(l-.328)]){
+     put(a,2.1,.075,.42,4.19,.15,wood)
+     for(const [y,h] of [[.62,.74],[2.24,1.97],[3.84,.49]]){
+      put(a,y,.15,1,1,1,oak,bolection(.377,h,ogee))
+      put(a,y,.173,1,1,1,brass,bolection(.31,h-.066,bead))
+     }
+     for(const [y,h,w,d,c] of [[.101,.21,.555,.267,dark],[.227,.05,.529,.241,oak],[.26,.023,.496,.231,brass],
+      [1.02,.14,.46,.204,oak],[1.112,.038,.523,.239,brass],[1.17,.071,.47,.208,wood],
+      [3.29,.061,.464,.198,oak],[3.353,.071,.524,.215,wood],[3.412,.039,.568,.244,brass],[3.493,.121,.589,.257,oak],[4.153,.105,.47,.215,oak]])
+       put(a,y,d*.481,w,h,d,c)
     }
     if(gate&&!occupied(s*(edge+.59),.38)&&!mounts.some(m=>Math.abs(m-s*(edge+.59))<1.9)){
      const a=s*(edge+.59)
      fixture(id,o.x+X(a,.53),o.y+2.495,o.z+Z(a,.53),3.55)
-     put(a,2.24,.092,.195,.45,.084,brass,ball)
+     put(a,2.24,.085,.152,.276,.091,brass,ball)
      put(a,2.23,.162,.135,.25,.1,wood,ball)
-     put(a,2.12,.25,.073,.093,.47,brass)
-     put(a,1.993,.436,.68,.93,.68,brass,urn)
-     put(a,2.225,.436,.87,1.09,.87,0xffe3a1,shade,hot)
-     put(a,2.616,.436,.56,.8,.56,brass,finial)
-     for(const y of [2.305,2.54])put(a,y,.436,.13,.018,.13,brass,pillar)
+     put(a,2.075,0,1,1,1,brass,arm)
+     put(a,2.104,.436,.64,.51,.64,brass,urn)
+     put(a,2.235,.436,.89,1.03,.89,0xffe3a1,shade,hot)
+     put(a,2.682,.436,.38,.42,.38,brass,finial)
+     for(const y of [2.249,2.66])put(a,y,.436,.084,.017,.084,brass,pillar)
      lamp(g,X(a,.52),2.48,Z(a,.52),1.33)
     }
     if(glazed(s*3.83)){
@@ -285,35 +294,40 @@ export function estate(scene:T.Scene){
      put(edge*cos(a)+dx*.5,2.818+.82*sin(a)+dy*.5,-.078,Math.hypot(dx,dy)+.004,.042,.171,oak,box,solid,Math.atan2(dy,dx))
     }
     put(0,2.816,.012,1,1,1,wood,arch(edge))
-    put(0,2.816,.056,1,1,1,brass,arc(edge))
-    put(0,2.965,.061,1,1,.9,oak,arc(edge))
-    put(0,3.056,.075,1,.99,.69,gold,arc(edge))
-    put(0,3.8,.174,.17,.31,.139,gold,gem)
-    put(0,3.8,.295,.117,.181,.041,0x0f4950,gem)
-    for(const s of [-1,1]){
-     put(s*(edge-.25),3.875,.11,.244,.26,.32,brass,rosette)
-     for(let j=0;j<4;j++){
-      const t=.6+.187*j
-      put(s*edge*cos(t),2.846+.82*sin(t),.124,.03,.039,.035,gold,ball)
-     }
+    for(const [y,z,s,t,d,c] of [[2.841,.05,1,1,1.4,wood],[2.925,.066,1.014,1,1.45,oak],
+     [3.009,.11,1.027,.994,.91,wood],[3.067,.115,1.034,.978,.57,brass]]){
+     put(0,y,z,s,t,d,c,arc(edge))
     }
+    put(0,3.933,.126,.29,.46,.268,wood)
+    put(0,3.916,.264,.21,.346,.044,oak)
+    put(0,3.949,.289,.071,.15,.056,brass,frond)
    }
    for(const [j,v] of mirror.entries()){
     const a=mounts[j],w=v.w
     put(a,1.85,.193,w,2.94,1,0xffffff,plane,silver)
+    // All relief stays outside the precise scoring rectangle.
+    put(a,1.85,.187,1,1,1,wood,bolection(w+.44,3.38,[[0,-.09],[.012,.05],[.205,.05],[.22,.01]]))
+    put(a,1.85,.235,1,1,1,brass,bolection(w+.37,3.31,gilt))
+    put(a,1.85,.246,1,1,1,gold,bolection(w+.057,2.997,bead))
     for(const s of [-1,1]){
-     for(let k=0;k<7;k++)put(a+s*(w/2+.083),.562+k*.424,.262,.048,.132,.031,gold,medallion)
-     for(const d of [-1,1])put(a+d*(w/2+.069),1.85+s*1.559,.262,.151,.151,.081,gold,rosette)
+     for(const d of [-1,1]){
+      const x=a+s*(w/2+.102),y=1.85+d*1.576
+      put(x,y,.286,.147,.15,.46,brass,rosette)
+      put(x,y,.293,.063,.069,.044,gold,ball)
+      put(x,1.85+d*.986,.282,.48,.34,.45,brass,volute,carving,s*PI/2)
+      put(x-s*.342,y,.286,.46,.36,.42,gold,volute,carving,d===1?0:PI)
+      for(let k=0;k<3;k++)put(x-s*(.093+k*.068),y+d*.048,.313,.048,.156,.074,k===1?gold:brass,frond,carving,s*d*(.61+k*.24))
+     }
+     put(a+s*.37,3.506,.285,.64,.65,.53,brass,volute,carving,s>0?PI*.90:0)
+     put(a+s*.42,3.522,.31,.45,.43,.46,gold,volute,carving,s>0?-.26:PI)
     }
-    for(const s of [-1,1]){
-     put(a+s*(w/2+.103),1.85,.123,.2,3.24,.25,wood)
-     for(const k of [0,.15])put(a+s*(w/2+k),1.85,.226,.068,3.19,.09,k?brass:gold)
-     put(a,1.85+s*1.57,.124,w+.37,.2,.25,brass)
-     put(a,1.85+s*1.475,.24,w,.04,.06,0x85fff5,box,lit)
-     put(a+s*(w/2+.072),1.85,.264,.095,.21,.095,0x96ffed,gem,lit)
+    for(let k=-4;k<=4;k++){
+     put(a+k*.078,3.645-.036*Math.abs(k),.296,.061,.234-.02*Math.abs(k),.093,k%2?brass:gold,frond,carving,-k*.244)
     }
-    for(let k=-3;k<=3;k++)put(a+k*.172,3.58,.126,.147,.37-Math.abs(k)*.073,.09,k===0?0x88ffed:gold,gem,k===0?lit:solid,-k*.26)
+    put(a,3.498,.323,.117,.13,.066,brass,ball)
+    put(a,3.51,.369,.081,.09,.049,gold,ball)
    }
+   if(id===7&&side===0)continue
    for(const a of gate?[-(edge+l)/2,(edge+l)/2]:[0]){
     if(mounts.some(m=>Math.abs(a-m)<2.9)||occupied(a,2)||[2,11,17].includes(id)||(id===5&&side%2===0)||(id===1&&side===0)||(id===10&&side===0))continue
     if(id===7&&side===2){
@@ -401,8 +415,8 @@ export function estate(scene:T.Scene){
    const y=rise*(i+1),z=foot-run*(i+.5)
    b.item(box,x,y/2,z,w,y,run+.001,wood)
    b.item(box,x,y-.022,z+.019,w,.05,run+.03,oak)
-   b.item(box,x,y-.016,z,w*.7,.044,run+.02,0x9a2439)
-   b.item(box,x,y-rise+.018,z+run/2+.019,w*.694,.022,.029,brass)
+   b.item(box,x,y-.016,z,w*.7,.044,run+.02,0x751c30)
+   b.item(box,x,y-rise+.018,z+run/2+.019,w*.711,.023,.029,brass)
    for(const sign of [-1,1]){
     const k=x+sign*w*.294
     b.item(box,k,y-.08,z+run/2+.019,.015,.16,.011,brass)
@@ -411,13 +425,13 @@ export function estate(scene:T.Scene){
     b.item(gem,k-sign*.14,y+.009,z,.052,.009,.095,brass)
     b.item(box,x+sign*(w*.5-.139),y-.108,z,.253,.28,run+.023,wood)
    }
-   b.item(box,x,y-rise/2,z+run/2+.009,w*.7,rise,.01,0x751834)
-   b.item(box,x,y-.023,z+run/2+.03,w*.73,.022,.021,brass)
+   b.item(box,x,y-rise/2,z+run/2+.009,w*.7,rise,.01,0x5d1125)
+   b.item(box,x,y-.023,z+run/2+.03,w*.71,.014,.015,0x751c30)
    for(const s of [-1,1]){
-    b.item(box,x+s*w*.32,y+.007,z,.05,.012,run,gold)
+    b.item(box,x+s*w*.32,y+.007,z,.025,.012,run,brass)
     if(!(i%2)){
      const k=x+s*w*.5
-     b.item(spindle,k,y-.046,z,1,1,1,brass)
+     b.item(spindle,k,y-.046,z,.91,1,.91,oak)
      b.item(ball,k,y+.48,z,.085,.11,.085,oak)
      b.item(box,k,y-.152,z,.21,.27,.54,oak)
     }
@@ -426,7 +440,7 @@ export function estate(scene:T.Scene){
   for(const s of [-1,1]){
    const k=x+s*w*.5
    b.item(box,k,HEIGHT/2+1,foot-4,.19,.13,Math.hypot(HEIGHT,8)+.1,oak,0,Math.atan2(HEIGHT,8))
-   b.item(box,k,HEIGHT/2+1.067,foot-4,.14,.028,Math.hypot(HEIGHT,8)+.1,gold,0,Math.atan2(HEIGHT,8))
+   b.item(box,k,HEIGHT/2+1.067,foot-4,.14,.036,Math.hypot(HEIGHT,8)+.1,wood,0,Math.atan2(HEIGHT,8))
    for(const z of [foot,top]){
     const y=z===foot?0:HEIGHT
     b.item(box,k,y+.58,z,.32,1.16,.32,wood)
@@ -450,7 +464,7 @@ export function estate(scene:T.Scene){
  }
  b.finish(stairsGroup)
  const dust=new T.BufferGeometry(),positions:number[]=[],phases:number[]=[],sizes:number[]=[]
- for(let k=0;k<2200;k++){
+ for(let k=0;k<1560;k++){
   positions.push(rand()*48-24,.35+rand()*8.8,rand()*42-21)
   phases.push(rand()*6.28318)
   sizes.push(.65+rand()*1.15)
@@ -477,9 +491,9 @@ export function estate(scene:T.Scene){
     float nearFade=smoothstep(.75,2.4,dist);
     float farFade=1.-smoothstep(13.,28.,dist);
     float twinkle=.62+.38*sin(uTime*1.9+aPhase*3.1);
-    vAlpha=nearFade*farFade*twinkle*.52;
+    vAlpha=nearFade*farFade*twinkle*.17;
     vWarm=fract(aPhase*3.7);
-    gl_PointSize=clamp(aSize*28./max(dist,.5),1.2,7.5);
+    gl_PointSize=clamp(aSize*14./max(dist,.5),1.,4.);
     gl_Position=projectionMatrix*mv;
    }`,
   fragmentShader:`

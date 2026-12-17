@@ -1,3 +1,4 @@
+import {frame as portraitFrame} from './miniature'
 import './style.css'
 import {View} from './view'
 import {ManorLink} from '../online/manor'
@@ -38,7 +39,7 @@ export function installHouse(sound:Sound,opts:Options,apply:()=>void,legacy:()=>
  '<div id="statusBar"><div id="notices" role="status"></div><div id="warning"></div><div id="instruction"></div></div>'+
  '<div id="floorplan" hidden><div id="fpTitle"></div><canvas width="840" height="735" id="fp"></canvas><div>◆ You &nbsp; · &nbsp; Turquoise mirrors &nbsp; · &nbsp; Gold stairs &amp; watches &nbsp; · &nbsp; M to close</div></div>'+
  '<div id="ranking" hidden></div><div id="arrival" hidden></div>'
- holder.insertAdjacentHTML('beforeend','<div id="roundClock" hidden></div><div id="fadeDial" hidden><span id="charge">30</span><svg viewBox="0 0 100 100"><path d="M17 10L28 34 21 42 42 60 20 82M28 34L43 28 46 21M42 60L36 78 48 96M82 12L75 34 64 38 69 57 57 70 72 88M69 57L92 50"/></svg></div><div id="prompt" hidden></div><section id="results" hidden><div><small id="resultHeading"></small><h2 id="victor"></h2><div id="podium"></div><p id="myResult"></p><div id="nextBar"><i></i></div><b id="nextRound"></b></div></section>')
+ holder.insertAdjacentHTML('beforeend','<div id="roundClock" hidden></div><div id="fadeDial" hidden>'+portraitFrame+'<span id="charge">30</span><svg class="cracks" viewBox="0 0 100 100"><path d="M17 10L28 34 21 42 42 60 20 82M28 34L43 28 46 21M42 60L36 78 48 96M82 12L75 34 64 38 69 57 57 70 72 88M69 57L92 50"/></svg></div><div id="prompt" hidden></div><section id="results" hidden><div><small id="resultHeading"></small><h2 id="victor"></h2><div id="podium"></div><p id="myResult"></p><div id="nextBar"><i></i></div><b id="nextRound"></b></div></section>')
  const panel=document.createElement('dialog')
  panel.id='houseDialog';panel.setAttribute('aria-labelledby','houseHeading');document.body.append(panel)
  const canvas=$<HTMLCanvasElement>('houseview')
@@ -96,7 +97,7 @@ export function installHouse(sound:Sound,opts:Options,apply:()=>void,legacy:()=>
   if(!active||panel.open)return
   modal('pause',link?'Inside the manor':'Paused',
    (link?'<p>Play continues while this menu is open.</p><input id="houseURL" aria-label="Invitation" readonly>'+button('copy','Copy invitation'):'')+
-   '<p><b>WASD</b> move · <b>Shift</b> run · Mouse or <b>← →</b> turn<br>Wheel zooms · <b>M</b> map · Hold <b>Tab</b> for standings</p>'+
+   '<p><b>WASD</b> move · <b>Shift</b> run · Mouse or <b>← →</b> turn<br><b>V</b> camera · Wheel zooms · <b>M</b> map · Hold <b>Tab</b> for standings</p>'+
    (touring()?'<label>Visit a room<select id="visit">'+rooms.map((v,i)=>'<option value="'+i+'" '+(roomId(pos!.x,pos!.y,pos!.z)===i?'selected':'')+'>'+v+'</option>').join('')+'</select></label>'+button('visit','Visit selected room'):
    '<p>Most points in 3 minutes wins. Stop and hold click or <b>Space</b> for 0.6s. Direct +1, mirror +3. Catch someone within 30s or fade, lose up to 2 points and respawn. Mirror catches restore 40s. <b>E</b> use · <b>J</b> jump.</p>')+
    '<label>Camera speed<input id="speed" type="range" min=".3" max="2" step=".1" value="'+sensitivity+'"></label>'+
@@ -206,6 +207,7 @@ export function installHouse(sound:Sound,opts:Options,apply:()=>void,legacy:()=>
   if(e.code==='Escape'||e.code==='KeyP'){if(mapOpen){mapOpen=false;$('floorplan').hidden=true}else pause();return}
   if(['Tab','Space','ArrowDown','ArrowUp','ArrowRight','ArrowLeft'].includes(e.code))e.preventDefault()
   if(e.repeat)return
+  if(e.code==='KeyV'&&view)view.firstPerson=!view.firstPerson
   if(e.code==='KeyE')use=true
   if(e.code==='KeyJ')jumpBuffer=4
   if(touring()&&(e.code==='BracketLeft'||e.code==='BracketRight')){

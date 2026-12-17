@@ -98,7 +98,7 @@ void main(){
  // Velvety separable bloom with warm film halation + golden mirror-catch boost.
  vec3 haze=texture2D(bloom,vUv).rgb;
  vec3 halation=mix(vec3(1.03,.97,.92),vec3(1.08,.96,.78),uBank);
- light+=haze*halation*(.26+uFlash*.16+uSafe*.08);
+ light+=haze*halation*(.18+uFlash*.16+uSafe*.08);
 
  // Subtle silver-gold shutter pulse on catch (clamped so it never whites out).
  float flashAmp=uFlash*(1.-.45*uReduced);
@@ -109,13 +109,14 @@ void main(){
  light+=vec3(.04,.11,.12)*uSafe*(.35+smoothstep(.06,.38,edge));
 
  // Filmic ACES shoulder in linear light (single tone curve).
- light*=.935;
+ light*=.92;
  vec3 c=clamp((light*(2.51*light+.03))/(light*(2.43*light+.59)+.14),0.,1.);
 
  // Split-tone film grade: deep velvet cool shadows, subtly warm highlights.
  float luma=dot(c,vec3(.2126,.7152,.0722));
- c+=vec3(.004,.009,.018)*pow(1.-c,vec3(3.2));
- c*=mix(vec3(.97,.99,1.02),vec3(1.035,1.005,.965),smoothstep(.25,.85,luma));
+ c+=vec3(.005,.005,.0045)*pow(1.-c,vec3(3.2));
+ c=mix(vec3(luma),c,.91);
+ c*=mix(vec3(.99,1.,1.01),vec3(1.025,1.005,.985),smoothstep(.25,.85,luma));
 
  // Fading desaturation + subtle crimson-plum pulse at screen periphery.
  if(uFading>.001){
@@ -132,7 +133,7 @@ void main(){
  // Ultra-fine dynamic 35mm film grain (off in reduced motion).
  if(uReduced<.5){
   float n=hash(floor(gl_FragCoord.xy)+fract(uTime*17.3)*127.)-.5;
-  c+=n*(.015+uFading*.016);
+  c+=n*(.003+uFading*.005);
  }
 
  gl_FragColor=vec4(clamp(c,0.,1.),1.);
