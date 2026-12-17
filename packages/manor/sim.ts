@@ -12,7 +12,7 @@ const STATURE=1.74
 export type Input={forward:number,strafe:number,yaw:number,sprint:boolean,raise:boolean,use?:boolean,jump?:boolean}
 export type Person={
   id:number,name:string,x:number,y:number,z:number,yaw:number,
-  fade:number,fades:number,banks:number,bot:boolean,safe:number,cool:number,
+  fade:number,fades:number,banks:number,directs:number,framed:number,bot:boolean,safe:number,cool:number,
   seat:number,lift:number,vy:number,bounced:boolean,reach:number,
   moving:boolean,raised:boolean,score:number,immune:number,lock:number,target:number,via:number
 }
@@ -24,7 +24,7 @@ type Bounds={bed:boolean,l:number,r:number,n:number,s:number,low:number,high:num
 
 export function make(id:number,name:string):Person {
   const {x,y,z,yaw}=spawns[(id-1)%spawns.length]
-  return {id,name,x,y,z,yaw,fade:FADE,fades:0,banks:0,bot:false,safe:0,cool:0,
+  return {id,name,x,y,z,yaw,fade:FADE,fades:0,banks:0,directs:0,framed:0,bot:false,safe:0,cool:0,
     seat:0,lift:0,vy:0,bounced:false,reach:0,moving:false,raised:false,score:0,immune:0,lock:0,target:0,via:-1}
 }
 

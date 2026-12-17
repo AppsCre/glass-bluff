@@ -1,7 +1,7 @@
 import {type Person} from './sim.ts'
 import {type Round} from './round.ts'
-export const VERSION=2,HEADER=18,STRIDE=40
-const phases=['playing','results','waiting','explore'] as const
+export const VERSION=3,HEADER=18,STRIDE=44
+const phases=['playing','results','waiting','explore','lobby','countdown','paused'] as const
 export function snapshot(tick:number,r:Round,people:Person[],ack:(id:number)=>number){
  const bytes=new Uint8Array(HEADER+people.length*STRIDE),d=new DataView(bytes.buffer)
  d.setUint32(0,tick,true);d.setUint8(4,people.length);d.setUint8(5,phases.indexOf(r.phase))
@@ -18,6 +18,7 @@ export function snapshot(tick:number,r:Round,people:Person[],ack:(id:number)=>nu
   d.setUint32(i+22,ack(p.id),true)
   d.setUint16(i+26,p.fade,true);d.setUint8(i+28,p.fades);d.setUint16(i+29,p.banks,true)
   d.setUint8(i+31,p.safe);d.setUint16(i+32,p.cool,true);d.setUint8(i+34,p.seat);d.setUint8(i+39,p.reach)
+  d.setUint16(i+40,p.directs,true);d.setUint16(i+42,p.framed,true)
   i+=STRIDE
  }
  return bytes
@@ -35,9 +36,8 @@ export function decode(buf:ArrayBuffer,names:Map<number,string>,me:number){
    lock:d.getUint8(i+11),score:d.getUint32(i+12,true),immune:d.getUint16(i+16,true),target:d.getUint16(i+18,true),
    via:d.getInt16(i+20,true),fade:d.getUint16(i+26,true),fades:d.getUint8(i+28),banks:d.getUint16(i+29,true),
    safe:d.getUint8(i+31),cool:d.getUint16(i+32,true),seat:d.getUint8(i+34),lift:d.getInt16(i+35,true)/1000,
-   vy:d.getInt16(i+37,true)/1000,reach:d.getUint8(i+39)})
+   vy:d.getInt16(i+37,true)/1000,reach:d.getUint8(i+39),directs:d.getUint16(i+40,true),framed:d.getUint16(i+42,true)})
   if(id===me)ack=d.getUint32(i+22,true)
  }
- if(!people.some(p=>p.id===me))throw Error('Missing local guest')
  return {people,ack,round}
 }
