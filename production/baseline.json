@@ -1,0 +1,32 @@
+{
+  "revision": "salon-01",
+  "protocol": 1,
+  "room": {
+    "bounds": [0,0,20,12],
+    "solids": {"dais":[8,4,12,8], "fanScreen":[3.5,5,5,7], "keyScreen":[15,5,16.5,7]},
+    "panes": {"N":[1,0,7,13], "W":[0,0,4,8], "E":[0,20,4,8]},
+    "starts": [[6.5,7.5],[13.5,7.5]],
+    "carpet": [8.5,9,11.5,12],
+    "radius": 0.30,
+    "speed": 4,
+    "epsilon": 1e-9
+  },
+  "duel": {
+    "hz":60, "open":10, "hold":30, "warn":6, "halfAngleDeg":12, "turnDegPerSecond":90,
+    "start":120, "live":1440, "reveal":120, "portraits":3, "blankLimit":3
+  },
+  "view": {
+    "elevation":62, "width":22, "north":1, "south":0.5, "topUi":0.08, "bottomUi":0.04,
+    "paneLip":0.52, "handWidth":0.38, "portraitMinPx":22, "blockerCap":0.42,
+    "sizes":[[1024,640],[1366,768],[1920,1080],[2560,1440],[3440,1440]]
+  },
+  "net": {
+    "lead":3, "snapHz":30, "offlineAfterTicks":12, "rejoinSeconds":15, "maxInputHz":90,
+    "maxInboundBytes":1024, "roomIdleSeconds":600, "expectRttMs":[0,40,100,180]
+  },
+  "budget": {
+    "firstPlayMiB":6, "totalClientMiB":12, "audioMiB":2, "audioPcmMiB":32,
+    "frameP95Ms":20, "draws":120, "triangles":180000, "hotTextureMiB":112,
+    "pixelCap":2400000, "voiceCap":24
+  }
+}
