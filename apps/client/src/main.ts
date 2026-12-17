@@ -1,3 +1,4 @@
+import {ready} from './cast/pear'
 import {installHouse} from './house/play'
 import {initOpenGame,signalOpenGameReady,isHostMuted,onHostMute,onHostPause} from './opengame'
 
@@ -23,6 +24,7 @@ function apply(){
  try{localStorage.setItem('salon.options',JSON.stringify(opts))}catch{}
 }
 initOpenGame()
+await ready
 onHostMute(()=>apply())
 onHostPause(paused=>{if(paused&&mode!=='home'&&mode!=='friend'&&!menu)settings()})
 apply()

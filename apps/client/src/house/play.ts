@@ -1,3 +1,5 @@
+import {preference,cameo} from '../cast/pear'
+import {catalogue,look as finish,recipe,houseLook} from '../../../../packages/manor/recipe'
 import './style.css'
 import {View} from './view'
 import {ManorLink} from '../online/manor'
@@ -38,7 +40,14 @@ export function installHouse(sound:Sound,opts:Options,apply:()=>void,legacy:()=>
  '<div id="statusBar"><div id="notices" role="status"></div><div id="warning"></div><div id="instruction"></div></div>'+
  '<div id="floorplan" hidden><div id="fpTitle"></div><canvas width="840" height="735" id="fp"></canvas><div>◆ You &nbsp; · &nbsp; Turquoise mirrors &nbsp; · &nbsp; Gold stairs &amp; watches &nbsp; · &nbsp; M to close</div></div>'+
  '<div id="ranking" hidden></div><div id="arrival" hidden></div>'
- holder.insertAdjacentHTML('beforeend','<div id="roundClock" hidden></div><div id="fadeDial" hidden><span id="charge">30</span><svg viewBox="0 0 100 100"><path d="M17 10L28 34 21 42 42 60 20 82M28 34L43 28 46 21M42 60L36 78 48 96M82 12L75 34 64 38 69 57 57 70 72 88M69 57L92 50"/></svg></div><div id="prompt" hidden></div><section id="results" hidden><div><small id="resultHeading"></small><h2 id="victor"></h2><div id="podium"></div><p id="myResult"></p><div id="nextBar"><i></i></div><b id="nextRound"></b></div></section>')
+ holder.insertAdjacentHTML('beforeend','<div id="roundClock" hidden></div><div id="fadeDial" hidden><div id="enamel"><img id="likeness" alt="Your reflection"></div><span id="charge">30</span><svg viewBox="0 0 100 100"><path d="M17 10L28 34 21 42 42 60 20 82M28 34L43 28 46 21M42 60L36 78 48 96M82 12L75 34 64 38 69 57 57 70 72 88M69 57L92 50"/></svg></div><div id="prompt" hidden></div><section id="results" hidden><div><small id="resultHeading"></small><h2 id="victor"></h2><div id="podium"></div><p id="myResult"></p><div id="nextBar"><i></i></div><b id="nextRound"></b></div></section>')
+ holder.insertAdjacentHTML('beforeend','<figure hidden id="trophy"><img alt=""><figcaption></figcaption></figure>')
+ const portrait=$<HTMLImageElement>('likeness'),trophy=$('trophy')
+ const tailor=()=>'<label>Porcelain finish<select id="tailor">'+catalogue.map((key,i)=>'<option value="'+key+'" '+(preference()===key?'selected':'')+'>'+['Plum','Iris','Claret'][i]+'</option>').join('')+'</select></label>'
+ function restore(fade:boolean){
+  portrait.getAnimations().forEach(a=>a.cancel())
+  if(!opts.reduced)portrait.animate(fade?[{opacity:0},{opacity:0,offset:.18},{opacity:1}]:[{filter:'brightness(1.6)'},{filter:'brightness(1)'}],{duration:fade?880:380})
+ }
  const panel=document.createElement('dialog')
  panel.id='houseDialog';panel.setAttribute('aria-labelledby','houseHeading');document.body.append(panel)
  const canvas=$<HTMLCanvasElement>('houseview')
@@ -103,6 +112,7 @@ export function installHouse(sound:Sound,opts:Options,apply:()=>void,legacy:()=>
    '<label>Effects<input id="houseSfx" type="range" min="0" max="100" value="'+opts.volume+'"></label>'+
    '<label>Music<input id="houseMusic" type="range" min="0" max="100" value="'+opts.music+'"></label>'+
    '<label>Ambience<input id="houseAmbience" type="range" min="0" max="100" value="'+opts.ambience+'"></label>'+
+   '<label>Lower resolution<input type="checkbox" id="draft" '+(view?.tier===.75?'checked':'')+'></label>'+
    '<label>Reduce motion<input type="checkbox" id="gently" '+(opts.reduced?'checked':'')+'></label>'+
    '<label>Mute sound<input type="checkbox" id="quietly" '+(opts.mute?'checked':'')+'></label>'+
    button('resume','Resume','primary')+button('quit','Exit to title','quiet'))
@@ -113,7 +123,7 @@ export function installHouse(sound:Sound,opts:Options,apply:()=>void,legacy:()=>
   modal('party',code?'Join the manor':'Play together',
    '<p>Up to 32 people on the same network. Your display name is visible in the house. The host receives your IP address.</p>'+
    (code?'':'<label>Fill to 12 with bots<input id="fillSeats" type="checkbox" checked></label>')+
-   '<label>Your name<input id="username" placeholder="Guest" maxlength="18" autocomplete="off"></label>'+
+   tailor()+'<label>Your name<input id="username" placeholder="Guest" maxlength="18" autocomplete="off"></label>'+
    '<label>House code<input id="roomcode" placeholder="Leave blank to host" maxlength="6" autocomplete="off"></label>'+
    button('connect',code?'Join house':'Create or join','primary')+back)
   $<HTMLInputElement>('roomcode').value=code
@@ -136,7 +146,8 @@ export function installHouse(sound:Sound,opts:Options,apply:()=>void,legacy:()=>
   round=newRound(count===1);lastRound=lastFade=lastDrawer=0;previousTime=FADE;resultsKey='';wasSeated=false;prevVy=0;wasBounced=false;lastRoomShown='';lastUrgentSec=0;feedItems.length=0;$('catchFeed').replaceChildren()
   $('results').hidden=$('prompt').hidden=$('roundClock').hidden=$('fadeDial').hidden=$('dangerArc').hidden=true
   holder.classList.remove('fading','ended')
-  agents=Array.from({length:count},(_,i)=>({...make(i+1,names[i]),bot:i!==0}))
+  trophy.hidden=true;view?.trophy.clear();portrait.dataset.look=''
+  agents=Array.from({length:count},(_,i)=>({...make(i+1,names[i]),look:i?houseLook(i+1):preference(),bot:i!==0}))
   holder.hidden=false;$('title').hidden=true;canvas.focus();lock()
   arrival=true;$('arrival').hidden=false;$('arrival').textContent='Entering Bellweather Manor…'
   $('notices').textContent=$('warning').textContent=$('place').textContent=$('portraitCount').textContent=$('crowd').textContent=$('instruction').textContent=''
@@ -147,7 +158,7 @@ export function installHouse(sound:Sound,opts:Options,apply:()=>void,legacy:()=>
     view??=new View(canvas)
     view.pitch=.18;view.zoom=view.arm=3.35;view.resize()
     for(const a of view.actors.values())a.placed=false
-    if(!count)link=new ManorLink(name,code,fill)
+    if(!count)link=new ManorLink(name,code,fill,preference())
     tLast=started=performance.now();frame(tLast)
    }catch(e){console.error(e);modal('error','Unable to enter','<p>Check WebGL 2 and hardware acceleration, then try again.</p>'+button('quit','Return'))}
   }))
@@ -158,7 +169,7 @@ export function installHouse(sound:Sound,opts:Options,apply:()=>void,legacy:()=>
   sound.wake();sound.play('ui')
   const a=b.dataset.house
   if(a==='enter')start(12)
-  if(a==='modes')modal('more','More ways to play','<p>Enter the manor to hunt reflections among eleven roaming guests. Explore without rivals, try a full crowd, or visit the original overhead duel.</p>'+button('empty','Explore alone','primary')+button('crowded','Play with 31 bots')+button('classic','The Silver Salon')+back)
+  if(a==='modes')modal('more','More ways to play','<p>Enter the manor to hunt reflections among eleven roaming guests. Explore without rivals, try a full crowd, or visit the original overhead duel.</p>'+tailor()+button('empty','Explore alone','primary')+button('crowded','Play with 31 bots')+button('classic','The Silver Salon')+back)
   if(a==='classic'){dismiss();legacy()}
   if(a==='empty')start(1)
   if(a==='crowded')start(32)
@@ -177,6 +188,8 @@ export function installHouse(sound:Sound,opts:Options,apply:()=>void,legacy:()=>
  })
  panel.oninput=e=>{
   const el=e.target as HTMLInputElement
+  if(el.id==='tailor')try{localStorage.setItem('manor.look',finish(el.value))}catch{}
+  if(el.id==='draft'&&view){view.tier=el.checked?.75:1;view.resize()}
   if(el.id==='gently')opts.reduced=el.checked
   if(el.id==='quietly')opts.mute=el.checked
   if(el.id==='houseSfx'){opts.volume=Number(el.value);opts.mute=false;$<HTMLInputElement>('quietly').checked=false}
@@ -255,6 +268,8 @@ export function installHouse(sound:Sound,opts:Options,apply:()=>void,legacy:()=>
     announce(faded?'You faded  ·  Up to 2 points lost':'A new soirée begins')
     sound.play(faded?'break':'ready')
    }
+   if(!faded){trophy.hidden=true;view?.trophy.clear();portrait.getAnimations().forEach(a=>a.cancel())}
+   else restore(true)
    lastRound=round.number;lastFade=p.fades
   }
   if(p.reach&&!lastDrawer){
@@ -298,6 +313,16 @@ export function installHouse(sound:Sound,opts:Options,apply:()=>void,legacy:()=>
     const person=(e.who===me?victim:framer)?.name||'Guest'
     announce((e.who===me?'You framed '+person:person+' framed you')+(isBank?'  ·  wall mirror':'')+(e.who===me?(isBank?'  +3':'  +1'):''));
     if(e.who===me){
+     restore(false)
+     const captured=e.portrait??victim
+     if(captured&&view){
+      const snapshot=recipe(captured.look)
+      trophy.dataset.look=snapshot.palette
+      trophy.querySelector('img')!.src=cameo(view.gl,snapshot.palette)
+      trophy.querySelector('figcaption')!.textContent=captured.name+(captured.bot?' · Bot':'')
+      void view.trophy.hang(trophy.querySelector('img')!,trophy.querySelector('figcaption')!.textContent!)
+      trophy.hidden=false
+     }
      if(isBank)sound.playMirrorCatch(10)
      else sound.play('catch')
      popScore(isBank?'+3  MIRROR':'+1',isBank)
@@ -318,6 +343,16 @@ export function installHouse(sound:Sound,opts:Options,apply:()=>void,legacy:()=>
   clock.hidden=ended||touring()
   clock.textContent=playing?'SOIRÉE '+round.number+'   ·   '+Math.floor(time/60)+':'+String(time%60).padStart(2,'0'):'Waiting for a guest'
   meter.hidden=!playing
+  const keyLook=finish(p.look)
+  if(playing&&view&&portrait.dataset.look!==keyLook){
+   portrait.dataset.look=keyLook
+   portrait.src=cameo(view.gl,keyLook)
+  }
+  if(playing){
+   const life=Math.min(1,p.fade/FADE)
+   portrait.style.filter='saturate('+life+') sepia('+(.23*(1-life))+') brightness('+(1.37-.37*life)+')'
+   portrait.style.opacity=String(.45+.55*life)
+  }
   meter.style.setProperty('--life',(360*Math.min(1,p.fade/FADE))+'deg')
   $('charge').textContent=seconds+'s'
   const urgent=playing&&!p.safe&&seconds<=8
@@ -450,7 +485,7 @@ export function installHouse(sound:Sound,opts:Options,apply:()=>void,legacy:()=>
    mark.classList.toggle('mirror',!!aim&&aim.via>=0)
    if(focus&&other&&aim){
     mark.style.transform='translate('+Math.round(focus.x)+'px,'+Math.round(focus.y)+'px)'
-    $('aimlabel').textContent=other.name+(aim.via>=0?' · Mirror +3':'')
+    $('aimlabel').textContent=other.name+(other.bot?' · Bot':'')+(aim.via>=0?' · Mirror +3':'')
     $('ret').style.setProperty('--lock',p.lock/HOLD*360+'deg')
    }
    musicDirector.update(sound,{
@@ -470,11 +505,11 @@ export function installHouse(sound:Sound,opts:Options,apply:()=>void,legacy:()=>
    $('ranking').hidden=!keys.has('Tab')
    if(keys.has('Tab')){
     const board=standings(agents)
-    $('ranking').textContent='Points  ·  ♙ House guest\n'+board.map((a,i)=>(i+1)+'.  '+a.name+(a.bot?' ♙':'')+(a.id===me?' ◆':'')+'    '+a.score).join('\n')
+    $('ranking').textContent='Points  ·  ♙ House guest\n'+board.map((a,i)=>(i+1)+'.  '+a.name+(a.bot?' · Bot':'')+(a.id===me?' ◆':'')+'    '+a.score).join('\n')
    }
    if(mapOpen)map(p)
   }
   requestAnimationFrame(frame)
  }
- Object.defineProperty(window,'manorState',{value:()=>({active,mode:panelMode,round:{...round},seats:agents.map(a=>a.seat),me,place:$('place').textContent,people:agents.length,status:link?.status,code:link?.code,frames:view?.frames,draws:view?.gl.info.render.calls,tris:view?.gl.info.render.triangles,arm:view?.arm,mirrors:view?.mirrors.filter(m=>m.visible).length,yaw,p:pos?{...pos}:null})})
+ Object.defineProperty(window,'manorState',{value:()=>({active,mode:panelMode,round:{...round},looks:agents.map(a=>[a.id,a.look,a.score]),seats:agents.map(a=>a.seat),me,place:$('place').textContent,people:agents.length,status:link?.status,code:link?.code,frames:view?.frames,tier:view?.tier,draws:view?.gl.info.render.calls,tris:view?.gl.info.render.triangles,arm:view?.arm,mirrors:view?.mirrors.filter(m=>m.visible).length,yaw,p:pos?{...pos}:null})})
 }

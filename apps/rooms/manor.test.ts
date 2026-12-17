@@ -54,7 +54,7 @@ test('32 real manor links share scoring and motion, recover a seat and keep play
   expose('fetch',(url:string)=>get(new URL(url,base)))
   const clients:ManorLink[]=[]
   function connect(name:string,code=''){
-    const client=new ManorLink(name,code)
+    const client=new ManorLink(name,code,false,name==='Guest 2'?'iris.v1':'plum.v1')
     clients.push(client)
     return client
   }
@@ -90,7 +90,9 @@ test('32 real manor links share scoring and motion, recover a seat and keep play
   await until(()=>peers.every(c=>c.players.find(x=>x.id===host.me)?.score===1),'one authoritative portrait replicated 32 ways')
   controls.clear()
   for(const peer of peers){
-    assert.deepEqual(peer.drain(),[{who:host.me,subject:q.id,via:-1}])
+    assert.equal(peer.players.find(a=>a.id===q.id)?.look,'iris.v1')
+    assert.deepEqual(peer.drain(),[{who:host.me,subject:q.id,via:-1,portrait:{look:'iris.v1',name:'Guest 2',bot:false}}])
+    assert.deepEqual(peer.drain(),[])
   }
   const initial=host.players.map(p=>({...p}))
   for(const peer of peers)controls.set(peer,{...idle,sprint:true,forward:1,yaw:self(peer).z>0?0:Math.PI})
@@ -113,6 +115,7 @@ test('32 real manor links share scoring and motion, recover a seat and keep play
   await until(()=>peers.every(c=>c.players.length===32&&c.status==='live'),'same seat resumes at capacity')
   assert.equal(host.me,original)
   assert.equal(self(host).score,1)
+  assert.equal(self(host).look,'plum.v1')
   host.close()
   await until(()=>peers.slice(1).every(c=>c.players.length===31),'creator leaves without closing the room')
   const replacement=connect('Ambrose',code)

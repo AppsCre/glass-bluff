@@ -1,3 +1,4 @@
+import {cameo,porcelain} from './cast/pear'
 import * as T from 'three'
 import {buildSalon} from './salon'
 import {paint,glow,random} from './materials'
@@ -28,17 +29,20 @@ export class Theatre{
  gl:T.WebGLRenderer
  scene=new T.Scene()
  cam=new T.OrthographicCamera(-12,12,8,-8,.1,80)
- actors=[createActor(0),createActor(1)]
+ actors=[porcelain('plum.v1')??createActor(0),porcelain('iris.v1')??createActor(1)]
  c:CanvasRenderingContext2D
  w=1;h=1;s=1;cy=1
  glass:Reflections
  elapsed=0
  calls=0;tris=0
  img=new Image()
+ minis=[new Image(),new Image()]
  constructor(canvas:HTMLCanvasElement, readonly overlay:HTMLCanvasElement){
   this.gl=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'})
   this.gl.setClearColor(0x0c191d)
   this.img.src='./salon.webp'
+  this.minis[0].src=cameo(this.gl,'plum.v1')
+  this.minis[1].src=cameo(this.gl,'iris.v1')
   this.c=overlay.getContext('2d')!
   this.cam.position.set(10,30*S,6+30*C);this.cam.lookAt(10,0,6)
   buildSalon(this.scene)
@@ -112,6 +116,9 @@ export class Theatre{
     const sheen=c.createLinearGradient(x-r,y-r,x+r,y+r)
     sheen.addColorStop(0,'#adfbff4a');sheen.addColorStop(.22,'#efffff44');sheen.addColorStop(.24,'#abf2ff12');sheen.addColorStop(.65,'#89e6ff04');sheen.addColorStop(1,'#95ffe95e')
     c.fillStyle=sheen;c.fillRect(x-r,y-r,r*2,r*2);c.restore()
+   }else if(this.minis[id].naturalWidth){
+    c.save();c.beginPath();c.arc(x,y,r,0,tau);c.clip()
+    c.drawImage(this.minis[id],x-r,y-r*1.16,r*2,r*2.32);c.restore()
    }else if(this.img.naturalWidth)crop(c,this.img,x,y,r,id)
    ring(x,y,r,colors[id],1.6);if(progress)ring(x,y,r+3,'#fff5c1',3,progress)
   }

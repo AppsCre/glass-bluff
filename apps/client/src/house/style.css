@@ -81,3 +81,16 @@
 body.reduced #place.arrive,body.reduced #scorePop.pop,body.reduced #catchFeed>div,body.reduced #results>div{animation:none}
 @media(max-width:740px){#fadeDial{font-size:.8em;top:2.9vh;right:14vw}#north{left:50%;font-size:.78em}#roundClock{font-size:.78em}#guest{font-size:.79em;max-width:29vw}#guest small{letter-spacing:.06em}#prompt{bottom:21%}}
 
+#fadeDial{width:4.6em;height:5.55em;box-shadow:0 0 0 2px #493020,0 0 0 4px #e2ac61,0 0 0 5px #5b331b,0 .35em .9em #120b09aa}
+#enamel,#fadeDial svg{position:absolute;inset:4px;width:calc(100% - 8px);height:calc(100% - 8px);border-radius:50%;overflow:hidden}
+#enamel{background:#ffe8cb}
+#likeness,#trophy img{width:100%;height:100%;object-fit:cover}
+#charge{position:absolute;top:91%;background:#151d21;padding:.04em .54em;border-radius:2em;border:1px solid #d2a569;color:#fff3d5;font-size:1em;z-index:2}
+#fadeDial:after{top:124%;text-shadow:0 1px 3px #000}
+.fading #fadeDial:after{content:'FADING';color:#ffdbbc}
+.fading #charge{background:#722628}
+#fadeDial svg{stroke:#562026;filter:drop-shadow(1px 1px 0 #fff2de)}
+#trophy{position:absolute;bottom:15%;left:3vw;width:4em;height:4.9em;margin:0;pointer-events:none;text-align:center}
+#trophy img{border:3px ridge #deaa65;border-radius:50%;box-shadow:0 .2em 1em #0008}
+#trophy figcaption{font-size:.76em;white-space:nowrap;max-width:13em;width:max-content;background:#10232ee6;color:#fff2d9;padding:.2em .5em;border-radius:.32em;overflow:hidden;text-overflow:ellipsis}
+.ended #trophy{display:none}

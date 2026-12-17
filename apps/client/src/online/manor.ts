@@ -1,3 +1,4 @@
+import {look,type Look} from '../../../../packages/manor/recipe.ts'
 import {decode,VERSION} from '../../../../packages/manor/wire.ts'
 import {newRound} from '../../../../packages/manor/round.ts'
 import {GUEST_GAP, HZ, move, type Input, type Person, type Catch} from '../../../../packages/manor/sim.ts'
@@ -25,7 +26,9 @@ export class ManorLink {
   private ws?:WebSocket
   private seq=0
   private pending:Pending[]=[]
+  private looks=new Map<number,Look>()
   private names=new Map<number,string>()
+  private lastEventTick=-1
   private catches:Catch[]=[]
   private deadline=0
   private retry=0
@@ -35,7 +38,9 @@ export class ManorLink {
   private latest:Person[]=[]
   private previous=new Map<number,Person>()
 
-  constructor(name:string,code='',fill=false){
+  private style:Look
+  constructor(name:string,code='',fill=false,style:Look='plum.v1'){
+    this.style=style
     this.fill=fill
     this.name=name.slice(0,36)
     this.code=code.trim().toUpperCase()
@@ -60,7 +65,7 @@ export class ManorLink {
       if(performance.now()-this.updated>5000)ws.close()
     },1000)
     ws.onopen=()=>{
-      ws.send(JSON.stringify({v:VERSION,fill:this.fill,name:this.name,code:this.code,token:this.secret||undefined}))
+      ws.send(JSON.stringify({v:VERSION,fill:this.fill,look:this.style,name:this.name,code:this.code,token:this.secret||undefined}))
     }
     ws.onmessage=e=>{
       if(this.status==='closed')return
@@ -69,10 +74,11 @@ export class ManorLink {
         if(e.data instanceof ArrayBuffer){
           const {people,ack,round}=decode(e.data,this.names,this.me)
           const reset=round.number!==this.round.number||round.phase==='results'
-          if(reset)this.pending=[]
+          if(reset){this.pending=[];this.catches=[]}
           Object.assign(this.round,round)
           this.lastFrame=this.updated
           this.previous=new Map((reset?[]:this.players).map(p=>[p.id,p]))
+          for(const p of people)p.look=look(this.looks.get(p.id))
           this.latest=people
           this.pending=this.pending.filter(a=>a.n>ack)
           this.present()
@@ -83,8 +89,12 @@ export class ManorLink {
         const msg=JSON.parse(e.data)
         if(msg.error)return this.finish(msg.error)
         if(msg.board)this.round.board=msg.board
+        if(msg.looks)this.looks=new Map(msg.looks)
         if(msg.roster)this.names=new Map(msg.roster)
-        if(msg.catches)this.catches=this.catches.concat(msg.catches).slice(-96)
+        if(msg.catches&&(msg.tick===undefined||msg.round===this.round.number&&msg.tick>this.lastEventTick)){
+          if(msg.tick!==undefined)this.lastEventTick=msg.tick
+          this.catches=this.catches.concat(msg.catches).slice(-96)
+        }
         if(msg.token){
           this.secret=msg.token
           this.code=msg.code

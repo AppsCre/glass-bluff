@@ -1,3 +1,6 @@
+import {Trophy} from './trophy'
+import {porcelain} from '../cast/pear'
+import {look,type Look} from '../../../../packages/manor/recipe'
 import * as T from 'three'
 import {Reflector} from 'three/examples/jsm/objects/Reflector.js'
 import {estate,slabs} from './architecture'
@@ -51,7 +54,9 @@ type TraceFX={
  dispose:()=>void
 }
 const palettes=[0,0,.14,-.09,.32,.43,.51,.74]
-function puppet(id:number){
+function puppet(id:number,style:Look){
+ const hero=porcelain(style)
+ if(hero)return {...hero,style,dispose:()=>{},yaw:0,placed:false}
  const a=createActor(id%2?0:1)
  // Preserve skin, hair and gold while varying each coat and hat.
  if(id>2)a.root.traverse(obj=>{
@@ -68,7 +73,7 @@ function puppet(id:number){
  const dispose=()=>{
   a.root.traverse(m=>{if(m instanceof T.Mesh){m.geometry.dispose();m.material.dispose()}})
  }
- return {...a,dispose,yaw:0,placed:false}
+ return {...a,style,dispose,yaw:0,placed:false}
 }
 export class View {
  scene=new T.Scene()
@@ -89,6 +94,7 @@ export class View {
  tier=1
  frames=0
  hand=new Hand()
+ trophy=new Trophy(this.scene)
  lens=new Lens()
  floor=new Parquet()
  private fogTarget=new T.Color(0x213349)
@@ -200,7 +206,9 @@ export class View {
   const ease=1-Math.exp(-dt*26)
   for(const v of people){
    let a=this.actors.get(v.id)
-   if(!a){a=puppet(v.id);this.actors.set(v.id,a);scene.add(a.root)}
+   const style=look(v.look)
+   if(a&&a.style!==style){scene.remove(a.root);a.dispose();a=undefined}
+   if(!a){a=puppet(v.id,style);this.actors.set(v.id,a);scene.add(a.root)}
    const own=v.id===p.id
    const dest=q.set(v.x,v.y+v.lift+.022,v.z)
    const teleport=a.root.position.distanceToSquared(dest)>16
@@ -208,7 +216,7 @@ export class View {
    const facing=v.seat?PI-sofas[v.seat-1].turn*PI/2:own?yaw:v.yaw
    a.yaw+=wrap(facing-a.yaw)*(a.placed&&!own?ease:1)
    a.placed=true
-   a.update(a.yaw-PI/2,v.raised?10:0,v.moving&&!v.vy?(own&&running?1.25:1):0,this.time,dt,!!v.seat,v.vy,v.reach)
+   a.update((v.raised?v.yaw:a.yaw)-PI/2,v.raised?10:0,v.moving&&!v.vy?(own&&running?1.25:1):0,this.time,dt,!!v.seat,v.vy,v.reach)
    const t=a.root.position
    const support=underfoot(v)
    this.shade.setMatrixAt(n++,mat.makeTranslation(t.x,v.y+support+.014,t.z))

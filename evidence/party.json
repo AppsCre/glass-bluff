@@ -1,0 +1,136 @@
+[
+  {
+    "active": true,
+    "mode": "",
+    "round": {
+      "phase": "playing",
+      "left": 5177,
+      "number": 1,
+      "open": 0,
+      "looted": 0,
+      "board": []
+    },
+    "looks": [
+      [
+        1,
+        "plum.v1",
+        4
+      ],
+      [
+        2,
+        "iris.v1",
+        0
+      ]
+    ],
+    "seats": [
+      0,
+      0
+    ],
+    "me": 1,
+    "place": "Entrance Hall",
+    "people": 2,
+    "status": "live",
+    "code": "PLK83Q",
+    "frames": 525,
+    "tier": 1,
+    "draws": 678,
+    "tris": 2574398,
+    "arm": 3.2177544692109286,
+    "mirrors": 1,
+    "yaw": 1.3567999999999998,
+    "p": {
+      "id": 1,
+      "name": "Guest 1",
+      "x": 1.389,
+      "y": 0,
+      "z": 11.892,
+      "yaw": 1.3567999999999998,
+      "moving": false,
+      "raised": false,
+      "bot": false,
+      "bounced": false,
+      "lock": 0,
+      "score": 4,
+      "immune": 0,
+      "target": 0,
+      "via": -1,
+      "fade": 1194,
+      "fades": 0,
+      "banks": 1,
+      "safe": 0,
+      "cool": 0,
+      "seat": 0,
+      "lift": 0,
+      "vy": 0,
+      "reach": 0,
+      "look": "plum.v1"
+    }
+  },
+  {
+    "active": true,
+    "mode": "",
+    "round": {
+      "phase": "playing",
+      "left": 5177,
+      "number": 1,
+      "open": 0,
+      "looted": 0,
+      "board": []
+    },
+    "looks": [
+      [
+        1,
+        "plum.v1",
+        4
+      ],
+      [
+        2,
+        "iris.v1",
+        0
+      ]
+    ],
+    "seats": [
+      0,
+      0
+    ],
+    "me": 2,
+    "place": "Entrance Hall",
+    "people": 2,
+    "status": "live",
+    "code": "PLK83Q",
+    "frames": 371,
+    "tier": 1,
+    "draws": 357,
+    "tris": 1252682,
+    "arm": 3.442220148983607,
+    "mirrors": 1,
+    "yaw": 3.141592653589793,
+    "p": {
+      "id": 2,
+      "name": "Guest 2",
+      "x": 2.3,
+      "y": 0,
+      "z": 9.4,
+      "yaw": 3.141592653589793,
+      "moving": false,
+      "raised": false,
+      "bot": false,
+      "bounced": false,
+      "lock": 0,
+      "score": 0,
+      "immune": 114,
+      "target": 0,
+      "via": -1,
+      "fade": 677,
+      "fades": 0,
+      "banks": 0,
+      "safe": 0,
+      "cool": 0,
+      "seat": 0,
+      "lift": 0,
+      "vy": 0,
+      "reach": 0,
+      "look": "iris.v1"
+    }
+  }
+]

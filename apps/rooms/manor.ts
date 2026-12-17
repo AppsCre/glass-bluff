@@ -1,3 +1,4 @@
+import {look,houseLook} from '../../packages/manor/recipe.ts'
 import {snapshot,VERSION} from '../../packages/manor/wire.ts'
 import {advance,newRound} from '../../packages/manor/round.ts'
 // The room owns the match, bots and house state. No browser owns the room or submits a result.
@@ -33,7 +34,7 @@ class Manor {
   constructor(fill:boolean){this.fill=fill}
   private tick=0
   private dirty=false
-  enter(ws:WebSocket,code:string,name:string,secret:unknown):Member|undefined{
+  enter(ws:WebSocket,code:string,name:string,secret:unknown,style?:unknown):Member|undefined{
     let member:Member|undefined
     if(secret!==undefined){
       member=[...this.members.values()].find(m=>m.token===secret)
@@ -57,6 +58,7 @@ class Manor {
       const clean=name.normalize('NFKC').replace(/[^\p{L}\p{N}_ .-]/gu,'').trim().slice(0,18)
       member={person:make(id,clean||'Guest '+id),socket:null,token:'',expires:0,
         actions:[],held:null,received:0,latest:0,ack:0}
+      member.person.look=look(style)
       this.members.set(id,member)
     }
     const id=member.person.id
@@ -109,7 +111,7 @@ class Manor {
         let id=1
         while(this.members.has(id)||this.guests.has(id))id++
         const guest=make(id,'House '+id)
-        guest.bot=true
+        guest.bot=true;guest.look=houseLook(id)
         placeGuest(guest,[...humans,...this.guests.values()])
         this.guests.set(id,guest);this.dirty=true
       }
@@ -125,10 +127,13 @@ class Manor {
     }
     if(before!==this.round.phase)this.dirty=true
     if(!this.dirty && !catches.length && this.tick%2!==0)return
-    const roster=this.dirty?JSON.stringify({roster:people.map(p=>[p.id,p.name]),board:this.round.board}):null
+    const roster=this.dirty?JSON.stringify({looks:people.map(p=>[p.id,p.look]),roster:people.map(p=>[p.id,p.name]),board:this.round.board}):null
     this.dirty=false
     const states=snapshot(this.tick,this.round,people,id=>this.members.get(id)?.ack??0)
-    const events=catches.length?JSON.stringify({catches}):null
+    const events=catches.length?JSON.stringify({tick:this.tick,round:this.round.number,catches:catches.map(e=>{
+      const q=people.find(p=>p.id===e.subject)
+      return {...e,portrait:q&&{look:look(q.look),name:q.name,bot:q.bot}}
+    })}):null
     for(const m of active){
       const ws=m.socket!
       if(ws.readyState!==WebSocket.OPEN)continue
@@ -183,7 +188,7 @@ export class ManorRegistry{
         room=this.rooms.get(code)
         if(!room)return refuse(ws,'This manor has closed. Start another one.')
         clearTimeout(deadline)
-        member=room.enter(ws,code,msg.name,msg.token)
+        member=room.enter(ws,code,msg.name,msg.token,msg.look)
         return
       }
       if(member.socket!==ws)return

@@ -11,6 +11,8 @@ export class Hand {
  private camera=new T.OrthographicCamera(0,1,1,0,0,5)
  private circle=new T.Group()
  private face=new T.MeshBasicMaterial({map:this.target.texture})
+ private previousSilver?:T.Mesh
+ private placeholder?:T.Material
  private rim=new T.RingGeometry(.92,.98,96)
  private rimMat=new T.MeshBasicMaterial({color:0x8affeb})
  private flashMat=new T.MeshBasicMaterial({color:0xfff2c2,transparent:true,opacity:0,blending:T.AdditiveBlending,depthWrite:false})
@@ -58,6 +60,14 @@ export class Hand {
    this.earned=p.score
   }
   const held=now<this.froze
+  const surface=rigs.get(p.id)?.root.getObjectByName('GlassOrigin_PlayableSilver') as T.Mesh|undefined
+  if(this.previousSilver&&this.placeholder)this.previousSilver.material=this.placeholder
+  this.previousSilver=undefined
+  if(surface&&(held||p.raised&&p.target)){
+   this.placeholder=surface.material as T.Material
+   surface.material=this.face
+   this.previousSilver=surface
+  }
   const want=p.raised||held?1:0
   this.scalePop+=(want-this.scalePop)*.28
   if(this.scalePop<.02&&!want){this.scalePop=0;return}

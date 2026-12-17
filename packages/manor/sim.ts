@@ -1,3 +1,4 @@
+import type {Look} from './recipe.ts'
 // The browser and room server share a fixed 30 Hz simulation. All coordinates
 // are metres at the feet. Positive yaw turns from north (-Z) towards east (+X).
 import { HEIGHT, mirrors, solids, spawns, stairs, pieces, mattresses, roomId } from './plan.ts'
@@ -11,12 +12,12 @@ export const GUEST_GAP=.94
 const STATURE=1.74
 export type Input={forward:number,strafe:number,yaw:number,sprint:boolean,raise:boolean,use?:boolean,jump?:boolean}
 export type Person={
-  id:number,name:string,x:number,y:number,z:number,yaw:number,
+  look?:Look,id:number,name:string,x:number,y:number,z:number,yaw:number,
   fade:number,fades:number,banks:number,bot:boolean,safe:number,cool:number,
   seat:number,lift:number,vy:number,bounced:boolean,reach:number,
   moving:boolean,raised:boolean,score:number,immune:number,lock:number,target:number,via:number
 }
-export type Catch={who:number,subject:number,via:number}
+export type Catch={who:number,subject:number,via:number,portrait?:Pick<Person,'look'|'name'|'bot'>}
 type Point={x:number,y:number,z:number,lift?:number,seat?:number}
 function eyes(p:Point){return p.y+EYE+(p.lift||0)+(p.seat?.132:0)}
 type Aim={target:number,via:number}

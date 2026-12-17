@@ -6,7 +6,7 @@ const issues=[]
 const stats=p=>p.evaluate(()=>window.salonStatus())
 const snap=async(p,id)=>p.screenshot({path:'evidence/'+id+'.png',timeout:5000})
 const click=async(p,id)=>{
- if(['house','friend','learn'].includes(id)&&!await p.locator('[data-act="'+id+'"]').count()){
+ if(['house','friend','learn'].includes(id)&&!await p.locator('[data-act="'+id+'"]').first().isVisible()){
   await p.click('[data-house=modes]');await p.click('[data-house=classic]')
  }
  return p.locator('[data-act="'+id+'"]').first().click({timeout:4800})
