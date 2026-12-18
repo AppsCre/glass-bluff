@@ -1,9 +1,9 @@
 {
   "bad": 0,
-  "meshes": 234,
-  "rectangles": 51750,
+  "meshes": 249,
+  "rectangles": 52312,
   "probes": 135,
-  "vertices": 2104245,
+  "vertices": 2510687,
   "missing": [],
   "planes": [],
   "outside": []

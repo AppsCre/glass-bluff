@@ -1,3 +1,5 @@
+import {porcelain} from '../cast/pear'
+import {houseLook} from '../../../../packages/manor/recipe'
 import {miniature} from './miniature'
 import * as T from 'three'
 import {Reflector} from 'three/examples/jsm/objects/Reflector.js'
@@ -53,6 +55,10 @@ type TraceFX={
 }
 const palettes=[0,0,.14,-.09,.32,.43,.51,.74]
 function puppet(id:number){
+ // A stable seat palette works with the existing room protocol. Clones
+ // borrow the loaded geometries and materials for the lifetime of the page.
+ const pear=porcelain(houseLook(id))
+ if(pear)return {...pear,dispose:()=>{},yaw:0,placed:false}
  const a=createActor(id%2?0:1)
  // Preserve skin, hair and gold while varying each coat and hat.
  if(id>2)a.root.traverse(obj=>{

@@ -24,7 +24,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict')
   await p.keyboard.down(key);await wait(fn);await p.keyboard.up(key)
  }
  try{
-  await p.goto('http://127.0.0.1:8787/')
+  await p.goto(process.env.SALON_URL||'http://127.0.0.1:8787/')
   await click('modes');await click('empty')
   await wait(()=>manorState().frames>5)
   await walk('d',()=>manorState().p.x>4)

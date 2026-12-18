@@ -16,23 +16,63 @@ function books(k:Kit,x:number,y:number,z:number,n:number){
   k.box(x,y+.048+i*.1,z,.495,.05,.362,cream,a)
  }
 }
-function lamp(k:Kit,x:number,y:number,z:number,c:number,bank=false){
- const {cyl,ball,box,glow,light,put}=k
- cyl(x,y+.036,z,.183,.072,brass)
- cyl(x,y+.289,z,.027,.52,gold)
- ball(x,y+.175,z,.071,.11,.071,c)
- glow(x,y+.515,z,.114,0xffd48b)
- if(bank){
-  box(x,y+.626,z,.51,.076,.26,green)
-  for(const s of S){
-   box(x,y+.573,z+s*.139,.51,.159,.036,green,0,s*.43)
-   ball(x+s*.262,y+.547,z,.032,.098,.159,brass)
-  }
- }else{
-  put(new T.CylinderGeometry(.133,.241,.26,20,1,true),x,y+.53,z,1,1,1,c)
-  for(const s of S)cyl(x,y+.53+s*.132,z,s>0?.139:.25,.024,brass)
-  ball(x,y+.692,z,.036,.045,.036,gold)
+const pleats=(()=>{
+ // A fully open shade. Narrow ridges alternate lit silk and pleat shadow.
+ const g=new T.CylinderGeometry(.118,.242,.279,96,12,true),p=g.attributes.position
+ const brightness=[]
+ for(let i=0;i<p.count;i++){
+  const a=i%97*PI/48,t=T.MathUtils.clamp((p.getY(i)+.1395)/.279,0,1)
+  const radius=.242-.124*t-.033*sin(t*PI)+(i%97%2?.007:-.007)
+  p.setXYZ(i,sin(a)*radius,p.getY(i)-.011*cos(12*a)*(1-t)**4,cos(a)*radius)
+  brightness.push((i%97%2?.81:1.14)*(.15+.32*sin(PI*t)**.8))
  }
+ g.setAttribute('shade',new T.Float32BufferAttribute(brightness,1))
+ g.computeVertexNormals()
+ return g
+})()
+const turned=(profile:number[][])=>new T.LatheGeometry(profile.map(([r,h])=>new T.Vector2(r,h)),32)
+const pedestal=turned([[0,0],[.151,0],[.153,.016],[.14,.025],[.134,.037],[.116,.046],[.114,.054],[.09,.067],[.078,.086],[0,.086]])
+const ceramic=turned([[.061,.079],[.063,.098],[.088,.126],[.097,.168],[.098,.198],[.093,.218],[.074,.246],[.048,.265],[.035,.295],[.036,.313],[.047,.322],[.048,.331],[0,.333]])
+const greenGlass=new T.CylinderGeometry(.139,.139,.49,32,1,true,-1.84,3.68)
+function lamp(k:Kit,x:number,y:number,z:number,c:number,bank=false){
+ const {cyl,ball,glow,light,put,ring,rod}=k
+ put(pedestal,x,y,z,1,1,1,brass)
+ cyl(x,y+.048,z,.118,.009,gold)
+ cyl(x,y+.297,z,.018,.455,brass)
+ if(bank){
+  for(const s of S){
+   const X=x+s*.259
+   rod([x,y+.27,z],[X,y+.346,z],.016,brass)
+   rod([X,y+.346,z],[X,y+.556,z],.013,gold)
+   ball(X,y+.555,z,.03,.034,.034,brass)
+   ball(X-s*.016,y+.538,z,.012,.124,.14,green)
+   rod([x-.248,y+.5,z+s*.133],[x+.248,y+.5,z+s*.133],.008,brass)
+  }
+  put(greenGlass,x,y+.539,z,1,1,1,0x175335,0,0,PI/2)
+  put(greenGlass,x,y+.539,z,.941,.97,.941,0x338856,0,0,PI/2,k.lit)
+  ball(x,y+.505,z,.214,.061,.054,cream)
+ }else{
+  put(ceramic,x,y,z,1,1,1,0xe9d7ae)
+  for(const h of [.095,.279,.326])cyl(x,y+h,z,h<.2?.069:.048,.011,brass)
+  for(let j=0;j<10;j++){
+   const a=j*PI/5
+   put(leaf,x+.096*sin(a),y+.183,z+.096*cos(a),.02,.055,.007,c,a)
+   ball(x+.099*sin(a),y+.18,z+.099*cos(a),.008,.01,.008,brass)
+  }
+  put(pleats,x,y+.541,z,1,1,1,0xffcb8c,0,0,0,k.lit)
+  ring(x,y+.68,z,.125,.125,brass,0,PI/2)
+  ring(x,y+.407,z,.238,.238,brass,0,PI/2)
+  for(let j=0;j<48;j++){
+   const a=j*PI/24,X=x+.236*sin(a),Z=z+.236*cos(a),drop=.037+.014*cos(a*12)
+   cyl(X,y+.404-drop*.5,Z,.005,drop,0xd2aa6e)
+   ball(X,y+.404-drop,Z,.007,.009,.007,gold)
+  }
+  cyl(x,y+.67,z,.014,.064,brass)
+  ball(x,y+.707,z,.028,.037,.028,gold)
+ }
+ glow(x,y+.518,z,.069,0xffdc98)
+ for(let i=0;i<13;i++)ball(x+.079,y+.468-i*.014,z+.023,.006,.007,.006,brass)
+ ball(x+.079,y+.28,z+.023,.016,.028,.016,c)
  light(x,y+.49,z,1.96)
 }
 function tea(k:Kit,x:number,y:number,z:number){
@@ -280,11 +320,23 @@ export function furnish(id:number,k:Kit){
    case 'armillary':case 'orrery':case 'globe':observatory(k,x,z,kind);break
    case 'palm':case 'basin':tropics(k,x,z,kind==='basin');break
    case 'nightstand':
-    box(x,.502,z,.798,.91,.761,walnut)
-    box(x,.976,z,.852,.09,.827,brass)
-    for(const y of [.26,.52,.78]){
-     box(x,y,z+.382,.694,.228,.058,mahogany)
-     ball(x,y,z+.438,.046,.046,.038,gold)
+    box(x,.531,z,.754,.804,.71,dark)
+    for(const h of [.143,.908,.944])box(x,h,z,.81,.046,.766,h===.908?brass:walnut)
+    box(x,.986,z,.852,.073,.827,0x62402e)
+    for(const s of S){
+     for(const t of S)put(spindle,x+s*.321,0,z+t*.283,.668,.178,.668,walnut)
+     box(x+s*.371,.537,z+.328,.047,.765,.08,walnut)
+     cyl(x+s*.371,.537,z+.37,.009,.744,brass)
+    }
+    for(const y of [.282,.528,.773]){
+     box(x,y,z+.354,.678,.231,.048,walnut)
+     box(x,y,z+.38,.615,.177,.014,brass)
+     box(x,y,z+.389,.599,.164,.013,0x673422)
+     for(const s of S){
+      ball(x+s*.167,y+.02,z+.401,.046,.038,.008,gold)
+      ball(x+s*.167,y+.024,z+.422,.016,.016,.021,brass)
+      ring(x+s*.167,y-.009,z+.44,.04,.041,gold)
+     }
     }
     lamp(k,x,1.023,z,c)
     break
@@ -314,17 +366,8 @@ export function furnish(id:number,k:Kit){
    books(k,x+.854*cos(a)+.248*sin(a),.94,z-.854*sin(a)+.248*cos(a),id===8?4:2)
    lamp(k,x-.52*cos(a)-.312*sin(a),.954,z+.52*sin(a)-.312*cos(a),green,true)
   }
-  if(p.kind==='sofa'&&![1,7].includes(id)){
-   const a=p.turn*PI/2
-   for(const s of S)put(sphere,x+s*.863*cos(a)+.071*sin(a),.808,z-s*.863*sin(a)+.071*cos(a),.313,.334,.17,s===1?cream:c,a,.09,s*.43)
-  }
   if(p.kind==='bookcase'&&id!==0)books(k,x,3.603,z,2)
   if(p.kind==='bed'){
-   for(let j=0;j<19;j++){
-    const X=x+(j-9)*.158
-    box(X,.844,z+.191,.045,.015,1.201,id===9?0x507ccb:id===14?0xc96f83:0x3c8388)
-    ball(X,.862,z+1.193,.031,.014,.041,gold)
-   }
    if(id===9){
     // A suspended brass mobile over the bolster.
     rod([x-1.52,3.16,z+1.929],[x+1.52,3.16,z+1.929],.022,brass)

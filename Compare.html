@@ -22,17 +22,19 @@ footer{margin-top:1em;color:#cabeaa;font-size:.88em;text-align:center}
 <script>
 const $=s=>document.querySelector(s), list=$('select'), slider=$('input')
 const rooms=['Library','Winter Garden','Kitchen','Music Room','Grand Stair','Dining Room','Drawing Room','Entrance Hall','The Study','Blue Chamber','Moon Gallery','Linen Room','Reading Room','Upper Landing','Rose Suite','Guest Chamber','Ballroom','Bathing Room']
+const details={suite:'Rose Suite',lamp:'Bedside lamp',settee:'Velvet sofa',drawing:'Drawing room',blue:'Blue Chamber',guest:'Guest bed',seated:'Seated guest'}
+for(const [id,label] of Object.entries(details))list.add(new Option('Details • '+label,id))
 const both=[7,4,0,16,1,14]
 for(const i of both)list.add(new Option('Compare • '+rooms[i],i))
 for(const [id,name] of Object.entries({'7-eye':'Entrance at eye level','4-eye':'Stair at eye level',party:'The soirée',warning:'The Fading',pier:'In the looking glass'}))list.add(new Option(name,id))
 rooms.forEach((r,i)=>{if(!both.includes(i))list.add(new Option(r,i))})
 slider.oninput=()=>$('figure').style.setProperty('--cut',slider.value+'%')
 list.onchange=()=>{
- const id=list.value, compare=both.includes(+id)
- $('#after').src='evidence/after/'+id+'.jpg'
- if(compare)$('#before').src='evidence/before/'+id+'.jpg'
+ const id=list.value, detail=id in details, compare=detail||both.includes(+id)
+ $('#after').src='evidence/'+(detail||['party','warning','pier'].includes(id)?'furniture':'after')+'/'+id+'.jpg'
+ if(compare)$('#before').src='evidence/'+(detail?'furniture-before':'before')+'/'+id+'.jpg'
  for(const e of [$('#before'),$('i'),slider])e.hidden=!compare
- $('footer').textContent=compare?'Original on the left  ·  Drag the divider or use the arrow keys  ·  Nocturne on the right':'Nocturne  ·  Captured in Chrome at 1440 × 810'
+ $('footer').textContent=detail?'Earlier Nocturne on the left  ·  Drag to compare the new furnishings on the right':compare?'Original on the left  ·  Drag the divider or use the arrow keys  ·  Nocturne on the right':'Nocturne  ·  Captured in Chrome at 1440 × 810'
 }
 list.onchange()
 </script></html>

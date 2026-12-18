@@ -20,3 +20,9 @@ Open Compare.html for six paired views and screenshots of the other rooms. Glass
 All 32 simulation tests and both network tests passed. Chrome verified the offline edition and a direct and reflected catch in two clients. The geometry sweep checked 51,750 rectangular faces with no flagged overlaps. The camera sweep passed 3,840 third-person configurations. See evidence/geometry.json and evidence/camera.json. These are sampled checks.
 
 At 1440 × 810 on this Mac a stationary ten-second entrance sample with eleven bots averaged 60 fps. The room tour measures short stationary samples only. Hardware, movement, crowded online rooms and other browsers can change frame times. The build retains the stylized guests and furnishings.
+
+## Porcelain and furnishings update
+
+The playable manor now loads Pear.glb and the rigid animation code from the local Portraitist project. Each seat has a stable plum, iris or wine finish. This version uses the existing multiplayer protocol and omits the separate Portraitist customization screen. The first Nocturne performance sample above predates the porcelain integration.
+
+Furniture meshes, upholstery, lamp construction and handles are in props.ts, upholstery.ts and salons.ts. architecture.ts batches the cloth and supports vertex shading on the pleats. The mirror effects project remains independent. The first seven comparisons in Compare.html show the new detail pass. The wider room tour preserves the original Nocturne comparison. Run node tools/furniture.cjs furniture with Playwright available to refresh the close-ups.

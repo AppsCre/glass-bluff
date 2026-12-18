@@ -1,3 +1,4 @@
+import {ready as castReady} from '../cast/pear'
 import {frame as portraitFrame} from './miniature'
 import './style.css'
 import {View} from './view'
@@ -142,7 +143,8 @@ export function installHouse(sound:Sound,opts:Options,apply:()=>void,legacy:()=>
   arrival=true;$('arrival').hidden=false;$('arrival').textContent='Entering Bellweather Manor…'
   $('notices').textContent=$('warning').textContent=$('place').textContent=$('portraitCount').textContent=$('crowd').textContent=$('instruction').textContent=''
   $('mark').hidden=true
-  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+  requestAnimationFrame(()=>requestAnimationFrame(async()=>{
+   await castReady
    if(!active)return
    try{
     view??=new View(canvas)

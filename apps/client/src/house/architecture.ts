@@ -1,3 +1,4 @@
+import {brocade} from './upholstery'
 import {drawers,underfoot,type Person} from '../../../../packages/manor/sim'
 import * as T from 'three'
 import {center,HEIGHT,pieces,facade,rooms,stairs,rails,roomId,type Box} from '../../../../packages/manor/plan'
@@ -34,7 +35,7 @@ export class Builder{
   if(material===solid&&ornaments.includes(g as typeof rosette))material=carving
   let b=this.data.get(material)
   if(!b){b={kind:[],p:[],n:[],u:[],c:[],i:[]};this.data.set(material,b)}
-  const {position:p,normal:n,uv:u}=g.attributes,offset=b.p.length/3
+  const {position:p,normal:n,uv:u,shade:factor}=g.attributes,offset=b.p.length/3
   normal.getNormalMatrix(m)
   color.set(tint)
   const hex=typeof tint==='number'?tint:tint.getHex()
@@ -48,6 +49,9 @@ export class Builder{
     const f=Math.sin(PI*p.getY(j)/.463)**2
     const flute=.86+.14*Math.cos(8*Math.atan2(p.getX(j),p.getZ(j)))
     b.c.push((.21+.67*f)*flute,(.045+.49*f)*flute,(.009+.31*f)*flute)
+   }else if(factor){
+    const f=factor.getX(j)
+    b.c.push(color.r*f,color.g*f,color.b*f)
    }else b.c.push(color.r,color.g,color.b)
    b.kind.push(kind);b.u.push(u?u.getX(j):0,u?u.getY(j):0)
   }
@@ -63,9 +67,9 @@ export class Builder{
    for(const [name,a,size] of [['kind',b.kind,1],['position',b.p,3],['normal',b.n,3],['color',b.c,3],['uv',b.u,2]] as const)g.setAttribute(name,new T.Float32BufferAttribute(a,size))
    g.setIndex(b.i);g.computeBoundingSphere()
    const obj=new T.Mesh(g,m)
-   obj.castShadow=m===furniture;obj.userData.caster=obj.castShadow
+   obj.castShadow=m===furniture||!!m.userData.brocade;obj.userData.caster=obj.castShadow
    obj.userData.fine=(m===carving)
-   obj.receiveShadow=m===furniture||m.userData.slab||m===solid;obj.matrixAutoUpdate=false;group.add(obj)
+   obj.receiveShadow=obj.castShadow||m.userData.slab||m===solid;obj.matrixAutoUpdate=false;group.add(obj)
   }
   this.data.clear()
  }
@@ -79,6 +83,7 @@ function floorParts(id:number){
 }
 export function estate(scene:T.Scene){
  const paper=mat(wallpaper()),sky=grounds(),art=mat(paintings)
+ const tapestry=brocade(),coverlet=brocade(true)
  const roses=[0,1,2].map(bouquet)
  const porcelainRose=new T.MeshStandardMaterial({side:T.DoubleSide,vertexColors:true,roughness:.78,emissive:0x240606})
  const silver=basic(paint(256,256,c=>{
@@ -174,7 +179,7 @@ export function estate(scene:T.Scene){
      const tint=cloth&&[0x9e2538,0x12767a].includes(c)?fabrics[id]:
       cloth&&[0x571b2c,0x13444c].includes(c)?new T.Color(fabrics[id]).multiplyScalar(.46):c
      const target=obj.userData.bedding?bedding:obj.userData.tray?tray:obj.userData.watch?watch:b
-     target.add(obj.geometry,obj.matrixWorld,tint,m.emissive?.getHex()?hot:furniture)}
+     target.add(obj.geometry,obj.matrixWorld,tint,obj.userData.quilt?coverlet:obj.userData.woven?tapestry:m.emissive?.getHex()?hot:furniture)}
    })
    if(p.kind==='bed'){
     const mattress=new T.Group()

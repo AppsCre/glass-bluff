@@ -3,7 +3,7 @@ const {buildSync}=require('esbuild')
 const {chromium}=require('playwright')
 const fs=require('node:fs')
 const assert=require('node:assert/strict')
-const {text}=buildSync({entryPoints:['tools/camera.ts'],bundle:true,write:false,platform:'browser',loader:{'.webp':'dataurl'}}).outputFiles[0]
+const {text}=buildSync({entryPoints:['tools/camera.ts'],bundle:true,write:false,platform:'browser',loader:{'.glb':'dataurl','.webp':'dataurl'}}).outputFiles[0]
 ;(async()=>{
  const b=await chromium.launch({channel:'chrome',headless:true})
  try{
