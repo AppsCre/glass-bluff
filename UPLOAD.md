@@ -1,7 +1,7 @@
 # Glass Bluff · OpenGame upload sheet
 
-Status on 18 December 2026: **published** at https://opengame.io/g/wep6mjbcr8 and entered in Game Jam #1
-(Party, social & sandbox track), release `207d369a`. Players: single player. Online play needs a public room server first.
+Status on 18 December 2026: **published** at https://opengame.io/g/wep6mjbcr8, entered in Game Jam #1 (Party, social & sandbox).
+Online play is live through the free Render room server https://glass-bluff-rooms.onrender.com (sleeps after 15 idle minutes; the first player waits up to a minute). Listed as private lobbies, 1–16 players.
 
 Game Jam #1 closes **18 December, 11:59 pm Pacific** (19 December 08:00 UTC).
 Each account may enter 2 games. Echobound is already on this account, so Glass Bluff

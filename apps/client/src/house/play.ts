@@ -145,7 +145,9 @@ export function installHouse(sound:Sound,opts:Options,apply:()=>void,legacy:()=>
  let agents:Person[]=[],me=1,yaw=0,latched=false,mouse=false,drag=false,danger=false
  let tLast=0,bank=0,foot=0,portraitTimer=0,started=0,lastRaise=false,netStatus='',mapOpen=false
  let message='',stamp='',netReady=false,arrival=false,sensitivity=1
- const nearGuests=new Map<number,number>();let clinkAt=0,localWinner='',bowStill=0,bowArmed=true,bookHouse='',bookSeen=new Set<number>(),bookNewest=0,bookAt=0
+ const nearGuests=new Map<number,number>();// A first-time player's goal line shows for their first three races.
+let learning=(()=>{try{return Number(localStorage.getItem('manor.races')||0)<3}catch{return true}})()
+let clinkAt=0,localWinner='',bowStill=0,bowArmed=true,bookHouse='',bookSeen=new Set<number>(),bookNewest=0,bookAt=0
 let round=newRound(),use=false,jumpBuffer=0,lastRound=0,lastFade=0,previousTime=FADE,wasSeated=false,lastDrawer=0,resultsKey='',prevVy=0,wasBounced=false,lastRoomShown='',lastUrgentSec=0
  let viewResults=true,lastPhase='',lastNoticeSeq=0,lastWarnSeq=0,lobbyStamp='',pauseStamp='',resultFooterStamp=''
  let pendingInviteCode='',pendingNameDraft='',pendingFill=true,startPending=false
@@ -386,6 +388,7 @@ let round=newRound(),use=false,jumpBuffer=0,lastRound=0,lastFade=0,previousTime=
   bank=yaw=foot=portraitTimer=0;stamp=message=''
   const settings={mode,damageRule:shardDamageRule,apertureGrowth:shardApertureGrowth,upstairsEnabled:shardUpstairsEnabled,look:preference()}
   round=count?(mode==='shard-race'?newShardRound(settings):newRound(count===1)):newRound(false,'lobby')
+  if(mode==='shard-race')try{const n=Number(localStorage.getItem('manor.races')||0);learning=n<3;localStorage.setItem('manor.races',String(n+1))}catch{}
   droppedByCatch.clear();remoteStepCooldown.clear()
   trophy.hidden=true;view?.trophy.clear();portrait.dataset.look=''
   $('fitBar').hidden=$('shardCompass').hidden=$('mirrorHud').hidden=true
@@ -1541,6 +1544,9 @@ let round=newRound(),use=false,jumpBuffer=0,lastRound=0,lastFade=0,previousTime=
           $('instruction').textContent = p.light > 0 ? 'Hold E  ·  Move to cancel'
             : p.fit > 0 ? 'Hold E  ·  Move to cancel'
               : p.raised ? 'Hold steady  ·  Move to cancel'
+                : learning ? (!p.hasCenter ? 'Find the glowing glass  ·  E to pick up, hold E to fit'
+                  : p.fitted < SHARD_SLOTS ? (SHARD_SLOTS - p.fitted) + (SHARD_SLOTS - p.fitted === 1 ? ' more piece' : ' more pieces') + '  ·  Space on a rival knocks theirs loose'
+                  : 'Upstairs to the Ballroom  ·  hold E in the golden light')
                 : !p.hasCenter || now - started > 20000 ? ''
                   : 'WASD  Move     Shift  Run     E  Pick up / Fit     Space  Frame     M  Map     P  Menu'
         } else {

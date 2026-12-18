@@ -50,7 +50,7 @@ Bots fill a race to four players or Points to twelve. The server accepts up to 3
 
 **Moderation is minimal.** The host can start, pause, resume and end rounds only. There is no way yet to remove, rename or block a guest, or to lock a house. Names are checked for length and characters, not words. Anyone with the code can join, so share links privately when streaming.
 
-**On OpenGame.** OpenGame hosts static files and runs no game server. On an `opengame.gg` address with no room server configured, the game hides its online menus and plays offline. To enable online play there, run this server on a public host behind TLS, set `ROOM_ORIGINS` to the game's exact origin, and build with `VITE_MANOR_WS_URL=wss://<host>/manor` (and `VITE_ROOM_URL=wss://<host>/rooms` for the Silver Salon). See [UPLOAD.md](UPLOAD.md).
+**On OpenGame.** Online play runs through the free Render service `glass-bluff-rooms` ([render.yaml](render.yaml)), built in with `VITE_MANOR_WS_URL` by the command in `opengame.json`. It sleeps after 15 idle minutes, and the first player waits up to a minute while it wakes. OpenGame hosts static files and runs no game server. On an `opengame.gg` address with no room server configured, the game hides its online menus and plays offline. To enable online play there, run this server on a public host behind TLS, set `ROOM_ORIGINS` to the game's exact origin, and build with `VITE_MANOR_WS_URL=wss://<host>/manor` (and `VITE_ROOM_URL=wss://<host>/rooms` for the Silver Salon). See [UPLOAD.md](UPLOAD.md).
 
 ## Art and audio
 
