@@ -1,82 +1,99 @@
-import { HEIGHT, roomId } from './plan.ts'
+import { HEIGHT } from './plan.ts'
 import {
-  HZ, GUEST_GAP, SHARD_SLOTS,
-  clear, contact, visible, fits, canWalk, route, look, panes,
+  HZ, SHARD_SLOTS,
+  clear, contact, visible, fits, canWalk, route, look, panes, drop,
   type Aim, type Catch, type Input, type Mark, type Person, type Point, type Spawn
 } from './sim.ts'
 
 export type GameMode = 'soiree' | 'shard-race'
 export type DamageRule = 'wall-breaks-fitted' | 'loose-only'
 export type ShardState = 'pedestal' | 'carried' | 'dropped'
+export type ShardKind = 'center' | 'outer'
 
-export const SHARD_DURATION = 270 * HZ // 4m 30s
-export const FIT_TICKS = 24            // 0.80s stationary hold at 30 Hz
-export const PICKUP_RANGE = 2.05       // metres
-export const DROP_SETTLE_TICKS = 18    // 0.60s clearly followable flight + bounce onto floor
-export const DROP_GRAB_DELAY = 6       // 0.20s before dropped shard can be grabbed
-export const DROP_RETURN_TICKS = 18 * HZ // 18s untouched on floor -> return to pedestal
-export const FLANK_UNLOCK_TICKS = 4 * HZ // 4s after opening (or first pickup)
+export const SHARD_DURATION = 210 * HZ  // 3m 30s hard cap (2–4 min target window)
+export const FIT_TICKS = 24             // 0.80s stationary hold to seat a shard
+export const LIGHT_TICKS = 45           // 1.50s stationary hold in the Ballroom light to win
+export const PICKUP_RANGE = 2.05        // metres
+export const DROP_SETTLE_TICKS = 18     // 0.60s clearly followable arc + floor bounce
+export const DROP_GRAB_DELAY = 6        // 0.20s before dropped shard can be grabbed
+export const DROP_RETURN_TICKS = 18 * HZ // 18s untouched on floor -> return to spare pedestal
+export const UPSTAIRS_FALLBACK_TICKS = 25 * HZ // upstairs lights also turn on by 25s if nobody fitted outer yet
 export const RESPAWN_DELAY_TICKS = 4 * HZ
 
-export type Pedestal = { name: string, x: number, y: number, z: number, tier: number }
+// Ballroom skylight showdown zone (Room 16, Upper Floor — 3 doorways, 2 staircases, Wall Mirror 14 inside).
+export const BALLROOM_LIGHT = { x: 0, y: HEIGHT, z: 14.0, radius: 2.75 } as const
 
-// Verified clearances against Bellweather Manor geometry:
-// 0: Center (Entrance Hall main floor, flanked by wall mirrors 18 & 21)
-// 1-2: First flanks (Drawing Room & The Study) — unlock 4s into match or on center pickup
-// 3-6: Secondary loop flanks (Music Room, Dining Room, Grand Stair W/E mirror-exposed nooks)
-// 7: North Winter Garden
-// 8-9: Upper floor expansion pedestals for 9+ player lobbies
+export type Pedestal = { name: string, x: number, y: number, z: number, phase: 1 | 2 }
+export type CenterPedestal = { name: string, x: number, y: number, z: number }
+
+// Starter Center pedestals along distinct, less-exposed routes radiating from the Entrance Hall (11–17m, ~4–8s opening).
+// Enough centers light up for the entire lobby so the last guest always has a fair, uncontested route.
+export const CENTER_PEDESTALS: readonly CenterPedestal[] = [
+  { name: 'Drawing Room North', x: -13.0, y: 0, z: 10.6 },
+  { name: 'Study North',        x:  13.0, y: 0, z: 10.6 },
+  { name: 'Grand Stair West',   x:  -5.2, y: 0, z:  3.4 },
+  { name: 'Grand Stair East',   x:   5.2, y: 0, z:  3.4 },
+  { name: 'Drawing Room South', x: -14.5, y: 0, z: 17.4 },
+  { name: 'Study South',        x:  14.5, y: 0, z: 17.4 },
+  { name: 'Music Room South',   x: -12.8, y: 0, z:  4.0 },
+  { name: 'Dining Room South',  x:  13.8, y: 0, z:  4.5 },
+]
+
+// Outer Glass pedestals:
+// Phase 1 (Downstairs): contested Entrance Hall center + quiet flank rooms & mirror-exposed nooks.
+// Phase 2 (Upstairs Lights Come On): 3 specific tactical upstairs rooms (NOT every hallway):
+//   - Moon Gallery: close to Grand Stair, exposed Upper Landing carry (Mirrors 17 & 20)
+//   - Reading Room: farther West flank with 2 routes back (via Guest Chamber or Moon Gallery)
+//   - Rose Suite:   farther East flank near Service Stair with 2 routes back (via Bathing Room or Linen Room)
 export const PEDESTALS: readonly Pedestal[] = [
-  { name: 'Entrance Hall Center', x: 0,     y: 0,      z: 12.2,  tier: 0 },
-  { name: 'Drawing Room Flank',   x: -15.6, y: 0,      z: 14.0,  tier: 1 },
-  { name: 'The Study Flank',      x: 15.2,  y: 0,      z: 14.0,  tier: 1 },
-  { name: 'Music Room',           x: -15.2, y: 0,      z: 1.2,   tier: 2 },
-  { name: 'Dining Room',          x: 16.0,  y: 0,      z: 3.2,   tier: 2 },
-  { name: 'Grand Stair West',     x: -5.2,  y: 0,      z: 1.5,   tier: 2 },
-  { name: 'Grand Stair East',     x: 5.2,   y: 0,      z: 1.5,   tier: 2 },
-  { name: 'Winter Garden',        x: 0,     y: 0,      z: -11.2, tier: 3 },
-  { name: 'Ballroom',             x: 0,     y: HEIGHT, z: 14.0,  tier: 4 },
-  { name: 'Moon Gallery',         x: 0,     y: HEIGHT, z: -12.5, tier: 4 },
+  { name: 'Entrance Hall Center', x:  0.0,  y: 0,      z:  12.2, phase: 1 },
+  { name: 'Drawing Room',         x: -15.6, y: 0,      z:  14.0, phase: 1 },
+  { name: 'The Study',            x:  15.2, y: 0,      z:  14.0, phase: 1 },
+  { name: 'Music Room',           x: -15.2, y: 0,      z:   1.2, phase: 1 },
+  { name: 'Dining Room',          x:  16.0, y: 0,      z:   3.2, phase: 1 },
+  { name: 'Grand Stair West',     x: -5.2,  y: 0,      z:   1.5, phase: 1 },
+  { name: 'Grand Stair East',     x:  5.2,  y: 0,      z:   1.5, phase: 1 },
+  { name: 'Moon Gallery',         x:  0.0,  y: HEIGHT, z: -11.5, phase: 2 },
+  { name: 'Reading Room',         x: -15.5, y: HEIGHT, z:   0.0, phase: 2 },
+  { name: 'Rose Suite',           x:  14.2, y: HEIGHT, z:   3.0, phase: 2 },
 ]
 
-// Symmetric ground-floor spawns with comparable travel time to Entrance Hall Center (0, 0, 12.2).
-// Seats 1-2: Drawing Room / Study doors (9.96m, facing center).
-// Seats 3-4: Grand Stair flanks (10.5m, facing south through grand arch).
-// Seats 5-12: Symmetric flanking ring in Drawing Room, Study, Music Room, Dining Room, Grand Stair.
+// Everyone starts in the Entrance Hall in a symmetric ring facing outward toward different starter routes.
 export const SHARD_SPAWNS: readonly Spawn[] = [
-  { x: -9.8,  y: 0, z: 14.0, yaw:  Math.PI / 2 },
-  { x:  9.8,  y: 0, z: 14.0, yaw: -Math.PI / 2 },
-  { x: -4.8,  y: 0, z: 2.8,  yaw:  Math.PI * 0.85 },
-  { x:  4.8,  y: 0, z: 2.8,  yaw: -Math.PI * 0.85 },
-  { x: -13.2, y: 0, z: 10.6, yaw:  Math.PI * 0.42 },
-  { x:  13.2, y: 0, z: 10.6, yaw: -Math.PI * 0.42 },
-  { x: -15.2, y: 0, z: 16.8, yaw:  Math.PI * 0.58 },
-  { x:  15.2, y: 0, z: 16.8, yaw: -Math.PI * 0.58 },
-  { x: -9.8,  y: 0, z: 0.5,  yaw:  Math.PI * 0.72 },
-  { x:  9.8,  y: 0, z: 0.5,  yaw: -Math.PI * 0.72 },
-  { x: -5.2,  y: 0, z: -3.8, yaw:  Math.PI },
-  { x:  5.2,  y: 0, z: -3.8, yaw:  Math.PI },
+  { x: -2.6, y: 0, z: 12.6, yaw: -Math.PI * 0.35 },
+  { x:  2.6, y: 0, z: 12.6, yaw:  Math.PI * 0.35 },
+  { x: -2.6, y: 0, z: 15.4, yaw: -Math.PI * 0.65 },
+  { x:  2.6, y: 0, z: 15.4, yaw:  Math.PI * 0.65 },
+  { x:  0.0, y: 0, z: 10.4, yaw:  0 },
+  { x:  0.0, y: 0, z: 17.2, yaw:  Math.PI },
+  { x: -4.4, y: 0, z: 14.0, yaw: -Math.PI / 2 },
+  { x:  4.4, y: 0, z: 14.0, yaw:  Math.PI / 2 },
+  { x: -9.8, y: 0, z:  0.5, yaw:  Math.PI * 0.72 },
+  { x:  9.8, y: 0, z:  0.5, yaw: -Math.PI * 0.72 },
+  { x: -5.2, y: 0, z: -3.8, yaw:  Math.PI },
+  { x:  5.2, y: 0, z: -3.8, yaw:  Math.PI },
 ]
 
-// Tempting fitting nooks for bots (includes cover behind doorways/sofas AND Grand Stair
-// alcoves that feel tucked away but remain exposed to honest wall mirrors 16 & 19).
 const FIT_NOOKS: readonly Point[] = [
-  { x: -5.2,  y: 0, z: 1.5 },   // Grand Stair West (exposed via Mirror 16 from Entrance Hall!)
-  { x:  5.2,  y: 0, z: 1.5 },   // Grand Stair East (exposed via Mirror 19 from Entrance Hall!)
-  { x: -14.2, y: 0, z: 10.2 },  // Drawing Room North
-  { x:  14.2, y: 0, z: 10.6 },  // The Study alcove (exposed via Mirror 7!)
-  { x: -14.8, y: 0, z: 17.4 },  // Drawing Room South
-  { x:  15.5, y: 0, z: 16.8 },  // The Study South
-  { x: -12.5, y: 0, z: 3.5 },   // Music Room SE
-  { x:  14.5, y: 0, z: 4.5 },   // Dining Room South
-  { x: -4.2,  y: 0, z: 15.2 },  // Entrance Hall W sofa alcove
-  { x:  4.2,  y: 0, z: 15.2 },  // Entrance Hall E sofa alcove
+  { x: -5.2,  y: 0,      z:  1.5 },  // Grand Stair West (Mirror 16 trap!)
+  { x:  5.2,  y: 0,      z:  1.5 },  // Grand Stair East (Mirror 19 trap!)
+  { x: -14.2, y: 0,      z: 10.2 },  // Drawing Room North
+  { x:  14.2, y: 0,      z: 10.6 },  // The Study alcove
+  { x: -14.8, y: 0,      z: 17.4 },  // Drawing Room South
+  { x:  15.5, y: 0,      z: 16.8 },  // The Study South
+  { x: -12.5, y: 0,      z:  3.5 },  // Music Room SE
+  { x:  14.5, y: 0,      z:  4.5 },  // Dining Room South
+  { x: -13.5, y: HEIGHT, z: 11.5 },  // Guest Chamber (near Ballroom W door)
+  { x:  13.5, y: HEIGHT, z: 11.5 },  // Bathing Room (near Ballroom E door)
+  { x: -13.5, y: HEIGHT, z: -2.0 },  // Reading Room
+  { x:  13.5, y: HEIGHT, z: -1.5 },  // Rose Suite
 ]
 
 export type Shard = {
   id: number
+  kind: ShardKind
   state: ShardState
-  pedestal: number // 0..PEDESTALS.length-1 or -1
+  pedestal: number // index into CENTER_PEDESTALS (if center) or PEDESTALS (if outer), or -1
   carrier: number  // player id or 0
   x: number
   y: number
@@ -89,18 +106,23 @@ export type Shard = {
 }
 
 export type ShardEvent =
-  | { kind: 'spawn', shardId: number, pedestal: number, x: number, y: number, z: number }
-  | { kind: 'pickup', shardId: number, who: number, fromGround: boolean, x: number, y: number, z: number }
-  | { kind: 'fit_start', who: number, slot: number }
+  | { kind: 'spawn', shardId: number, shardKind: ShardKind, pedestal: number, x: number, y: number, z: number }
+  | { kind: 'pickup', shardId: number, shardKind: ShardKind, who: number, fromGround: boolean, x: number, y: number, z: number }
+  | { kind: 'fit_start', who: number, isCenter: boolean, slot: number }
   | { kind: 'fit_cancel', who: number }
-  | { kind: 'fit_done', shardId: number, who: number, fitted: number, final: boolean }
+  | { kind: 'fit_done', shardId: number, who: number, isCenter: boolean, fitted: number, readyForBallroom: boolean }
   | { kind: 'drop', shardId: number, victim: number, by: number, fromFitted: boolean, x: number, y: number, z: number }
   | { kind: 'return', shardId: number, pedestal: number, x: number, y: number, z: number }
+  | { kind: 'upstairs_open' }
+  | { kind: 'light_start', who: number }
+  | { kind: 'light_cancel', who: number, byCatch: boolean }
   | { kind: 'win', winnerId: number, draw: boolean, reason: 'complete' | 'timeout' }
 
 export type ShardRoundState = {
   damageRule: DamageRule
   apertureGrowth: boolean
+  upstairsEnabled: boolean
+  upstairsOpen: boolean
   shards: Shard[]
   shardTick: number
   flanksOpen: boolean
@@ -112,8 +134,6 @@ export type ShardRoundState = {
   shardEvents: ShardEvent[]
 }
 
-// Per-player guard so holding E while picking up a shard never silently starts fitting
-// until E is released and pressed deliberately.
 const pickupHoldLocks = new WeakMap<object, Set<number>>()
 function holdLockSet(round: object): Set<number> {
   let set = pickupHoldLocks.get(round)
@@ -123,30 +143,49 @@ function holdLockSet(round: object): Set<number> {
 
 export function initShardState(
   damageRule: DamageRule = 'wall-breaks-fitted',
-  apertureGrowth = true
+  apertureGrowth = false, // Locked OFF by default for playtest per brief
+  upstairsEnabled = true
 ): ShardRoundState {
-  const center = PEDESTALS[0]
-  const first: Shard = {
-    id: 1,
-    state: 'pedestal',
-    pedestal: 0,
-    carrier: 0,
-    x: center.x,
-    y: center.y,
-    z: center.z,
-    fromX: center.x,
-    fromY: center.y,
-    fromZ: center.z,
-    settle: 0,
-    idle: 0,
+  const shards: Shard[] = []
+  let nextId = 1
+  // Light up 6 distinct Starter Center routes right away (enough for 4-player playtest + spare quiet routes!).
+  for (let i = 0; i < 6; i++) {
+    const ped = CENTER_PEDESTALS[i]
+    shards.push({
+      id: nextId++,
+      kind: 'center',
+      state: 'pedestal',
+      pedestal: i,
+      carrier: 0,
+      x: ped.x, y: ped.y, z: ped.z,
+      fromX: ped.x, fromY: ped.y, fromZ: ped.z,
+      settle: 0, idle: 0,
+    })
+  }
+  // Light up initial Ground Floor outer shards (Entrance Hall Center + Drawing Room + The Study)
+  // so equipped players immediately choose between contesting center or peeling off to a flank!
+  for (const idx of [0, 1, 2]) {
+    const ped = PEDESTALS[idx]
+    shards.push({
+      id: nextId++,
+      kind: 'outer',
+      state: 'pedestal',
+      pedestal: idx,
+      carrier: 0,
+      x: ped.x, y: ped.y, z: ped.z,
+      fromX: ped.x, fromY: ped.y, fromZ: ped.z,
+      settle: 0, idle: 0,
+    })
   }
   return {
     damageRule,
     apertureGrowth,
-    shards: [first],
+    upstairsEnabled,
+    upstairsOpen: false,
+    shards,
     shardTick: 0,
-    flanksOpen: false,
-    nextShardId: 2,
+    flanksOpen: true,
+    nextShardId: nextId,
     respawnCooldown: 0,
     winnerId: 0,
     draw: false,
@@ -155,11 +194,9 @@ export function initShardState(
   }
 }
 
-export function targetShardCount(playerCount: number): number {
-  if (playerCount <= 2) return 3
-  if (playerCount <= 4) return 4
-  if (playerCount <= 8) return 5
-  return 6
+export function targetOuterShardCount(playerCount: number, upstairsOpen: boolean): number {
+  const base = playerCount <= 2 ? 3 : playerCount <= 4 ? 4 : playerCount <= 8 ? 5 : 6
+  return upstairsOpen ? Math.min(7, base + 2) : base
 }
 
 function allocShardId(r: ShardRoundState): number {
@@ -172,62 +209,80 @@ function allocShardId(r: ShardRoundState): number {
   return r.nextShardId++
 }
 
-function pickOpenPedestal(r: ShardRoundState, players: Person[], avoid?: Point, skipCenter = false): number {
-  const playerCount = players.length
-  const occupied = new Set(r.shards.filter(s => s.state === 'pedestal').map(s => s.pedestal))
-  const maxTier = playerCount >= 9 ? 4 : playerCount >= 5 ? 3 : playerCount >= 3 ? 2 : 1
-  const candidates: number[] = []
-  for (let i = skipCenter ? 1 : 0; i < PEDESTALS.length; i++) {
-    if (PEDESTALS[i].tier <= maxTier && !occupied.has(i)) candidates.push(i)
+function pickOpenOuterPedestal(
+  r: ShardRoundState,
+  players: Person[],
+  preferPhase?: 1 | 2
+): number {
+  const occupied = new Set(
+    r.shards.filter(s => s.kind === 'outer' && s.state === 'pedestal').map(s => s.pedestal)
+  )
+  const maxPhase = r.upstairsOpen ? 2 : 1
+  const collect = (phaseFilter?: 1 | 2) => {
+    const list: number[] = []
+    for (let i = 0; i < PEDESTALS.length; i++) {
+      if (PEDESTALS[i].phase > maxPhase) continue
+      if (phaseFilter && PEDESTALS[i].phase !== phaseFilter) continue
+      if (!occupied.has(i)) list.push(i)
+    }
+    return list
   }
-  if (!candidates.length) {
-    for (let i = skipCenter ? 1 : 0; i < PEDESTALS.length; i++) if (!occupied.has(i)) candidates.push(i)
-  }
+  let candidates = preferPhase ? collect(preferPhase) : collect()
+  if (!candidates.length) candidates = collect()
   if (!candidates.length) return -1
-  // Prefer pedestals nobody is standing right on top of so glass never materializes directly in someone's hand.
   const clearOfGuests = candidates.filter(i => {
     const ped = PEDESTALS[i]
     return players.every(p => Math.abs(p.y - ped.y) > 1.5 || Math.hypot(p.x - ped.x, p.z - ped.z) > 3.5)
   })
   const pool = clearOfGuests.length ? clearOfGuests : candidates
-  if (!avoid) return pool[r.shardTick % pool.length]
-  pool.sort((a, b) => {
-    const da = Math.hypot(PEDESTALS[a].x - avoid.x, PEDESTALS[a].z - avoid.z)
-    const db = Math.hypot(PEDESTALS[b].x - avoid.x, PEDESTALS[b].z - avoid.z)
-    return db - da
-  })
-  return pool[0]
+  return pool[r.shardTick % pool.length]
 }
 
-function spawnOnPedestal(r: ShardRoundState, pedestalIndex: number): Shard | null {
+function spawnOuterOnPedestal(r: ShardRoundState, pedestalIndex: number): Shard | null {
   if (pedestalIndex < 0 || pedestalIndex >= PEDESTALS.length) return null
-  if (r.shards.some(s => s.state === 'pedestal' && s.pedestal === pedestalIndex)) return null
+  if (r.shards.some(s => s.kind === 'outer' && s.state === 'pedestal' && s.pedestal === pedestalIndex)) return null
   const ped = PEDESTALS[pedestalIndex]
   const shard: Shard = {
     id: allocShardId(r),
+    kind: 'outer',
     state: 'pedestal',
     pedestal: pedestalIndex,
     carrier: 0,
-    x: ped.x,
-    y: ped.y,
-    z: ped.z,
-    fromX: ped.x,
-    fromY: ped.y,
-    fromZ: ped.z,
-    settle: 0,
-    idle: 0,
+    x: ped.x, y: ped.y, z: ped.z,
+    fromX: ped.x, fromY: ped.y, fromZ: ped.z,
+    settle: 0, idle: 0,
   }
   r.shards.push(shard)
-  r.shardEvents.push({ kind: 'spawn', shardId: shard.id, pedestal: pedestalIndex, x: ped.x, y: ped.y, z: ped.z })
+  r.shardEvents.push({ kind: 'spawn', shardId: shard.id, shardKind: 'outer', pedestal: pedestalIndex, x: ped.x, y: ped.y, z: ped.z })
   return shard
 }
 
-// Find guaranteed reachable floor for a dropped shard, tossing it slightly clear of the victim
-// (and away from the catcher when known) without ever landing inside furniture, walls, or stairs.
+function ensureCenterSupply(r: ShardRoundState, players: Person[]) {
+  const unequipped = players.filter(p => !p.hasCenter && p.carrying === 0).length
+  const availCenters = r.shards.filter(s => s.kind === 'center' && s.state === 'pedestal').length
+  if (unequipped <= 0 || availCenters >= Math.min(CENTER_PEDESTALS.length, unequipped + 1)) return
+  const usedPeds = new Set(r.shards.filter(s => s.kind === 'center' && s.state === 'pedestal').map(s => s.pedestal))
+  for (let i = 0; i < CENTER_PEDESTALS.length; i++) {
+    if (usedPeds.has(i)) continue
+    const ped = CENTER_PEDESTALS[i]
+    const shard: Shard = {
+      id: allocShardId(r),
+      kind: 'center',
+      state: 'pedestal',
+      pedestal: i,
+      carrier: 0,
+      x: ped.x, y: ped.y, z: ped.z,
+      fromX: ped.x, fromY: ped.y, fromZ: ped.z,
+      settle: 0, idle: 0,
+    }
+    r.shards.push(shard)
+    r.shardEvents.push({ kind: 'spawn', shardId: shard.id, shardKind: 'center', pedestal: i, x: ped.x, y: ped.y, z: ped.z })
+    break
+  }
+}
+
 export function findDropSpot(victim: Point, awayFrom?: Point): Point {
-  const baseAngle = awayFrom
-    ? Math.atan2(victim.x - awayFrom.x, victim.z - awayFrom.z)
-    : 0
+  const baseAngle = awayFrom ? Math.atan2(victim.x - awayFrom.x, victim.z - awayFrom.z) : 0
   const offsets = [0, 0.55, -0.55, 1.1, -1.1, 1.65, -1.65, 2.2, -2.2, Math.PI]
   for (const dist of [1.55, 1.25, 0.95, 1.85]) {
     for (const delta of offsets) {
@@ -235,24 +290,39 @@ export function findDropSpot(victim: Point, awayFrom?: Point): Point {
       const x = Math.round((victim.x + Math.sin(a) * dist) * 100) / 100
       const z = Math.round((victim.z + Math.cos(a) * dist) * 100) / 100
       const y = victim.y
-      // Avoid stair slopes for floor drops so shards settle cleanly on flat walkable flooring.
       if (y > 0.05 && y < HEIGHT - 0.05) continue
       const candidatePt = { x, y, z }
       if (fits(x, y, z) && canWalk(victim, candidatePt)) return candidatePt
     }
   }
-  // Safe fallback: victim's own reachable floor position (snapped to flat floor if on stair).
   return { x: victim.x, y: victim.y, z: victim.z }
+}
+
+export function inBallroomLight(p: Point): boolean {
+  return Math.abs(p.y - BALLROOM_LIGHT.y) < 0.5 &&
+    Math.hypot(p.x - BALLROOM_LIGHT.x, p.z - BALLROOM_LIGHT.z) <= BALLROOM_LIGHT.radius
+}
+
+export function canLightBallroom(p: Person, input?: Input): boolean {
+  if (!p.hasCenter || p.fitted < SHARD_SLOTS || p.carrying > 0) return false
+  if (p.seat || p.vy || p.safe || p.raised) return false
+  if (!inBallroomLight(p)) return false
+  if (input && (input.forward || input.strafe || input.raise || input.jump)) return false
+  return !p.moving
 }
 
 export function shardGrabbable(p: Person, s: Shard): boolean {
   if (p.carrying > 0 || p.seat || p.vy || p.safe) return false
   if (s.state === 'carried') return false
+  // Strict one-center-per-player-ever rule:
+  // - Empty frame (!hasCenter) can ONLY claim starter center shards.
+  // - Equipped mirror (hasCenter) can NEVER claim a center shard again; only outer shards!
+  if (s.kind === 'center' && p.hasCenter) return false
+  if (s.kind === 'outer' && !p.hasCenter) return false
+  if (s.kind === 'outer' && p.fitted >= SHARD_SLOTS) return false
   if (s.state === 'dropped' && s.settle > DROP_SETTLE_TICKS - DROP_GRAB_DELAY) return false
   if (Math.abs(s.y - p.y) > 1.1) return false
-  const d = Math.hypot(s.x - p.x, s.z - p.z)
-  if (d > PICKUP_RANGE) return false
-  // Cannot grab a shard through a solid wall or partition.
+  if (Math.hypot(s.x - p.x, s.z - p.z) > PICKUP_RANGE) return false
   return clear(p.x, p.y + 1.1, p.z, s.x, s.y + 0.65, s.z)
 }
 
@@ -270,53 +340,108 @@ export function nearestPickupShard(p: Person, shards: Shard[]): Shard | null {
   return best
 }
 
-export function canFitShard(p: Person, input?: Input): boolean {
-  if (p.carrying <= 0 || p.fitted >= SHARD_SLOTS) return false
+export function carryingShardOf(p: Person, shards: Shard[]): Shard | undefined {
+  return p.carrying > 0 ? shards.find(s => s.id === p.carrying) : undefined
+}
+
+export function canFitShard(p: Person, shards: Shard[], input?: Input): boolean {
+  const carried = carryingShardOf(p, shards)
+  if (!carried) return false
+  if (carried.kind === 'center' && p.hasCenter) return false
+  if (carried.kind === 'outer' && (!p.hasCenter || p.fitted >= SHARD_SLOTS)) return false
   if (p.seat || p.vy || p.safe || p.raised) return false
   if (input && (input.forward || input.strafe || input.raise || input.jump)) return false
   return !p.moving
 }
 
-export function shardHint(p: Person, shards: Shard[]): 'pickup' | 'fit' | 'stop_to_fit' | 'fitting' | '' {
+export type ShardHintKind =
+  | '' | 'pickup_center' | 'pickup_outer' | 'need_center'
+  | 'fit_center' | 'fit_outer' | 'stop_to_fit' | 'fitting'
+  | 'light_ballroom' | 'stop_to_light' | 'lighting' | 'go_ballroom'
+
+export function shardHint(p: Person, shards: Shard[]): ShardHintKind {
+  if (p.light > 0) return 'lighting'
   if (p.fit > 0) return 'fitting'
-  if (p.carrying > 0 && p.fitted < SHARD_SLOTS) {
-    return p.moving || p.vy || p.seat ? 'stop_to_fit' : 'fit'
+  if (p.hasCenter && p.fitted >= SHARD_SLOTS && p.carrying === 0) {
+    if (inBallroomLight(p)) return p.moving || p.vy || p.seat ? 'stop_to_light' : 'light_ballroom'
+    return 'go_ballroom'
   }
-  if (nearestPickupShard(p, shards)) return 'pickup'
+  const carried = carryingShardOf(p, shards)
+  if (carried) {
+    if (p.moving || p.vy || p.seat) return 'stop_to_fit'
+    return carried.kind === 'center' ? 'fit_center' : 'fit_outer'
+  }
+  const grab = nearestPickupShard(p, shards)
+  if (grab) return grab.kind === 'center' ? 'pickup_center' : 'pickup_outer'
+  // If empty-framed guest stands next to an outer shard, nudge them clearly.
+  if (!p.hasCenter) {
+    const nearOuter = shards.some(s =>
+      s.kind === 'outer' && s.state !== 'carried' &&
+      Math.abs(s.y - p.y) <= 1.1 && Math.hypot(s.x - p.x, s.z - p.z) <= PICKUP_RANGE
+    )
+    if (nearOuter) return 'need_center'
+  }
   return ''
 }
 
-// Called when a player disconnects (retiring=false) or explicitly leaves / grace expires (retiring=true).
-// Drops carried shard ONCE onto reachable floor. Retiring clears fitted count cleanly (no cloning).
 export function releasePlayerShards(r: ShardRoundState, p: Person, retiring: boolean) {
   p.fit = 0
+  p.light = 0
   if (p.carrying > 0) {
     const s = r.shards.find(sh => sh.id === p.carrying && sh.state === 'carried' && sh.carrier === p.id)
     p.carrying = 0
     if (s) {
-      const dest = findDropSpot(p)
-      s.state = 'dropped'
-      s.carrier = 0
-      s.pedestal = -1
-      s.fromX = p.x; s.fromY = p.y + 0.9; s.fromZ = p.z
-      s.x = dest.x; s.y = dest.y; s.z = dest.z
-      s.settle = DROP_SETTLE_TICKS
-      s.idle = 0
-      r.shardEvents.push({
-        kind: 'drop', shardId: s.id, victim: p.id, by: 0, fromFitted: false,
-        x: dest.x, y: dest.y, z: dest.z
-      })
+      if (s.kind === 'center') {
+        // Starter center shards return cleanly to a free center pedestal (never stolen as floor loot).
+        const used = new Set(r.shards.filter(sh => sh.kind === 'center' && sh.state === 'pedestal').map(sh => sh.pedestal))
+        let pedIdx = 0
+        while (pedIdx < CENTER_PEDESTALS.length && used.has(pedIdx)) pedIdx++
+        if (pedIdx < CENTER_PEDESTALS.length) {
+          const ped = CENTER_PEDESTALS[pedIdx]
+          s.state = 'pedestal'; s.pedestal = pedIdx; s.carrier = 0
+          s.x = ped.x; s.y = ped.y; s.z = ped.z
+          s.fromX = ped.x; s.fromY = ped.y; s.fromZ = ped.z
+          s.settle = 0; s.idle = 0
+        } else {
+          const i = r.shards.indexOf(s)
+          if (i >= 0) r.shards.splice(i, 1)
+        }
+      } else {
+        const dest = findDropSpot(p)
+        s.state = 'dropped'; s.carrier = 0; s.pedestal = -1
+        s.fromX = p.x; s.fromY = p.y + 0.9; s.fromZ = p.z
+        s.x = dest.x; s.y = dest.y; s.z = dest.z
+        s.settle = DROP_SETTLE_TICKS; s.idle = 0
+        r.shardEvents.push({
+          kind: 'drop', shardId: s.id, victim: p.id, by: 0, fromFitted: false,
+          x: dest.x, y: dest.y, z: dest.z
+        })
+      }
     }
   }
   if (retiring) {
     p.fitted = 0
+    p.hasCenter = false
   }
 }
 
-// Pre-movement / post-movement shard phase 1:
-// 1. Update carried shard coordinates, drop bounce timers, untouched floor return timers, and flank/supply spawns.
-// 2. Arbitrate simultaneous pickups fairly (closest valid guest wins).
-// 3. Advance stationary fitting progress (WITHOUT confirming fit yet — catches resolve first!).
+function openUpstairs(r: ShardRoundState, players: Person[]) {
+  if (r.upstairsOpen || !r.upstairsEnabled) return
+  r.upstairsOpen = true
+  r.shardEvents.push({ kind: 'upstairs_open' })
+  // Light up 2 specific upstairs tactical rooms right away (Moon Gallery + one flank)!
+  spawnOuterOnPedestal(r, 7) // Moon Gallery (close, exposed Upper Landing carry)
+  const flank = r.shardTick % 2 === 0 ? 8 : 9 // Reading Room or Rose Suite
+  spawnOuterOnPedestal(r, flank)
+  // Top up to phase-2 outer count if needed.
+  const target = targetOuterShardCount(players.length, true)
+  while (r.shards.filter(s => s.kind === 'outer').length < target) {
+    const idx = pickOpenOuterPedestal(r, players, 2)
+    if (idx < 0) break
+    spawnOuterOnPedestal(r, idx)
+  }
+}
+
 export function preCatchShards(
   r: ShardRoundState,
   players: Person[],
@@ -326,23 +451,30 @@ export function preCatchShards(
   r.shardEvents = []
   const locks = holdLockSet(r)
 
-  // Clear pickup hold lock once player releases E.
   for (const p of players) {
     const inp = inputs.get(p.id)
     if (!inp?.useHeld) locks.delete(p.id)
+    // Empty brass frames cannot raise to frame anyone.
+    if (!p.hasCenter && p.raised) {
+      p.raised = false
+      drop(p)
+    }
   }
 
-  // Keep carried shards synced with carrier position; drop orphaned carried shards safely.
   const byId = new Map(players.map(p => [p.id, p]))
   for (const s of r.shards) {
     if (s.state === 'carried') {
       const owner = byId.get(s.carrier)
       if (!owner || owner.carrying !== s.id) {
-        const dest = findDropSpot({ x: s.x, y: s.y, z: s.z })
-        s.state = 'dropped'; s.carrier = 0; s.pedestal = -1
-        s.fromX = s.x; s.fromY = s.y + 0.8; s.fromZ = s.z
-        s.x = dest.x; s.y = dest.y; s.z = dest.z
-        s.settle = DROP_SETTLE_TICKS; s.idle = 0
+        if (s.kind === 'center') {
+          s.state = 'pedestal'; s.carrier = 0
+        } else {
+          const dest = findDropSpot({ x: s.x, y: s.y, z: s.z })
+          s.state = 'dropped'; s.carrier = 0; s.pedestal = -1
+          s.fromX = s.x; s.fromY = s.y + 0.8; s.fromZ = s.z
+          s.x = dest.x; s.y = dest.y; s.z = dest.z
+          s.settle = DROP_SETTLE_TICKS; s.idle = 0
+        }
       } else {
         s.x = owner.x; s.y = owner.y; s.z = owner.z
       }
@@ -351,7 +483,7 @@ export function preCatchShards(
       if (playing) {
         s.idle++
         if (s.idle >= DROP_RETURN_TICKS) {
-          const pedIdx = pickOpenPedestal(r, players)
+          const pedIdx = pickOpenOuterPedestal(r, players)
           if (pedIdx >= 0) {
             const ped = PEDESTALS[pedIdx]
             s.state = 'pedestal'; s.pedestal = pedIdx; s.carrier = 0
@@ -369,32 +501,32 @@ export function preCatchShards(
 
   if (playing) {
     r.shardTick++
-    // Open flank pedestals shortly after start (or immediately once center shard is taken).
-    const centerTaken = !r.shards.some(s => s.state === 'pedestal' && s.pedestal === 0)
-    if (!r.flanksOpen && (r.shardTick >= FLANK_UNLOCK_TICKS || centerTaken)) {
-      r.flanksOpen = true
-      spawnOnPedestal(r, 1)
-      spawnOnPedestal(r, 2)
-      const target = targetShardCount(players.length)
-      while (r.shards.length < target) {
-        const idx = pickOpenPedestal(r, players, undefined, true)
-        if (idx < 0) break
-        spawnOnPedestal(r, idx)
-      }
-    } else if (r.flanksOpen) {
-      if (r.respawnCooldown > 0) r.respawnCooldown--
-      const target = targetShardCount(players.length)
-      if (r.shards.length < target && r.respawnCooldown <= 0) {
-        const idx = pickOpenPedestal(r, players)
-        if (idx >= 0) {
-          spawnOnPedestal(r, idx)
-          r.respawnCooldown = Math.floor(RESPAWN_DELAY_TICKS / 2)
-        }
+    ensureCenterSupply(r, players)
+    // Open upstairs lights by fallback timer if nobody has fitted an outer piece yet.
+    if (!r.upstairsOpen && r.upstairsEnabled && r.shardTick >= UPSTAIRS_FALLBACK_TICKS) {
+      openUpstairs(r, players)
+    }
+    // Keep balanced supply of downstairs + upstairs outer glass.
+    if (r.respawnCooldown > 0) r.respawnCooldown--
+    const outerShards = r.shards.filter(s => s.kind === 'outer')
+    const targetOuter = targetOuterShardCount(players.length, r.upstairsOpen)
+    if (outerShards.length < targetOuter && r.respawnCooldown <= 0) {
+      const downstairsPedCount = outerShards.filter(s => s.state === 'pedestal' && s.pedestal >= 0 && PEDESTALS[s.pedestal]?.phase === 1).length
+      const upstairsPedCount = outerShards.filter(s => s.state === 'pedestal' && s.pedestal >= 0 && PEDESTALS[s.pedestal]?.phase === 2).length
+      // Ensure downstairs ALWAYS keeps live outer glass even after upstairs lights come on!
+      const prefer: 1 | 2 | undefined = !r.upstairsOpen ? 1
+        : downstairsPedCount < 2 ? 1
+        : upstairsPedCount < 2 ? 2
+        : undefined
+      const idx = pickOpenOuterPedestal(r, players, prefer)
+      if (idx >= 0) {
+        spawnOuterOnPedestal(r, idx)
+        r.respawnCooldown = Math.floor(RESPAWN_DELAY_TICKS / 2)
       }
     }
   }
 
-  // Simultaneous pickup arbitration: gather all valid claims per shard.
+  // Simultaneous pickup arbitration: closest valid guest wins.
   const claims = new Map<number, { p: Person, dist: number }[]>()
   for (const p of players) {
     const inp = inputs.get(p.id)
@@ -414,47 +546,53 @@ export function preCatchShards(
     const tied = list.filter(c => c.dist - minDist <= 0.005)
     const chosen = tied[(r.shardTick + shardId) % tied.length].p
     const fromGround = s.state === 'dropped'
-    s.state = 'carried'
-    s.carrier = chosen.id
-    s.pedestal = -1
-    s.settle = 0
-    s.idle = 0
+    s.state = 'carried'; s.carrier = chosen.id; s.pedestal = -1; s.settle = 0; s.idle = 0
     s.x = chosen.x; s.y = chosen.y; s.z = chosen.z
     chosen.carrying = s.id
     chosen.fit = 0
-    // Prevent holding E from the pickup press from silently initiating a fit.
+    chosen.light = 0
     const inp = inputs.get(chosen.id)
     if (inp?.useHeld) locks.add(chosen.id)
     r.shardEvents.push({
-      kind: 'pickup', shardId: s.id, who: chosen.id, fromGround,
+      kind: 'pickup', shardId: s.id, shardKind: s.kind, who: chosen.id, fromGround,
       x: chosen.x, y: chosen.y, z: chosen.z
     })
   }
 
-  // Stationary fit progression (does NOT confirm yet; catches on this tick can still interrupt!).
+  // Stationary fitting & Ballroom lighting progression (catches resolve BEFORE confirming!).
   for (const p of players) {
     const inp = inputs.get(p.id)
-    const wantsFit = !!inp?.useHeld && !locks.has(p.id)
-    if (wantsFit && canFitShard(p, inp)) {
-      if (p.fit === 0) {
-        r.shardEvents.push({ kind: 'fit_start', who: p.id, slot: p.fitted + 1 })
+    const wantsHold = !!inp?.useHeld && !locks.has(p.id)
+    if (wantsHold && canLightBallroom(p, inp)) {
+      if (p.light === 0) {
+        r.shardEvents.push({ kind: 'light_start', who: p.id })
       }
-      p.fit = Math.min(FIT_TICKS, p.fit + 1)
-    } else if (p.fit > 0) {
-      // Voluntary cancel: keep carried shard!
+      p.light = Math.min(LIGHT_TICKS, p.light + 1)
       p.fit = 0
-      r.shardEvents.push({ kind: 'fit_cancel', who: p.id })
+    } else {
+      if (p.light > 0) {
+        p.light = 0
+        r.shardEvents.push({ kind: 'light_cancel', who: p.id, byCatch: false })
+      }
+      if (wantsHold && canFitShard(p, r.shards, inp)) {
+        const carried = carryingShardOf(p, r.shards)!
+        if (p.fit === 0) {
+          r.shardEvents.push({
+            kind: 'fit_start',
+            who: p.id,
+            isCenter: carried.kind === 'center',
+            slot: carried.kind === 'center' ? 0 : p.fitted + 1
+          })
+        }
+        p.fit = Math.min(FIT_TICKS, p.fit + 1)
+      } else if (p.fit > 0) {
+        p.fit = 0
+        r.shardEvents.push({ kind: 'fit_cancel', who: p.id })
+      }
     }
   }
 }
 
-// Post-catch shard phase 2:
-// 1. Apply accepted catches FIRST (interrupts any in-progress fit, including same-tick completion!).
-//    - Loose shard dropped first.
-//    - Otherwise, in 'wall-breaks-fitted' mode, a wall-mirror catch (via >= 0) dislodges 1 fitted outer shard.
-//    - Permanent center piece is never broken. At most 1 piece lost per catch.
-// 2. Confirm completed fits for un-caught players.
-// 3. Check immediate completion win (simultaneous final fits on the same tick = Draw!).
 export function postCatchShards(
   r: ShardRoundState,
   players: Person[],
@@ -463,7 +601,7 @@ export function postCatchShards(
 ): boolean {
   const byId = new Map(players.map(p => [p.id, p]))
 
-  // 1. Resolve catches before confirming fits (catch beats same-tick fit!).
+  // 1. Accepted catches resolve FIRST (beats same-tick fit AND same-tick Ballroom lighting!).
   for (const c of catches) {
     const victim = byId.get(c.subject)
     const catcher = byId.get(c.who)
@@ -472,39 +610,35 @@ export function postCatchShards(
       victim.fit = 0
       r.shardEvents.push({ kind: 'fit_cancel', who: victim.id })
     }
-    if (victim.carrying > 0) {
-      const s = r.shards.find(sh => sh.id === victim.carrying && sh.state === 'carried')
+    if (victim.light > 0) {
+      victim.light = 0
+      r.shardEvents.push({ kind: 'light_cancel', who: victim.id, byCatch: true })
+    }
+    const carried = carryingShardOf(victim, r.shards)
+    if (carried && carried.kind === 'outer') {
       victim.carrying = 0
-      if (s) {
-        const dest = findDropSpot(victim, catcher)
-        s.state = 'dropped'
-        s.carrier = 0
-        s.pedestal = -1
-        s.fromX = victim.x; s.fromY = victim.y + 1.0; s.fromZ = victim.z
-        s.x = dest.x; s.y = dest.y; s.z = dest.z
-        s.settle = DROP_SETTLE_TICKS
-        s.idle = 0
-        r.shardEvents.push({
-          kind: 'drop', shardId: s.id, victim: victim.id, by: c.who, fromFitted: false,
-          x: dest.x, y: dest.y, z: dest.z
-        })
-      }
-    } else if (r.damageRule === 'wall-breaks-fitted' && c.via >= 0 && victim.fitted > 0) {
+      const dest = findDropSpot(victim, catcher)
+      carried.state = 'dropped'; carried.carrier = 0; carried.pedestal = -1
+      carried.fromX = victim.x; carried.fromY = victim.y + 1.0; carried.fromZ = victim.z
+      carried.x = dest.x; carried.y = dest.y; carried.z = dest.z
+      carried.settle = DROP_SETTLE_TICKS; carried.idle = 0
+      r.shardEvents.push({
+        kind: 'drop', shardId: carried.id, victim: victim.id, by: c.who, fromFitted: false,
+        x: dest.x, y: dest.y, z: dest.z
+      })
+    } else if (!carried && r.damageRule === 'wall-breaks-fitted' && c.via >= 0 && victim.fitted > 0) {
+      // Wall-mirror catch knocks 1 fitted outer piece loose (never breaks permanent starter center!).
       victim.fitted--
       const dest = findDropSpot(victim, catcher)
       const ejected: Shard = {
         id: allocShardId(r),
+        kind: 'outer',
         state: 'dropped',
         pedestal: -1,
         carrier: 0,
-        x: dest.x,
-        y: dest.y,
-        z: dest.z,
-        fromX: victim.x,
-        fromY: victim.y + 1.15,
-        fromZ: victim.z,
-        settle: DROP_SETTLE_TICKS,
-        idle: 0,
+        x: dest.x, y: dest.y, z: dest.z,
+        fromX: victim.x, fromY: victim.y + 1.15, fromZ: victim.z,
+        settle: DROP_SETTLE_TICKS, idle: 0,
       }
       r.shards.push(ejected)
       r.shardEvents.push({
@@ -514,29 +648,47 @@ export function postCatchShards(
     }
   }
 
-  // 2. Confirm completed fits.
-  const finishers: Person[] = []
+  // 2. Confirm completed fits (Starter Center OR Outer Shard).
   for (const p of players) {
-    if (p.carrying > 0 && p.fit >= FIT_TICKS && p.fitted < SHARD_SLOTS) {
-      const shardId = p.carrying
-      p.fitted++
+    if (p.carrying > 0 && p.fit >= FIT_TICKS) {
+      const carried = carryingShardOf(p, r.shards)
+      if (!carried) { p.carrying = 0; p.fit = 0; continue }
+      const shardId = carried.id
+      const isCenter = carried.kind === 'center'
       p.carrying = 0
       p.fit = 0
       const idx = r.shards.findIndex(s => s.id === shardId)
       if (idx >= 0) r.shards.splice(idx, 1)
-      const final = p.fitted >= SHARD_SLOTS
-      r.shardEvents.push({ kind: 'fit_done', shardId, who: p.id, fitted: p.fitted, final })
-      if (final) finishers.push(p)
-      else if (r.shards.length < targetShardCount(players.length)) {
-        r.respawnCooldown = Math.max(r.respawnCooldown, RESPAWN_DELAY_TICKS)
+
+      if (isCenter) {
+        p.hasCenter = true
+        r.shardEvents.push({ kind: 'fit_done', shardId, who: p.id, isCenter: true, fitted: p.fitted, readyForBallroom: false })
+      } else if (p.fitted < SHARD_SLOTS) {
+        p.fitted++
+        const readyForBallroom = p.fitted >= SHARD_SLOTS
+        r.shardEvents.push({ kind: 'fit_done', shardId, who: p.id, isCenter: false, fitted: p.fitted, readyForBallroom })
+        // First fitted outer piece opens the upstairs lights!
+        if (playing && !r.upstairsOpen && r.upstairsEnabled) {
+          openUpstairs(r, players)
+        }
+        const outerCount = r.shards.filter(s => s.kind === 'outer').length
+        if (outerCount < targetOuterShardCount(players.length, r.upstairsOpen)) {
+          r.respawnCooldown = Math.max(r.respawnCooldown, RESPAWN_DELAY_TICKS)
+        }
       }
     }
   }
 
-  // 3. Immediate completion victory (or draw on truly simultaneous final fits).
-  if (playing && finishers.length > 0) {
-    if (finishers.length === 1) {
-      r.winnerId = finishers[0].id
+  // 3. Confirm Ballroom Showdown victory (instant win when whole mirror lights up in the Ballroom!).
+  const winners: Person[] = []
+  for (const p of players) {
+    if (p.hasCenter && p.fitted >= SHARD_SLOTS && p.light >= LIGHT_TICKS && inBallroomLight(p)) {
+      winners.push(p)
+    }
+  }
+  if (playing && winners.length > 0) {
+    if (winners.length === 1) {
+      r.winnerId = winners[0].id
       r.draw = false
     } else {
       r.winnerId = 0
@@ -550,6 +702,7 @@ export function postCatchShards(
 }
 
 export function resolveTimeoutWinner(r: ShardRoundState, players: Person[]) {
+  // Most fitted OUTER pieces wins; equal progress is a draw (starter center does not break ties).
   let maxFitted = 0
   let leaders: Person[] = []
   for (const p of players) {
@@ -571,7 +724,7 @@ export function resolveTimeoutWinner(r: ShardRoundState, players: Person[]) {
   r.shardEvents.push({ kind: 'win', winnerId: r.winnerId, draw: r.draw, reason: 'timeout' })
 }
 
-// ---- Shard Race Bot AI (uses identical Input controls & walk graph as humans) ----
+// ---- 3-Act Shard Race Bot AI (identical Input controls & walk graph as humans) ----
 type ShardBrain = {
   route: Mark[]
   goal: Point | null
@@ -587,21 +740,22 @@ const shardBrains = new WeakMap<Person, ShardBrain>()
 export function clearShardBrain(p: Person) { shardBrains.delete(p) }
 
 function seekShardTarget(p: Person, players: Person[], r: ShardRoundState, tick: number): Aim | null {
+  if (!p.hasCenter) return null
   let best: Aim | null = null
   let bestScore = Infinity
   const checkBanks = (tick + p.id) % 2 === 0
   for (const q of players) {
-    if (q === p || q.immune || q.safe || Math.abs(q.y - p.y) > HEIGHT / 2) continue
-    // Prioritize fitting guests, carriers, and (in wall-breaks-fitted) leaders with fitted shards!
+    if (q === p || !q.hasCenter || q.immune || q.safe || Math.abs(q.y - p.y) > HEIGHT / 2) continue
     const valueBonus =
+      (q.light > 0 ? -16 : 0) +
+      (q.fitted >= SHARD_SLOTS ? -10 : 0) +
       (q.fit > 0 ? -9 : 0) +
       (q.carrying > 0 ? -6 : 0) +
       (r.damageRule === 'wall-breaks-fitted' && q.fitted > 0 ? -3 * q.fitted : 0)
     const d = Math.hypot(p.x - q.x, p.z - q.z)
     if (d < 0.7 || d > 17) continue
     const ang = Math.abs(look(p, q))
-    // Direct shot: especially tempting when victim is carrying or fitting!
-    const directUseful = q.carrying > 0 || q.fit > 0 || d < 8
+    const directUseful = q.light > 0 || q.carrying > 0 || q.fit > 0 || q.fitted >= SHARD_SLOTS || d < 8
     if (directUseful && ang < 1.2 && visible(p, q)) {
       const score = d + ang * 3.5 + valueBonus
       if (score < bestScore) { best = { target: q.id, via: -1 }; bestScore = score }
@@ -611,8 +765,7 @@ function seekShardTarget(p: Person, players: Person[], r: ShardRoundState, tick:
         if (Math.hypot(p.x - m.x, p.z - m.z) > 12 || Math.abs(look(p, m)) > 1.5) continue
         const c = contact(p, q, i)
         if (!c) continue
-        // Wall-mirror shots are extra valuable when victim has fitted glass!
-        const bankBonus = r.damageRule === 'wall-breaks-fitted' && q.fitted > 0 ? -5 : -2
+        const bankBonus = r.damageRule === 'wall-breaks-fitted' && q.fitted > 0 ? -6 : -2
         const score = d + Math.abs(look(p, c)) * 3 + valueBonus + bankBonus
         if (score < bestScore) { best = { target: q.id, via: i }; bestScore = score }
       }
@@ -622,15 +775,14 @@ function seekShardTarget(p: Person, players: Person[], r: ShardRoundState, tick:
 }
 
 function chooseFitNook(p: Person, players: Person[], b: ShardBrain): Point {
-  // Prefer a nearby nook that minimizes immediate direct exposure to close rivals.
   let best = FIT_NOOKS[(b.nookIndex + p.id) % FIT_NOOKS.length]
   let bestScore = Infinity
   for (const nook of FIT_NOOKS) {
-    const dist = Math.hypot(nook.x - p.x, nook.z - p.z)
+    const dist = Math.hypot(nook.x - p.x, nook.z - p.z) + Math.abs(nook.y - p.y) * 5
     let exposure = 0
     for (const q of players) {
-      if (q === p) continue
-      const qd = Math.hypot(nook.x - q.x, nook.z - q.z)
+      if (q === p || !q.hasCenter) continue
+      const qd = Math.hypot(nook.x - q.x, nook.z - q.z) + Math.abs(nook.y - q.y) * 5
       if (qd < 14 && visible(q, nook)) exposure += 16 - qd
     }
     const score = dist + exposure * 1.4
@@ -647,62 +799,104 @@ export function shardBot(p: Person, players: Person[], r: ShardRoundState, tick:
   }
   const inp: Input = { yaw: p.yaw, forward: 0, strafe: 0, sprint: false, raise: false, use: false, useHeld: false }
 
-  // Detect active threat (someone locking onto this bot).
   const threat = players.find(q => q.target === p.id && q.lock >= 3)
   if (threat) {
-    b.fleeUntil = tick + 28
+    b.fleeUntil = tick + 26
     b.aim = null
   }
 
-  // 1. If carrying a shard: either fit it (when safe/at nook) or sprint to a fitting spot!
-  if (p.carrying > 0 && p.fitted < SHARD_SLOTS) {
+  // ACT 1: Empty frame -> grab a distinct starter center shard & fit it immediately (5–10s opening)!
+  if (!p.hasCenter) {
+    if (p.carrying > 0) {
+      if (!p.moving) { inp.useHeld = true; return inp }
+      return inp
+    }
+    const grabbable = nearestPickupShard(p, r.shards)
+    if (grabbable && grabbable.kind === 'center') {
+      inp.use = true
+      inp.yaw += Math.max(-0.2, Math.min(0.2, look(p, grabbable)))
+      return inp
+    }
+    const centers = r.shards.filter(s => s.kind === 'center' && s.state === 'pedestal')
+    if (centers.length && (!b.route.length || tick >= b.replan || b.stuck > 12)) {
+      // Pick the closest available starter center (with tiny per-bot tie bias so 4 bots spread naturally without oscillating).
+      centers.sort((a, c) => {
+        const da = Math.hypot(a.x - p.x, a.z - p.z) + (a.pedestal === (p.id - 1) % CENTER_PEDESTALS.length ? -3.0 : 0)
+        const dc = Math.hypot(c.x - p.x, c.z - p.z) + (c.pedestal === (p.id - 1) % CENTER_PEDESTALS.length ? -3.0 : 0)
+        return da - dc
+      })
+      const pick = centers[0]
+      b.goal = { x: pick.x, y: pick.y, z: pick.z }
+      b.route = route(p, b.goal, players)
+      b.replan = tick + 24
+      b.stuck = 0
+    }
+    return followRoute(p, b, inp, true, tick)
+  }
+
+  // ACT 3: Whole mirror (3/3) -> head to the Ballroom skylight and light it!
+  if (p.fitted >= SHARD_SLOTS && p.carrying === 0) {
+    const closeThreat = tick < b.fleeUntil
+    if (inBallroomLight(p) && !closeThreat) {
+      if (!p.moving) { inp.useHeld = true; return inp }
+      return inp
+    }
+    if (!b.route.length || tick >= b.replan || b.stuck > 12 || closeThreat) {
+      // If threatened inside Ballroom, sidestep out briefly then come back in!
+      const target = closeThreat
+        ? { x: p.x < 0 ? -5.8 : 5.8, y: HEIGHT, z: 14.0 }
+        : { x: BALLROOM_LIGHT.x, y: BALLROOM_LIGHT.y, z: BALLROOM_LIGHT.z }
+      b.goal = target
+      b.route = route(p, target, players)
+      b.replan = tick + 18
+      b.stuck = 0
+    }
+    return followRoute(p, b, inp, true, tick)
+  }
+
+  // ACT 2: Carrying an outer shard -> fit when clear or sprint to a fitting nook.
+  if (p.carrying > 0) {
     const closeDirectRival = players.some(q =>
-      q !== p && !q.immune && Math.hypot(q.x - p.x, q.z - p.z) < 9.5 && visible(q, p)
+      q !== p && q.hasCenter && !q.immune && Math.hypot(q.x - p.x, q.z - p.z) < 9.5 && Math.abs(q.y - p.y) < 1.5 && visible(q, p)
     )
     const shouldFlee = tick < b.fleeUntil || (p.fit === 0 && closeDirectRival)
     if (!shouldFlee) {
-      // If already fitting or at a reasonably safe spot (no close direct sightline or at nook), hold E to fit!
-      const atNook = b.goal && Math.hypot(b.goal.x - p.x, b.goal.z - p.z) < 1.35
+      const atNook = b.goal && Math.hypot(b.goal.x - p.x, b.goal.z - p.z) < 1.35 && Math.abs(b.goal.y - p.y) < 1
       if (p.fit > 0 || !closeDirectRival || atNook) {
-        if (!p.moving) {
-          inp.useHeld = true
-          return inp
-        }
-        // Stop moving this tick so next tick can start fitting cleanly.
+        if (!p.moving) { inp.useHeld = true; return inp }
         return inp
       }
     }
-    // Need to move to a safer nook.
     if (!b.goal || tick >= b.replan || b.stuck > 12) {
       b.goal = chooseFitNook(p, players, b)
       b.route = route(p, b.goal, players)
-      b.replan = tick + 24
+      b.replan = tick + 22
       b.stuck = 0
       b.nookIndex++
     }
     return followRoute(p, b, inp, true, tick)
   }
 
-  // 2. Free-handed: grab any shard already within pickup range immediately!
+  // Free-handed equipped guest: grab any outer shard within range immediately!
   const grabbable = nearestPickupShard(p, r.shards)
-  if (grabbable && tick >= b.fleeUntil) {
+  if (grabbable && grabbable.kind === 'outer' && tick >= b.fleeUntil) {
     inp.use = true
     inp.yaw += Math.max(-0.18, Math.min(0.18, look(p, grabbable)))
     return inp
   }
 
-  // 3. Opportunistic framing (especially against carriers, fitters, or mirror-exposed leaders).
-  if (!b.aim && tick >= b.fleeUntil && (tick + p.id) % 5 === 0) {
+  // Opportunistic framing (especially against Ballroom lighters, whole-mirror leaders, carriers & fitters!).
+  if (!b.aim && tick >= b.fleeUntil && (tick + p.id) % 4 === 0) {
     const target = seekShardTarget(p, players, r, tick)
     if (target) {
       b.aim = target
-      b.raiseAt = tick + 5 + (p.id % 5)
+      b.raiseAt = tick + 4 + (p.id % 5)
       b.until = b.raiseAt + 24
     }
   }
   if (b.aim && tick >= b.fleeUntil) {
     const q = players.find(o => o.id === b.aim!.target)
-    const pt = q && !q.immune && !q.safe
+    const pt = q && q.hasCenter && !q.immune && !q.safe
       ? (b.aim.via < 0 ? (visible(p, q) ? q : null) : contact(p, q, b.aim.via))
       : null
     if (pt && tick < b.until) {
@@ -715,24 +909,39 @@ export function shardBot(p: Person, players: Person[], r: ShardRoundState, tick:
     b.aim = null
   }
 
-  // 4. Race for best available shard (pedestal or dropped).
-  const loose = r.shards.filter(s => s.state === 'pedestal' || s.state === 'dropped')
-  if (loose.length && (!b.route.length || tick >= b.replan || b.stuck > 12)) {
-    loose.sort((a, c) => {
-      // Slight bias toward nearby floor drops (exciting steal scramble!) and reachable floor.
-      const da = Math.hypot(a.x - p.x, a.z - p.z) + Math.abs(a.y - p.y) * 3 - (a.state === 'dropped' ? 2.5 : 0)
-      const dc = Math.hypot(c.x - p.x, c.z - p.z) + Math.abs(c.y - p.y) * 3 - (c.state === 'dropped' ? 2.5 : 0)
+  // If a rival has a WHOLE mirror (3/3), some bots rush to Ballroom to contest the showdown
+  // while others stay racing to finish their own mirror!
+  const showdownLeader = players.find(q => q !== p && q.hasCenter && q.fitted >= SHARD_SLOTS)
+  const shouldInterceptBallroom = !!showdownLeader && (showdownLeader.light > 0 || (p.id % 2 === 0 && p.fitted < SHARD_SLOTS - 1))
+  if (shouldInterceptBallroom) {
+    if (!b.route.length || tick >= b.replan || b.stuck > 12) {
+      // Aim for Ballroom mirror flank (-5.5, 4.8, 9.2) or east doorway (5.5, 4.8, 14) to stop the leader!
+      const intercept = p.id % 2 === 0
+        ? { x: -5.5, y: HEIGHT, z: 9.2 }
+        : { x: 5.0, y: HEIGHT, z: 14.0 }
+      b.goal = intercept
+      b.route = route(p, intercept, players)
+      b.replan = tick + 20
+      b.stuck = 0
+    }
+    return followRoute(p, b, inp, true, tick)
+  }
+
+  // Race for best available outer shard (pedestal or floor drop, downstairs or newly-lit upstairs).
+  const looseOuter = r.shards.filter(s => s.kind === 'outer' && (s.state === 'pedestal' || s.state === 'dropped'))
+  if (looseOuter.length && (!b.route.length || tick >= b.replan || b.stuck > 12)) {
+    looseOuter.sort((a, c) => {
+      const da = Math.hypot(a.x - p.x, a.z - p.z) + Math.abs(a.y - p.y) * 3.5 - (a.state === 'dropped' ? 3.0 : 0)
+      const dc = Math.hypot(c.x - p.x, c.z - p.z) + Math.abs(c.y - p.y) * 3.5 - (c.state === 'dropped' ? 3.0 : 0)
       return da - dc
     })
-    // Spread bots slightly when 3+ loose shards exist so they don't all form a single conga line.
-    const pick = loose.length >= 2 && (p.id % 3 === 2) ? loose[1] : loose[0]
+    const pick = looseOuter.length >= 2 && (p.id % 3 === 2) ? looseOuter[1] : looseOuter[0]
     b.goal = { x: pick.x, y: pick.y, z: pick.z }
     b.route = route(p, b.goal, players)
     b.replan = tick + 16
     b.stuck = 0
   } else if (!b.route.length || b.stuck > 15) {
-    // No loose shards right now: hunt a carrier or patrol Entrance Hall.
-    const carrier = players.find(q => q !== p && (q.carrying > 0 || q.fitted > 0))
+    const carrier = players.find(q => q !== p && q.hasCenter && (q.carrying > 0 || q.fitted > 0))
     const fallback = carrier
       ? { x: carrier.x, y: carrier.y, z: carrier.z }
       : { x: PEDESTALS[0].x, y: PEDESTALS[0].y, z: PEDESTALS[0].z }
@@ -749,12 +958,12 @@ function followRoute(p: Person, b: ShardBrain, inp: Input, sprint: boolean, tick
   if (!p.moving) b.stuck++
   else b.stuck = 0
   const path = b.route
-  while (path.length && Math.hypot(path[path.length - 1].x - p.x, path[path.length - 1].z - p.z) < (path.length === 1 ? 0.85 : 0.28)) {
+  while (path.length && Math.hypot(path[path.length - 1].x - p.x, path[path.length - 1].z - p.z) < (path.length === 1 ? 0.85 : 0.28) && Math.abs(path[path.length - 1].y - p.y) < 1.1) {
     path.pop()
   }
   if (tick % 6 === 0 && path.length > 2) {
     for (let j = Math.max(0, path.length - 8); j < path.length - 1; j++) {
-      if (canWalk(p, path[j])) { path.length = j + 1; break }
+      if (Math.abs(path[j].y - p.y) < 0.25 && canWalk(p, path[j])) { path.length = j + 1; break }
     }
   }
   const next = path.at(-1) ?? b.goal

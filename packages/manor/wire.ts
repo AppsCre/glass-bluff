@@ -2,7 +2,7 @@ import { type Person } from './sim.ts'
 import { type Round } from './round.ts'
 import { type Shard, type ShardRoundState, type ShardState } from './shards.ts'
 
-export const VERSION = 3, HEADER = 18, STRIDE = 42, SHARD_META = 8, SHARD_STRIDE = 20
+export const VERSION = 4, HEADER = 18, STRIDE = 44, SHARD_META = 8, SHARD_STRIDE = 20
 const phases = ['playing', 'results', 'waiting', 'explore'] as const
 const shardStates: ShardState[] = ['pedestal', 'carried', 'dropped']
 
@@ -50,8 +50,10 @@ export function snapshot(tick: number, r: Round, people: Person[], ack: (id: num
     d.setUint16(i + 32, p.cool, true)
     d.setUint8(i + 34, p.seat)
     d.setUint8(i + 39, p.reach)
-    d.setUint8(i + 40, (p.fitted & 3) | ((Math.min(63, p.fit) & 63) << 2))
+    d.setUint8(i + 40, (p.fitted & 3) | ((Math.min(31, p.fit) & 31) << 2) | (p.hasCenter ? 128 : 0))
     d.setUint8(i + 41, p.carrying & 255)
+    d.setUint8(i + 42, Math.min(255, p.light))
+    d.setUint8(i + 43, 0)
     i += STRIDE
   }
   if (isShard) {
@@ -60,12 +62,12 @@ export function snapshot(tick: number, r: Round, people: Person[], ack: (id: num
     d.setUint16(i + 2, sr.shardTick & 0xffff, true)
     d.setUint8(i + 4, sr.nextShardId & 255)
     d.setUint8(i + 5, Math.min(255, sr.respawnCooldown))
-    d.setUint8(i + 6, sr.flanksOpen ? 1 : 0)
+    d.setUint8(i + 6, (sr.flanksOpen ? 1 : 0) | (sr.upstairsOpen ? 2 : 0) | (sr.upstairsEnabled ? 4 : 0))
     d.setUint8(i + 7, shards.length)
     i += SHARD_META
     for (const s of shards) {
       d.setUint8(i, s.id & 255)
-      d.setUint8(i + 1, shardStates.indexOf(s.state))
+      d.setUint8(i + 1, (shardStates.indexOf(s.state) & 3) | (s.kind === 'center' ? 4 : 0))
       d.setInt8(i + 2, s.pedestal)
       d.setUint8(i + 3, Math.min(255, s.settle))
       d.setUint16(i + 4, s.carrier, true)
@@ -123,9 +125,11 @@ export function decode(buf: ArrayBuffer, names: Map<number, string>, me: number)
       lift: d.getInt16(i + 35, true) / 1000,
       vy: d.getInt16(i + 37, true) / 1000,
       reach: d.getUint8(i + 39),
+      hasCenter: !!(shardBits & 128),
       fitted: shardBits & 3,
-      fit: shardBits >> 2,
+      fit: (shardBits >> 2) & 31,
       carrying: d.getUint8(i + 41),
+      light: d.getUint8(i + 42),
     })
     if (id === me) ack = d.getUint32(i + 22, true)
   }
@@ -145,16 +149,18 @@ export function decode(buf: ArrayBuffer, names: Map<number, string>, me: number)
     const shardTick = d.getUint16(i + 2, true)
     const nextShardId = d.getUint8(i + 4)
     const respawnCooldown = d.getUint8(i + 5)
-    const flanksOpen = !!(d.getUint8(i + 6) & 1)
+    const metaFlags = d.getUint8(i + 6)
     const shardCount = d.getUint8(i + 7)
     i += SHARD_META
     if (buf.byteLength !== i + shardCount * SHARD_STRIDE) throw Error('Unexpected manor shard frame length')
     const shards: Shard[] = []
     for (let k = 0; k < shardCount; k++) {
-      const state = shardStates[d.getUint8(i + 1)]
+      const sb = d.getUint8(i + 1)
+      const state = shardStates[sb & 3]
       if (!state) throw Error('Invalid shard state')
       shards.push({
         id: d.getUint8(i),
+        kind: (sb & 4) ? 'center' : 'outer',
         state,
         pedestal: d.getInt8(i + 2),
         settle: d.getUint8(i + 3),
@@ -172,9 +178,11 @@ export function decode(buf: ArrayBuffer, names: Map<number, string>, me: number)
     const shardState: ShardRoundState = {
       damageRule: (flags & 8) ? 'loose-only' : 'wall-breaks-fitted',
       apertureGrowth: !(flags & 16),
+      flanksOpen: !!(metaFlags & 1),
+      upstairsOpen: !!(metaFlags & 2),
+      upstairsEnabled: !!(metaFlags & 4),
       shards,
       shardTick,
-      flanksOpen,
       nextShardId,
       respawnCooldown,
       winnerId,

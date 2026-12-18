@@ -12,7 +12,7 @@ import {
 } from './shards.ts'
 
 export const DURATION = 180 * HZ, INTERMISSION = 10 * HZ
-export type Result = Pick<Person, 'id' | 'name' | 'score' | 'banks' | 'fades' | 'bot' | 'fitted' | 'carrying'>
+export type Result = Pick<Person, 'id' | 'name' | 'score' | 'banks' | 'fades' | 'bot' | 'hasCenter' | 'fitted' | 'carrying'>
 export type Round = {
   phase: 'playing' | 'results' | 'explore' | 'waiting'
   left: number
@@ -28,7 +28,12 @@ export function newRound(explore = false): Round {
   return { phase: explore ? 'explore' : 'playing', left: DURATION, number: 1, open: 0, looted: 0, board: [], mode: 'soiree' }
 }
 
-export function newShardRound(opts?: { damageRule?: DamageRule, apertureGrowth?: boolean, explore?: boolean }): Round {
+export function newShardRound(opts?: {
+  damageRule?: DamageRule
+  apertureGrowth?: boolean
+  upstairsEnabled?: boolean
+  explore?: boolean
+}): Round {
   return {
     phase: opts?.explore ? 'explore' : 'playing',
     left: SHARD_DURATION,
@@ -37,22 +42,44 @@ export function newShardRound(opts?: { damageRule?: DamageRule, apertureGrowth?:
     looted: 0,
     board: [],
     mode: 'shard-race',
-    shard: initShardState(opts?.damageRule ?? 'wall-breaks-fitted', opts?.apertureGrowth ?? true),
+    shard: initShardState(
+      opts?.damageRule ?? 'wall-breaks-fitted',
+      opts?.apertureGrowth ?? false,
+      opts?.upstairsEnabled ?? true
+    ),
   }
 }
 
 export function standings(players: Person[], mode: GameMode = 'soiree'): Result[] {
-  const rows = players.map(({ id, name, score, banks, fades, bot, fitted, carrying }) =>
-    ({ id, name, score, banks, fades, bot, fitted, carrying }))
+  const rows = players.map(({ id, name, score, banks, fades, bot, hasCenter, fitted, carrying }) =>
+    ({ id, name, score, banks, fades, bot, hasCenter, fitted, carrying }))
   if (mode === 'shard-race') {
     return rows.sort((a, b) => b.fitted - a.fitted || a.id - b.id)
   }
   return rows.sort((a, b) => b.score - a.score || b.banks - a.banks || a.fades - b.fades || a.id - b.id)
 }
 
+export function resetShardMatch(r: Round, players: Person[]) {
+  const s = r.shard ?? initShardState()
+  const next = r.number + 1
+  const fresh = newShardRound({
+    damageRule: s.damageRule,
+    apertureGrowth: s.apertureGrowth,
+    upstairsEnabled: s.upstairsEnabled,
+  })
+  Object.assign(r, fresh, { number: next })
+  const ordered = [...players].sort((a, b) => a.id - b.id)
+  const shift = (next - 1) % Math.max(1, ordered.length)
+  for (let i = 0; i < ordered.length; i++) {
+    const p = ordered[i]
+    const slot = 1 + ((i + shift) % SHARD_SPAWNS.length)
+    restart(p, slot, SHARD_SPAWNS)
+    clearShardBrain(p)
+  }
+}
+
 function fade(p: Person, players: Person[]) {
   const old = roomId(p.x, p.y, p.z)
-  // Prefer the least crowded other room, then the largest separation.
   let best = -Infinity, slot = 0
   for (let j = 0; j < spawns.length; j++) {
     const i = (p.id + p.fades * 7 + j) % spawns.length, s = spawns[i]
@@ -98,7 +125,6 @@ export function advance(r: Round, players: Person[], inputs: Map<number, Input>)
   }
   const events = step(players, inputs)
   if (!playing) return events
-  // Last-tick portraits count before the timer can expire.
   for (const p of players) {
     const e = events.find(e => e.who === p.id)
     if (e) {
@@ -119,20 +145,7 @@ function advanceShardRace(r: Round, players: Person[], inputs: Map<number, Input
   const s = r.shard ??= initShardState()
   if (r.phase === 'results') {
     s.shardEvents = []
-    if (--r.left === 0) {
-      const next = r.number + 1
-      const fresh = newShardRound({ damageRule: s.damageRule, apertureGrowth: s.apertureGrowth })
-      Object.assign(r, fresh, { number: next })
-      // Rotate symmetric opening positions cleanly between rounds so nobody keeps the exact same side.
-      const ordered = [...players].sort((a, b) => a.id - b.id)
-      const shift = (next - 1) % Math.max(1, ordered.length)
-      for (let i = 0; i < ordered.length; i++) {
-        const p = ordered[i]
-        const slot = 1 + ((i + shift) % SHARD_SPAWNS.length)
-        restart(p, slot, SHARD_SPAWNS)
-        clearShardBrain(p)
-      }
-    }
+    if (--r.left === 0) resetShardMatch(r, players)
     return []
   }
   const solo = r.phase === 'explore'
@@ -142,24 +155,20 @@ function advanceShardRace(r: Round, players: Person[], inputs: Map<number, Input
     p.safe = 0; p.cool = 0
     if (p.bot) inputs.set(p.id, shardBot(p, players, s, s.shardTick))
   }
-  // 1. Movement & raise/cancel state update.
   stepMove(players, inputs)
-  // 2. Shard pickup arbitration & fit progression (before catches so catch beats same-tick fit!).
   preCatchShards(s, players, inputs, playing)
-  // 3. Framing locks & catches with stage-dependent aperture.
   const catches = stepCatch(players, { shardMode: true, growth: s.apertureGrowth })
-  // 4. Apply catch drops/breaks FIRST, then confirm completed fits & immediate completion win.
   const completed = postCatchShards(s, players, catches, playing)
   if (!playing) return catches
   if (completed) {
     r.phase = 'results'; r.left = INTERMISSION; r.board = standings(players, 'shard-race')
-    for (const p of players) { p.raised = p.moving = false; p.fit = 0; drop(p) }
+    for (const p of players) { p.raised = p.moving = false; p.fit = 0; p.light = 0; drop(p) }
     return catches
   }
   if (--r.left === 0) {
     resolveTimeoutWinner(s, players)
     r.phase = 'results'; r.left = INTERMISSION; r.board = standings(players, 'shard-race')
-    for (const p of players) { p.raised = p.moving = false; p.fit = 0; drop(p) }
+    for (const p of players) { p.raised = p.moving = false; p.fit = 0; p.light = 0; drop(p) }
   }
   return catches
 }

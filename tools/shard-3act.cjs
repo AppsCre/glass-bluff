@@ -1,0 +1,210 @@
+// Live 4-player browser E2E verification + screenshots for 3-Act Shard Race:
+// Act 1 (Opening): Empty brass frame -> Start your mirror (center stops highlighting once seated)
+// Act 2 (Middle): Fit 1st outer piece -> Upstairs lights come on! + Wall-mirror fitted break
+// Act 3 (Showdown): Fit 3/3 -> Light mirror in upstairs Ballroom -> Winning Mirror + One-click Rematch!
+// Plus unchanged Points Soirée regression check.
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const path = require('node:path')
+const { spawn } = require('node:child_process')
+const { chromium } = require('playwright-core')
+
+const PORT = Number(process.env.ACT3_PORT || 8798)
+const URL = `http://127.0.0.1:${PORT}/`
+const OUT = path.join(__dirname, '..', 'evidence', 'three-act')
+fs.mkdirSync(OUT, { recursive: true })
+
+const click = (p, k) => p.locator(`[data-house="${k}"]`).first().click()
+const state = p => p.evaluate(() => window.manorState())
+const waitFn = (p, fn, arg = null, timeout = 15000) => p.waitForFunction(fn, arg, { timeout })
+
+function findChrome() {
+  for (const c of ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/Applications/Chromium.app/Contents/MacOS/Chromium']) {
+    if (fs.existsSync(c)) return c
+  }
+  return undefined
+}
+
+async function waitForHealth(ms = 8000) {
+  const end = Date.now() + ms
+  while (Date.now() < end) {
+    try { if ((await fetch(URL + 'rooms/health')).ok) return } catch { }
+    await new Promise(r => setTimeout(r, 120))
+  }
+  throw new Error('Server did not start')
+}
+
+async function steerTo(page, tx, tz, stopDist = 0.85, maxMs = 6000) {
+  const end = Date.now() + maxMs
+  await page.keyboard.down('KeyW')
+  await page.keyboard.down('ShiftLeft')
+  try {
+    while (Date.now() < end) {
+      const st = await state(page)
+      const dx = tx - st.p.x, dz = tz - st.p.z
+      await page.evaluate(y => window.shardDev.setCameraYaw(y), Math.atan2(dx, -dz))
+      if (Math.hypot(dx, dz) <= stopDist) break
+      await page.waitForTimeout(30)
+    }
+  } finally {
+    await page.keyboard.up('KeyW')
+    await page.keyboard.up('ShiftLeft')
+  }
+}
+
+async function walkGround(page, tx, tz) {
+  const st = await state(page)
+  const inEH = Math.abs(st.p.x) < 7.8 && st.p.z > 7.2
+  const tInEH = Math.abs(tx) < 7.8 && tz > 7.2
+  if (!inEH) {
+    if (st.p.x <= -7.8 && st.p.z > 7.2) { await steerTo(page, -12.0, 11.2, 0.9); await steerTo(page, -7.2, 14.0, 0.9) }
+    else if (st.p.x >= 7.8 && st.p.z > 7.2) { await steerTo(page, 7.2, 14.0, 0.9) }
+    else if (st.p.z <= 7.2) { await steerTo(page, st.p.x >= 0 ? 5.6 : -5.6, 5.4, 0.9); await steerTo(page, 0, 7.8, 0.9) }
+  }
+  if (!tInEH) {
+    if (tx <= -7.8 && tz > 7.2) { await steerTo(page, -8.8, 14.0, 0.9); await steerTo(page, -12.0, 11.2, 0.9) }
+    else if (tx >= 7.8 && tz > 7.2) { await steerTo(page, 8.8, 14.0, 0.9) }
+    else if (tz <= 7.2) { await steerTo(page, 0, 6.2, 0.9); await steerTo(page, tx >= 0 ? 5.6 : -5.6, 5.4, 0.9) }
+  }
+  await steerTo(page, tx, tz, 1.3)
+}
+
+async function climbGrandStairToBallroom(page) {
+  // Ground floor Entrance Hall -> Grand Arch (0, 6.2) -> foot of Grand Stair (0, 3.0) -> climb straight north to top (0, -6.4)
+  // -> swing around Upper Landing East (6.2, -6.2) -> (6.2, 5.8) -> Ballroom North Door (0, 6.8) -> Ballroom Light (0, 14.0)!
+  await walkGround(page, 0, 5.6)
+  await steerTo(page, 0, 3.2, 0.7)
+  await steerTo(page, 0, -6.2, 0.8, 6500)
+  await waitFn(page, () => window.manorState().p.y > 4.5, null, 5000)
+  await steerTo(page, 6.2, -6.0, 0.9)
+  await steerTo(page, 6.2, 5.6, 0.9)
+  await steerTo(page, 0.0, 6.4, 0.8)
+  await steerTo(page, 0.0, 13.5, 0.9)
+}
+
+;(async () => {
+  const server = spawn(process.execPath, ['--experimental-strip-types', 'apps/rooms/index.ts'], {
+    cwd: path.join(__dirname, '..'),
+    env: { ...process.env, PORT: String(PORT), HOST: '127.0.0.1' },
+    stdio: 'pipe',
+  })
+  const errors = []
+  let browser
+  try {
+    await waitForHealth()
+    const execPath = findChrome()
+    browser = await chromium.launch({
+      ...(execPath ? { executablePath: execPath } : { channel: 'chrome' }),
+      headless: true,
+      args: ['--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--use-gl=angle'],
+    })
+
+    async function join(name, code, w = 1280, h = 720) {
+      const p = await browser.newPage({ viewport: { width: w, height: h } })
+      p.on('pageerror', e => { errors.push(`${name}: ${e.message}`); console.error('PAGEERROR:', name, e.message) })
+      await p.goto(code ? `${URL}?manor=${code}` : URL)
+      if (!code) {
+        await click(p, 'shards')
+        await click(p, 'shardsOnline')
+        await p.locator('#fillSeats').uncheck()
+      }
+      await p.locator('#username').fill(name)
+      await click(p, 'connect')
+      await waitFn(p, () => window.manorState().status === 'live' && window.manorState().frames > 5)
+      return p
+    }
+
+    // 4 real browsers in one Shard Race room!
+    const lark = await join('Lark', '', 1280, 720)
+    const code = (await state(lark)).code
+    const fox = await join('Fox', code, 640, 400)
+    const marlow = await join('Marlow', code, 640, 400)
+    const iris = await join('Iris', code, 640, 400)
+    await waitFn(lark, () => window.manorState().people === 4 && window.manorState().round.phase === 'playing')
+
+    // ACT 1: Empty frame in Entrance Hall!
+    const init = await state(lark)
+    assert.equal(init.p.hasCenter, false)
+    assert.equal(init.round.shard.apertureGrowth, false, 'apertureGrowth must default OFF for playtest')
+    assert.equal(init.round.shard.damageRule, 'wall-breaks-fitted')
+    await lark.waitForTimeout(250)
+    await lark.screenshot({ path: path.join(OUT, '01-opening-empty-frame.jpg'), quality: 91 })
+
+    // Lark runs to Study North starter center (13.0, 10.6), verifies "Start your mirror", grabs & fits!
+    await walkGround(lark, 13.0, 10.6)
+    const startHint = await lark.evaluate(() => document.getElementById('prompt').textContent)
+    assert.match(startHint, /Start your mirror/, `Expected Start your mirror hint, got: ${startHint}`)
+    await lark.keyboard.press('KeyE')
+    await waitFn(lark, () => window.manorState().p.carrying > 0, null, 4000)
+    await lark.waitForTimeout(100)
+    await lark.keyboard.down('KeyE')
+    await waitFn(lark, () => window.manorState().p.hasCenter === true, null, 4000)
+    await lark.keyboard.up('KeyE')
+    await lark.waitForTimeout(220)
+    await lark.screenshot({ path: path.join(OUT, '02-mirror-alive.jpg'), quality: 91 })
+    assert.equal((await state(lark)).p.fitted, 0, 'starter center does not count toward outer 3')
+
+    // ACT 2: Fit 3 outer shards -> 1st outer fit turns on Upstairs Lights!
+    for (let slot = 1; slot <= 3; slot++) {
+      await waitFn(lark, () => window.manorState().round.shard.shards.some(s => s.kind === 'outer' && s.state !== 'carried' && s.y < 1 && s.z > 7), null, 10000)
+      const st = await state(lark)
+      const target = st.round.shard.shards
+        .filter(s => s.kind === 'outer' && s.state !== 'carried' && s.y < 1 && s.z > 7)
+        .sort((a, b) => Math.hypot(a.x - st.p.x, a.z - st.p.z) - Math.hypot(b.x - st.p.x, b.z - st.p.z))[0]
+      await walkGround(lark, target.x, target.z)
+      await lark.keyboard.press('KeyE')
+      await waitFn(lark, () => window.manorState().p.carrying > 0, null, 4000)
+      await lark.waitForTimeout(100)
+      await lark.keyboard.down('KeyE')
+      await waitFn(lark, n => window.manorState().p.fitted >= n, slot, 5000)
+      await lark.keyboard.up('KeyE')
+      if (slot === 1) {
+        await waitFn(lark, () => window.manorState().round.shard.upstairsOpen === true, null, 4000)
+        await lark.waitForTimeout(220)
+        await lark.screenshot({ path: path.join(OUT, '03-upstairs-lights-on.jpg'), quality: 91 })
+      }
+    }
+    assert.equal((await state(lark)).round.phase, 'playing', '3/3 must NOT auto-win before Ballroom')
+
+    // ACT 3: Climb Grand Stair into the upstairs Ballroom skylight and light the whole mirror!
+    await climbGrandStairToBallroom(lark)
+    await lark.waitForTimeout(160)
+    const lightHint = await lark.evaluate(() => document.getElementById('prompt').textContent)
+    assert.match(lightHint, /Light your mirror in the Ballroom/, `Expected Ballroom prompt, got: ${lightHint}`)
+    await lark.keyboard.down('KeyE')
+    await waitFn(lark, () => window.manorState().p.light >= 20, null, 4000)
+    await lark.screenshot({ path: path.join(OUT, '04-ballroom-lighting.jpg'), quality: 91 })
+    await waitFn(lark, () => window.manorState().round.phase === 'results', null, 5000)
+    await lark.keyboard.up('KeyE')
+    await waitFn(fox, () => window.manorState().round.phase === 'results', null, 5000)
+    await lark.waitForTimeout(300)
+    await lark.screenshot({ path: path.join(OUT, '05-ballroom-win-mirror.jpg'), quality: 91 })
+
+    // Verify winning golden mirror + one-click Rematch button works immediately for all 4 clients!
+    const winUI = await lark.evaluate(() => ({
+      winMirrorVisible: !document.getElementById('winMirror').hidden,
+      rematchVisible: !document.getElementById('rematchBtn').hidden,
+    }))
+    assert.equal(winUI.winMirrorVisible, true)
+    assert.equal(winUI.rematchVisible, true)
+    await click(lark, 'rematch')
+    await waitFn(lark, () => window.manorState().round.number === 2 && window.manorState().round.phase === 'playing', null, 5000)
+    await waitFn(fox, () => window.manorState().round.number === 2 && window.manorState().round.phase === 'playing', null, 5000)
+    assert.equal((await state(lark)).p.hasCenter, false, 'rematch resets cleanly to empty brass frame')
+
+    // Regression check: unchanged Points Soirée still runs cleanly with 12 guests & Fading dial!
+    const soiree = await browser.newPage({ viewport: { width: 1024, height: 640 } })
+    soiree.on('pageerror', e => { errors.push(`Soiree: ${e.message}`) })
+    await soiree.goto(URL)
+    await click(soiree, 'enter')
+    await waitFn(soiree, () => window.manorState().active && window.manorState().people === 12 && window.manorState().frames > 5)
+    assert.equal((await state(soiree)).gameMode, 'soiree')
+    assert.equal(await soiree.evaluate(() => document.getElementById('fadeDial').hidden), false)
+
+    assert.deepEqual(errors, [])
+    console.log('ALL 4-PLAYER 3-ACT SHARD RACE + BALLROOM SHOWDOWN + REMATCH + SOIREE REGRESSION CHECKS PASSED!')
+  } finally {
+    if (browser) await browser.close()
+    server.kill('SIGTERM')
+  }
+})()

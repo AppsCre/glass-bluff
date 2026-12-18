@@ -27,7 +27,7 @@ export type Person={
   fade:number,fades:number,banks:number,bot:boolean,safe:number,cool:number,
   seat:number,lift:number,vy:number,bounced:boolean,reach:number,
   moving:boolean,raised:boolean,score:number,immune:number,lock:number,target:number,via:number,
-  fitted:number,carrying:number,fit:number
+  hasCenter:boolean,fitted:number,carrying:number,fit:number,light:number
 }
 export type Catch={who:number,subject:number,via:number}
 export type Point={x:number,y:number,z:number,lift?:number,seat?:number}
@@ -39,7 +39,7 @@ export function make(id:number,name:string):Person {
   const {x,y,z,yaw}=spawns[(id-1)%spawns.length]
   return {id,name,x,y,z,yaw,fade:FADE,fades:0,banks:0,bot:false,safe:0,cool:0,
     seat:0,lift:0,vy:0,bounced:false,reach:0,moving:false,raised:false,score:0,immune:0,lock:0,target:0,via:-1,
-    fitted:0,carrying:0,fit:0}
+    hasCenter:false,fitted:0,carrying:0,fit:0,light:0}
 }
 
 const EPS=1e-8
@@ -78,7 +78,7 @@ export function placeGuest(p:Person,others:Person[],slots:readonly Spawn[]=spawn
   if(free(p))return
   const slot=slots.find(free)??spawns.find(free)
   if(!slot)throw new Error('No unoccupied manor spawn')
-  Object.assign(p,slot,{moving:false,raised:false,seat:0,safe:0,lift:0,vy:0,fit:0});drop(p)
+  Object.assign(p,slot,{moving:false,raised:false,seat:0,safe:0,lift:0,vy:0,fit:0,light:0});drop(p)
 }
 
 function sweep(p:Point,dx:number,dz:number,others?:Person[],self?:number){
@@ -282,6 +282,8 @@ export const panes=[0,HEIGHT].map(y=>mirrors.map((m,i)=>({m,i})).filter(v=>v.m.y
 // looking for targets. A bank is ranked against its true reflected bearing.
 export function candidate(p:Person,players:Person[],shardMode=false,growth=true):Aim|null{
   if(p.safe||p.reach||p.vy)return null
+  // In Shard Race, an empty brass frame cannot frame anyone until its starter center is fitted.
+  if(shardMode&&!p.hasCenter)return null
   const [leftAp,rightAp]=apertureBoundsFor(p,shardMode,growth)
   const aperture=Math.max(leftAp,rightAp)
   const sx=Math.sin(p.yaw),sz=-Math.cos(p.yaw)
@@ -300,7 +302,8 @@ export function candidate(p:Person,players:Person[],shardMode=false,growth=true)
     if(c?!bothLegs(p,q,c):!visible(p,q))return
     best={target:q.id,via};err=e;dist=d
   }
-  for(const q of players)if(q.id!==p.id&&!q.immune&&!q.safe)consider(q,-1,null)
+  // Empty-frame guests cannot be caught while getting equipped in the opening.
+  for(const q of players)if(q.id!==p.id&&!q.immune&&!q.safe&&(!shardMode||q.hasCenter))consider(q,-1,null)
   for(const {m,i} of panes[Number(p.y>HEIGHT/2)]){
     const x=m.x-p.x,z=m.z-p.z
     if(x*m.nx+z*m.nz>=0)continue
@@ -309,7 +312,7 @@ export function candidate(p:Person,players:Person[],shardMode=false,growth=true)
     if(cross>aperture*along+Math.abs(b-aperture*a)+EPS||
       -cross>aperture*along+Math.abs(b+aperture*a)+EPS)continue
     for(const q of players){
-      if(q.id===p.id||q.immune||q.safe)continue
+      if(q.id===p.id||q.immune||q.safe||(shardMode&&!q.hasCenter))continue
       const c=bounce(p,q,i)
       if(c)consider(q,i,c)
     }

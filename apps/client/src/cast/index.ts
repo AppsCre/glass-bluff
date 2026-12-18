@@ -345,11 +345,11 @@ export function createActor(seat:0|1) {
     b.quaternion.setFromUnitVectors(up,delta.normalize())
   }
 
-  let gait=0, move=0, lift=0, sit=0, fitBlend=0
+  let gait=0, move=0, lift=0, sit=0, fitBlend=0, lightBlend=0
   function update(
     facing:number,open:number,speed:number,time:number,dt:number,
     seated=false,vy=0,reach=0,
-    shardMode=false,fitted=3,carrying=false,fitProgress=0
+    shardMode=false,hasCenter=true,fitted=3,carrying=false,carryingCenter=false,fitProgress=0,lightProgress=0
   ) {
     root.rotation.y=PI/2-facing
     const u=T.MathUtils.clamp(open/10,0,1)
@@ -357,29 +357,33 @@ export function createActor(seat:0|1) {
     const elapsed=Math.min(.067,Math.max(0,dt))
     lift=open||!elapsed?target:Math.max(0,lift-elapsed*12)
     fitBlend=T.MathUtils.damp(fitBlend,fitProgress>0?1:0,16,elapsed||.016)
-    const activeGlow=open||fitProgress>0
+    lightBlend=T.MathUtils.damp(lightBlend,lightProgress>0?1:0,14,elapsed||.016)
+    const activeGlow=open||fitProgress>0||lightProgress>0
     silver.color.set(activeGlow?'#ffffff':'#47454c')
-    paneMat.color.set(activeGlow?'#ffffff':'#c4d8de')
+    paneMat.color.set(lightProgress>0?'#fff6c8':activeGlow?'#ffffff':'#c4d8de')
     // Toggle classic full lens vs modular Shard Race slots on the same brass frame.
+    // Empty brass frame (!hasCenter) shows ONLY the recessed dark backing until starter center is fitted!
     mirror.visible=!shardMode
     cavity.visible=shardMode
-    centerPane.visible=shardMode
-    for(let k=0;k<3;k++)slotPanes[k].visible=shardMode&&fitted>k
+    centerPane.visible=shardMode&&hasCenter
+    for(let k=0;k<3;k++)slotPanes[k].visible=shardMode&&hasCenter&&fitted>k
     carriedShard.visible=shardMode&&carrying
     if(carriedShard.visible){
       carriedShard.rotation.y=.25+sin(time*3.2)*.18
+      shardMat.color.setHex(carryingCenter?0xfff3d0:0xd8ffff)
+      shardMat.emissive.setHex(carryingCenter?0xe6b555:0x4cc4d4)
       shardMat.emissiveIntensity=.55+fitProgress*.85+.18*sin(time*5.5)
     }
 
-    move=open||fitProgress>0?0:T.MathUtils.damp(move,speed,24,elapsed)
+    move=open||fitProgress>0||lightProgress>0?0:T.MathUtils.damp(move,speed,24,elapsed)
     gait+=elapsed*4*PI*speed
     const stride=sin(gait)*move, step=Math.abs(cos(gait))*move
     sit=T.MathUtils.damp(sit,seated?1:0,16,elapsed)
     const leap=Math.min(1,Math.abs(vy)*.29),pull=Math.sin(PI*reach/12)
     const breath=.007*sin(time*2.2+seat)
-    upper.position.y=breath+.041*step-.023*target+.132*sit-.018*fitBlend
-    upper.rotation.x=.063*move+.18*leap+.33*pull-.088*sit+.14*fitBlend
-    head.rotation.x=-.39+.053*move+.014*sin(time*2.6)+.023*target+.22*fitBlend
+    upper.position.y=breath+.041*step-.023*target+.132*sit-.018*fitBlend+.035*lightBlend
+    upper.rotation.x=.063*move+.18*leap+.33*pull-.088*sit+.14*fitBlend-.12*lightBlend
+    head.rotation.x=-.39+.053*move+.014*sin(time*2.6)+.023*target+.22*fitBlend-.35*lightBlend
     head.rotation.z=.022*stride
     cape.rotation.x=.49*leap-.51*sit+.295*move+.05*step+.024*sin(time*1.98+seat)
     cape.rotation.z=.09*stride
@@ -405,6 +409,15 @@ export function createActor(seat:0|1) {
           elbow.y=T.MathUtils.lerp(elbow.y,.74,fitBlend)
           elbow.z=T.MathUtils.lerp(elbow.z,.16,fitBlend)
         }
+        if(lightBlend>.001){
+          // Hold the completed mirror high into the Ballroom chandelier beam!
+          p.x=T.MathUtils.lerp(p.x,-.08,lightBlend)
+          p.y=T.MathUtils.lerp(p.y,1.42+.08*lightProgress,lightBlend)
+          p.z=T.MathUtils.lerp(p.z,.28,lightBlend)
+          elbow.x=T.MathUtils.lerp(elbow.x,-.28,lightBlend)
+          elbow.y=T.MathUtils.lerp(elbow.y,1.12,lightBlend)
+          elbow.z=T.MathUtils.lerp(elbow.z,.16,lightBlend)
+        }
       }else{
         const carryLift=shardMode&&carrying?1:0
         p.set(.343-.197*lift,.585+.27*lift+.094*step+.14*carryLift,.153+.245*lift-stride*.294+.13*carryLift)
@@ -427,7 +440,7 @@ export function createActor(seat:0|1) {
       bone(arm,shoulder,elbow)
       bone(wrist,elbow,p)
     }
-    grip.rotation.x=T.MathUtils.lerp(1.966-2.37*lift,.32,fitBlend)
+    grip.rotation.x=T.MathUtils.lerp(T.MathUtils.lerp(1.966-2.37*lift,.32,fitBlend),.18,lightBlend)
   }
   update(0,0,0,0,0)
   return {root,mirror,update,mirrorWorldPos}

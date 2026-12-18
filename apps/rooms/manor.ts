@@ -1,5 +1,5 @@
 import { snapshot, VERSION } from '../../packages/manor/wire.ts'
-import { advance, newRound, newShardRound, type Round } from '../../packages/manor/round.ts'
+import { advance, newRound, newShardRound, resetShardMatch, type Round } from '../../packages/manor/round.ts'
 import {
   SHARD_SPAWNS, releasePlayerShards, clearShardBrain,
   type DamageRule, type GameMode
@@ -46,6 +46,7 @@ type RoomConfig = {
   mode: GameMode
   damageRule: DamageRule
   apertureGrowth: boolean
+  upstairsEnabled: boolean
 }
 
 class Manor {
@@ -58,8 +59,29 @@ class Manor {
     this.fill = cfg.fill
     this.mode = cfg.mode
     this.round = cfg.mode === 'shard-race'
-      ? newShardRound({ damageRule: cfg.damageRule, apertureGrowth: cfg.apertureGrowth })
+      ? newShardRound({
+        damageRule: cfg.damageRule,
+        apertureGrowth: cfg.apertureGrowth,
+        upstairsEnabled: cfg.upstairsEnabled,
+      })
       : newRound()
+  }
+  rematch() {
+    if (this.round.phase !== 'results') return
+    if (this.mode === 'shard-race') {
+      const people = [
+        ...[...this.members.values()].filter(m => m.socket).map(m => m.person),
+        ...this.guests.values()
+      ]
+      resetShardMatch(this.round, people)
+      for (const m of this.members.values()) {
+        if (!m.socket) restart(m.person, m.person.id, this.spawnList())
+        m.actions = []; m.held = null
+      }
+      this.dirty = true
+    } else {
+      this.round.left = 1
+    }
   }
   private tick = 0
   private dirty = false
@@ -247,8 +269,9 @@ export class ManorRegistry {
           do { code = this.code() } while (this.rooms.has(code))
           const mode: GameMode = msg.mode === 'shard-race' ? 'shard-race' : 'soiree'
           const damageRule: DamageRule = msg.damageRule === 'loose-only' ? 'loose-only' : 'wall-breaks-fitted'
-          const apertureGrowth = msg.apertureGrowth !== false
-          this.rooms.set(code, new Manor({ fill: msg.fill === true, mode, damageRule, apertureGrowth }))
+          const apertureGrowth = msg.apertureGrowth === true
+          const upstairsEnabled = msg.upstairsEnabled !== false
+          this.rooms.set(code, new Manor({ fill: msg.fill === true, mode, damageRule, apertureGrowth, upstairsEnabled }))
         }
         room = this.rooms.get(code)
         if (!room) return refuse(ws, 'This manor has closed. Start another one.')
@@ -258,6 +281,7 @@ export class ManorRegistry {
       }
       if (member.socket !== ws) return
       if (msg?.leave === true) { room!.leave(member, true); ws.close(); return }
+      if (msg?.rematch === true) { room!.rematch(); return }
       const next = parse(msg)
       if (!next) return refuse(ws, 'Invalid player input.')
       if (next.n <= member.latest) return

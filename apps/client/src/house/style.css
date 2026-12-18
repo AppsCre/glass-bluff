@@ -86,7 +86,8 @@ body.reduced #place.arrive,body.reduced #scorePop.pop,body.reduced #catchFeed>di
 #mirrorHud svg{width:2.75em;height:3.15em;overflow:visible;filter:drop-shadow(0 2px 6px #030910cc)}
 #mirrorHud .frame{fill:#241a17;stroke:#d5a357;stroke-width:2.8}
 #mirrorHud .handle{fill:#7a4e2f;stroke:#d5a357;stroke-width:1.4}
-#mirrorHud .center{fill:#c7f1f6;stroke:#f7ffff;stroke-width:1.1}
+#mirrorHud .center{fill:#c7f1f6;stroke:#f7ffff;stroke-width:1.1;transition:fill .22s ease,stroke .22s ease}
+#mirrorHud.empty .center{fill:#241a17;stroke:#ffd97c;stroke-width:1.4;stroke-dasharray:2.4 2}
 #mirrorHud .slot{fill:#241a17;stroke:#4c3932;stroke-width:.9;transition:fill .18s ease,stroke .18s ease}
 #mirrorHud .slot.on{fill:#b2e7ee;stroke:#241a17;stroke-width:.85;filter:drop-shadow(0 0 3px #8cf5ee55)}
 #mirrorHud .slot.next{stroke:#ffd97c;stroke-width:1.8;fill:#3b2e28}
@@ -94,17 +95,30 @@ body.reduced #place.arrive,body.reduced #scorePop.pop,body.reduced #catchFeed>di
 #mirrorHud .loose{fill:#ffe598;stroke:#fff9df;stroke-width:1.1;opacity:0;transform-origin:center;transition:opacity .15s ease,transform .15s ease}
 #mirrorHud.carrying .loose{opacity:1;animation:shardFloat 1.5s ease-in-out infinite}
 #mirrorHud.fitting .loose{opacity:1;animation:none;transform:translate(-9px,2px) scale(.92)}
-#mirrorHud.complete .frame{stroke:#ffe28a;filter:drop-shadow(0 0 8px #ffd76a88)}
+#mirrorHud.complete .frame{stroke:#ffe28a;filter:drop-shadow(0 0 10px #ffd76acc)}
+#mirrorHud.complete .center,#mirrorHud.complete .slot.on{fill:#fff1ba;stroke:#c89844}
 @keyframes shardFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
-#fitBar{position:absolute;top:59%;left:50%;transform:translateX(-50%);pointer-events:none;width:11.5em;text-align:center}
+#fitBar{position:absolute;top:59%;left:50%;transform:translateX(-50%);pointer-events:none;width:13.5em;text-align:center}
 #fitBar small{display:block;font:700 .78em 'Cinzel',serif;letter-spacing:.12em;color:#ffe6a2;margin-bottom:.28em}
-#fitBar div{height:6px;background:#071820dd;border:1px solid #d5a357aa;border-radius:3px;overflow:hidden;box-shadow:0 2px 10px #020810cc}
+#fitBar div{height:7px;background:#071820dd;border:1px solid #d5a357aa;border-radius:4px;overflow:hidden;box-shadow:0 2px 10px #020810cc}
 #fitBar i{display:block;height:100%;width:var(--fit,0%);background:linear-gradient(90deg,#88f5ea,#ffe085);transition:width .05s linear}
+#fitBar.lighting div{border-color:#ffe58a;box-shadow:0 0 16px #ffd56288}
+#fitBar.lighting i{background:linear-gradient(90deg,#ffd86e,#fff9d4)}
 #shardCompass{position:absolute;top:50%;left:50%;width:12.5em;height:12.5em;margin:-6.25em 0 0 -6.25em;pointer-events:none;opacity:.82;transition:opacity .18s ease}
 #shardCompass i{position:absolute;top:-.45em;left:50%;margin-left:-.34em;width:.68em;height:.68em;background:#9ffbf0;border:1px solid #fff8d9;transform:rotate(45deg);box-shadow:0 0 10px #7cf4ebaa}
+#shardCompass.center i{background:#ffdf82;box-shadow:0 0 12px #ffc858cc}
 #shardCompass.ground i{background:#ffe084;box-shadow:0 0 12px #ffc858cc}
+#shardCompass.ballroom i{width:.88em;height:.88em;margin-left:-.44em;top:-.54em;background:#fff4b8;border:2px solid #ffd25a;box-shadow:0 0 18px #ffd75cee}
 #manor.ended #fitBar,#manor.ended #shardCompass{opacity:0}
 body.reduced #mirrorHud.carrying .loose{animation:none}
 #houseDialog select{color:#ffe3ae;background:#0a222b;padding:.42em .65em;border:1px solid #c59857;border-radius:3px;font:inherit}
+#winMirror{display:flex;justify-content:center;margin:.2em auto .35em}
+#winMirror svg{width:4.4em;height:5.1em;filter:drop-shadow(0 0 16px #ffd96a99)}
+#winMirror .frame{fill:#241a17;stroke:#ffe494;stroke-width:2.8}
+#winMirror .handle{fill:#8a5a35;stroke:#ffe08a;stroke-width:1.4}
+#winMirror .center,#winMirror .slot{fill:url(#winGold);stroke:#fff9e0;stroke-width:.9}
+#rematchBtn{pointer-events:auto;margin-top:.85em;padding:.58em 1.55em;border-radius:3px;border:1px solid #ffe08a;background:linear-gradient(180deg,#8f6224,#5c3a12);color:#fff6dc;font:700 .95em 'Cinzel',serif;letter-spacing:.08em;cursor:pointer;box-shadow:0 4px 18px #040b12bb;transition:transform .12s ease,background .15s ease}
+#rematchBtn:hover{background:linear-gradient(180deg,#a6742e,#6f4717);transform:translateY(-1px)}
+#results{pointer-events:auto}
 
 

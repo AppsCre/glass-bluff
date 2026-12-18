@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {
-  PEDESTALS, DROP_SETTLE_TICKS,
+  PEDESTALS, CENTER_PEDESTALS, BALLROOM_LIGHT, DROP_SETTLE_TICKS,
   type Shard, type ShardEvent
 } from '../../../../packages/manor/shards'
 import { SLOT_PIECES, type MirrorPiece } from './mirror-shape'
@@ -10,7 +10,7 @@ const { sin, PI } = Math
 type PedVisual = {
   group: T.Group
   ringMat: T.MeshBasicMaterial
-  tier: number
+  phase: 1 | 2
 }
 
 type DropTrack = {
@@ -70,6 +70,13 @@ function buildFlatPieceGeo(piece: MirrorPiece, scale: number): { front: T.Buffer
 export class ShardsView {
   private root = new T.Group()
   private peds: PedVisual[] = []
+  private centerPeds: { group: T.Group, ringMat: T.MeshBasicMaterial }[] = []
+  private ballroomGroup = new T.Group()
+  private ballroomOuterMat!: T.MeshBasicMaterial
+  private ballroomInnerMat!: T.MeshBasicMaterial
+  private ballroomBeamMat!: T.MeshBasicMaterial
+  private ballroomRiseRing!: T.Mesh
+  private ballroomRiseMat!: T.MeshBasicMaterial
   private visuals = new Map<number, ShardVisual>()
   private dropTracks = new Map<number, DropTrack>()
   private bursts: BurstFX[] = []
@@ -85,12 +92,10 @@ export class ShardsView {
     this.root.visible = false
     scene.add(this.root)
 
-    // Pedestal/loose shard prism.
     const g = new T.OctahedronGeometry(1, 0)
     g.scale(0.175, 0.34, 0.058)
     this.shardGeo = g
     this.edgeGeo = new T.EdgesGeometry(g)
-    // Exact matching beveled mirror-glass shard geometries for broken-off pieces (0.42m span for clear tracking).
     this.pieceGeos = SLOT_PIECES.map(p => buildFlatPieceGeo(p, 0.42))
     this.beamGeo = new T.CylinderGeometry(0.05, 0.20, 1.55, 10, 1, true)
     this.floorRingGeo = new T.RingGeometry(0.36, 0.49, 28)
@@ -101,13 +106,14 @@ export class ShardsView {
     const walnut = new T.MeshStandardMaterial({ color: 0x2e1f1c, roughness: 0.62, metalness: 0.08 })
     const brass = new T.MeshStandardMaterial({ color: 0xd4a456, roughness: 0.32, metalness: 0.65 })
     const velvet = new T.MeshStandardMaterial({ color: 0x163842, roughness: 0.85, metalness: 0.04 })
+    const warmVelvet = new T.MeshStandardMaterial({ color: 0x3b261b, roughness: 0.85, metalness: 0.05 })
     const baseGeo = new T.CylinderGeometry(0.28, 0.34, 0.14, 8)
     const shaftGeo = new T.CylinderGeometry(0.16, 0.21, 0.56, 8)
     const capGeo = new T.CylinderGeometry(0.29, 0.23, 0.10, 8)
     const padGeo = new T.CylinderGeometry(0.23, 0.24, 0.04, 16)
-    const ringGeo = new T.RingGeometry(0.31, 0.38, 28)
-    ringGeo.rotateX(-PI / 2)
+    const ringGeo = new T.RingGeometry(0.31, 0.38, 28).rotateX(-PI / 2)
 
+    // Outer glass pedestals (Downstairs Phase 1 + Upstairs Phase 2).
     for (const ped of PEDESTALS) {
       const grp = new T.Group()
       grp.position.set(ped.x, ped.y, ped.z)
@@ -123,8 +129,55 @@ export class ShardsView {
       grp.add(base, shaft, cap, pad, ring)
       grp.traverse(o => { o.layers.mask = 13 })
       this.root.add(grp)
-      this.peds.push({ group: grp, ringMat, tier: ped.tier })
+      this.peds.push({ group: grp, ringMat, phase: ped.phase })
     }
+
+    // Low warm brass starter-center plinths (visible when a center rests there; highlighted only for unequipped guests).
+    const cBaseGeo = new T.CylinderGeometry(0.24, 0.29, 0.12, 8)
+    const cShaftGeo = new T.CylinderGeometry(0.12, 0.16, 0.42, 8)
+    const cCapGeo = new T.CylinderGeometry(0.24, 0.19, 0.08, 8)
+    for (const cp of CENTER_PEDESTALS) {
+      const grp = new T.Group()
+      grp.position.set(cp.x, cp.y, cp.z)
+      const base = new T.Mesh(cBaseGeo, brass); base.position.y = 0.06; base.castShadow = true
+      const shaft = new T.Mesh(cShaftGeo, warmVelvet); shaft.position.y = 0.33; shaft.castShadow = true
+      const cap = new T.Mesh(cCapGeo, brass); cap.position.y = 0.58; cap.castShadow = true
+      const ringMat = new T.MeshBasicMaterial({
+        color: 0xffdf8a, transparent: true, opacity: 0.35, side: T.DoubleSide, depthWrite: false
+      })
+      const ring = new T.Mesh(ringGeo, ringMat)
+      ring.position.y = 0.018
+      grp.add(base, shaft, cap, ring)
+      grp.traverse(o => { o.layers.mask = 13 })
+      this.root.add(grp)
+      this.centerPeds.push({ group: grp, ringMat })
+    }
+
+    // Ballroom Skylight Showdown Zone (Room 16, y = HEIGHT, x = 0, z = 14).
+    this.ballroomGroup.position.set(BALLROOM_LIGHT.x, BALLROOM_LIGHT.y, BALLROOM_LIGHT.z)
+    this.ballroomOuterMat = new T.MeshBasicMaterial({
+      color: 0xffe084, transparent: true, opacity: 0.55, side: T.DoubleSide, depthWrite: false, blending: T.AdditiveBlending
+    })
+    const outerRing = new T.Mesh(new T.RingGeometry(BALLROOM_LIGHT.radius - 0.14, BALLROOM_LIGHT.radius, 48).rotateX(-PI / 2), this.ballroomOuterMat)
+    outerRing.position.y = 0.024
+    this.ballroomInnerMat = new T.MeshBasicMaterial({
+      color: 0xfff3c8, transparent: true, opacity: 0.16, side: T.DoubleSide, depthWrite: false, blending: T.AdditiveBlending
+    })
+    const innerDisk = new T.Mesh(new T.CircleGeometry(BALLROOM_LIGHT.radius - 0.14, 48).rotateX(-PI / 2), this.ballroomInnerMat)
+    innerDisk.position.y = 0.020
+    this.ballroomBeamMat = new T.MeshBasicMaterial({
+      color: 0xffe7a0, transparent: true, opacity: 0.11, side: T.DoubleSide, depthWrite: false, blending: T.AdditiveBlending
+    })
+    const beam = new T.Mesh(new T.CylinderGeometry(1.15, BALLROOM_LIGHT.radius * 0.92, 4.4, 24, 1, true), this.ballroomBeamMat)
+    beam.position.y = 2.2
+    this.ballroomRiseMat = new T.MeshBasicMaterial({
+      color: 0xfff8d8, transparent: true, opacity: 0, side: T.DoubleSide, depthWrite: false, blending: T.AdditiveBlending
+    })
+    this.ballroomRiseRing = new T.Mesh(new T.RingGeometry(1.4, 1.75, 40).rotateX(-PI / 2), this.ballroomRiseMat)
+    this.ballroomRiseRing.position.y = 0.4
+    this.ballroomGroup.add(outerRing, innerDisk, beam, this.ballroomRiseRing)
+    this.ballroomGroup.traverse(o => { o.layers.mask = 13 })
+    this.root.add(this.ballroomGroup)
   }
 
   private makeShardVisual(): ShardVisual {
@@ -141,7 +194,6 @@ export class ShardsView {
     const edgeMat = new T.MeshBasicMaterial({ color: 0xfff6d2, transparent: true, opacity: 0.9 })
     crystal.add(new T.LineSegments(this.edgeGeo, edgeMat))
 
-    // Exact-shape flat beveled mirror-glass fragment (used when a fitted mirror piece breaks out!).
     const mirrorPiece = new T.Group()
     const mirrorFrontMat = new T.MeshStandardMaterial({
       color: 0xf4ffff,
@@ -181,8 +233,6 @@ export class ShardsView {
     }
   }
 
-  // Anchor a dropped shard's visual launch directly to the victim's 3D hand mirror world position,
-  // and spawn a brief luminous silver arc trail so rivals can follow the exact piece to the floor!
   trackDrop(shardId: number, origin: T.Vector3, dest: { x: number, y: number, z: number }, fromFitted: boolean, slotIndex: number) {
     this.dropTracks.set(shardId, {
       fromX: origin.x,
@@ -192,7 +242,6 @@ export class ShardsView {
       slotIndex: Math.max(0, Math.min(2, slotIndex)),
     })
 
-    // Subtle silver trajectory ribbon from the victim's hand mirror -> apex -> landing spot.
     const group = new T.Group()
     const disposables: (T.BufferGeometry | T.Material)[] = []
     const start = origin.clone()
@@ -211,7 +260,6 @@ export class ShardsView {
     group.add(ribbon)
     disposables.push(ribGeo, ribMat)
 
-    // Landing shock ring right where the stealable piece hits the carpet.
     const ringGeo = new T.RingGeometry(0.18, 0.34, 32).rotateX(-PI / 2)
     const ringMat = new T.MeshBasicMaterial({
       color: fromFitted ? new T.Color(2.6, 2.0, 0.9) : new T.Color(1.4, 2.1, 2.0),
@@ -227,58 +275,70 @@ export class ShardsView {
     this.bursts.push({
       age: 0,
       duration: fromFitted ? 1.15 : 0.85,
-      group,
-      ring,
-      ribbon,
-      chips: [],
+      group, ring, ribbon, chips: [],
       dispose: () => { this.scene.remove(group); for (const d of disposables) d.dispose() }
     })
   }
 
-  burst(ev: ShardEvent) {
-    if (ev.kind !== 'fit_done' && ev.kind !== 'return') return
+  burst(ev: ShardEvent, origin?: { x: number, y: number, z: number }) {
+    if (ev.kind !== 'fit_done' && ev.kind !== 'return' && ev.kind !== 'win') return
     const group = new T.Group()
     const disposables: (T.BufferGeometry | T.Material)[] = []
-    const isFinal = ev.kind === 'fit_done' && ev.final
-    const col = isFinal ? new T.Color(2.6, 2.2, 1.0) : new T.Color(1.2, 2.4, 2.25)
+    const isWin = ev.kind === 'win'
+    const isCenterAwake = ev.kind === 'fit_done' && ev.isCenter
+    const isReady = ev.kind === 'fit_done' && ev.readyForBallroom
+    const col = isWin ? new T.Color(3.0, 2.5, 1.15)
+      : isReady ? new T.Color(2.6, 2.15, 0.95)
+      : isCenterAwake ? new T.Color(2.2, 2.4, 1.9)
+      : new T.Color(1.2, 2.4, 2.25)
 
-    const ringGeo = new T.RingGeometry(0.18, isFinal ? 0.36 : 0.28, 32).rotateX(-PI / 2)
+    const ringGeo = new T.RingGeometry(0.18, isWin ? 0.55 : isReady ? 0.38 : 0.28, 32).rotateX(-PI / 2)
     const ringMat = new T.MeshBasicMaterial({
       color: col, transparent: true, opacity: 0.95, side: T.DoubleSide, depthWrite: false, blending: T.AdditiveBlending
     })
     const ring = new T.Mesh(ringGeo, ringMat)
-    const bx = 'x' in ev ? ev.x : 0
-    const by = 'y' in ev ? ev.y : 0
-    const bz = 'z' in ev ? ev.z : 0
+    const bx = origin ? origin.x : ('x' in ev ? ev.x : BALLROOM_LIGHT.x)
+    const by = origin ? origin.y : ('y' in ev ? ev.y : BALLROOM_LIGHT.y)
+    const bz = origin ? origin.z : ('z' in ev ? ev.z : BALLROOM_LIGHT.z)
     ring.position.set(bx, by + 1.05, bz)
     ring.layers.mask = 13
     group.add(ring)
     disposables.push(ringGeo, ringMat)
 
     const chips: { mesh: T.Mesh, vx: number, vy: number, vz: number }[] = []
-    const chipCount = isFinal ? 10 : 5
+    const chipCount = isWin ? 14 : isReady || isCenterAwake ? 8 : 5
     for (let k = 0; k < chipCount; k++) {
       const a = (k / chipCount) * PI * 2 + 0.3
-      const spd = isFinal ? 2.1 : 1.15
+      const spd = isWin ? 2.8 : isReady ? 2.0 : 1.25
       const cm = new T.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.92, depthWrite: false, blending: T.AdditiveBlending })
       const mesh = new T.Mesh(this.chipGeo, cm)
       mesh.position.set(bx, by + 1.12, bz)
       mesh.layers.mask = 13
       group.add(mesh)
       disposables.push(cm)
-      chips.push({ mesh, vx: Math.cos(a) * spd, vy: 1.4 + (k % 3) * 0.45, vz: Math.sin(a) * spd })
+      chips.push({ mesh, vx: Math.cos(a) * spd, vy: 1.45 + (k % 3) * 0.5, vz: Math.sin(a) * spd })
     }
 
     this.scene.add(group)
     this.bursts.push({
       age: 0,
-      duration: isFinal ? 1.45 : 0.72,
+      duration: isWin ? 1.8 : isReady || isCenterAwake ? 1.1 : 0.72,
       group, ring, chips,
       dispose: () => { this.scene.remove(group); for (const d of disposables) d.dispose() }
     })
   }
 
-  update(shardMode: boolean, shards: Shard[], playerCount: number, time: number, dt: number, reduced: boolean) {
+  update(
+    shardMode: boolean,
+    shards: Shard[],
+    localHasCenter: boolean,
+    upstairsOpen: boolean,
+    anyWholeMirror: boolean,
+    anyLighting: boolean,
+    time: number,
+    dt: number,
+    reduced: boolean
+  ) {
     this.root.visible = shardMode
     if (!shardMode) {
       for (const b of this.bursts) b.dispose()
@@ -287,15 +347,43 @@ export class ShardsView {
       return
     }
 
-    const activePeds = new Set<number>()
-    for (const s of shards) if (s.state === 'pedestal') activePeds.add(s.pedestal)
-    const maxTier = playerCount >= 9 ? 4 : playerCount >= 5 ? 3 : playerCount >= 3 ? 2 : 1
+    const activeOuterPeds = new Set<number>()
+    const activeCenterPeds = new Set<number>()
+    for (const s of shards) {
+      if (s.state === 'pedestal') {
+        if (s.kind === 'center') activeCenterPeds.add(s.pedestal)
+        else activeOuterPeds.add(s.pedestal)
+      }
+    }
+
+    // Outer pedestals: show Phase 1 always; Phase 2 upstairs pedestals appear/ignite once upstairs lights come on!
     for (let i = 0; i < this.peds.length; i++) {
       const pv = this.peds[i]
-      const hasShard = activePeds.has(i)
-      pv.group.visible = pv.tier <= maxTier || hasShard
+      const hasShard = activeOuterPeds.has(i)
+      pv.group.visible = pv.phase === 1 || upstairsOpen || hasShard
       pv.ringMat.opacity = hasShard ? (0.42 + (reduced ? 0 : 0.14 * sin(time * 3.2 + i))) : 0.08
       pv.ringMat.color.setHex(hasShard ? 0x9cfef0 : 0xc59a58)
+    }
+
+    // Starter center plinths: highlighted ONLY for guests who haven't started their mirror yet!
+    for (let i = 0; i < this.centerPeds.length; i++) {
+      const cp = this.centerPeds[i]
+      const hasShard = activeCenterPeds.has(i)
+      cp.group.visible = !localHasCenter && hasShard
+      cp.ringMat.opacity = 0.45 + (reduced ? 0 : 0.2 * sin(time * 4.0 + i))
+    }
+
+    // Ballroom Skylight visual pulse: intensifies when someone has a whole mirror or is lighting it!
+    const pulse = reduced ? 0.5 : 0.5 + 0.5 * sin(time * (anyLighting ? 7.5 : anyWholeMirror ? 4.2 : 1.8))
+    this.ballroomOuterMat.opacity = anyLighting ? 0.92 : anyWholeMirror ? 0.65 + 0.25 * pulse : 0.34 + 0.12 * pulse
+    this.ballroomInnerMat.opacity = anyLighting ? 0.32 + 0.14 * pulse : anyWholeMirror ? 0.18 + 0.10 * pulse : 0.08
+    this.ballroomBeamMat.opacity = anyLighting ? 0.28 + 0.10 * pulse : anyWholeMirror ? 0.16 + 0.06 * pulse : 0.07
+    this.ballroomRiseRing.visible = anyLighting
+    if (anyLighting) {
+      const cyc = (time * 1.4) % 1
+      this.ballroomRiseRing.position.y = 0.2 + cyc * 3.8
+      this.ballroomRiseRing.scale.setScalar(1.25 - cyc * 0.45)
+      this.ballroomRiseMat.opacity = (1 - cyc) * 0.85
     }
 
     const seen = new Set<number>()
@@ -304,6 +392,8 @@ export class ShardsView {
         this.dropTracks.delete(s.id)
         continue
       }
+      // Once the local player has their starter center, STOP highlighting remaining center shards!
+      if (s.kind === 'center' && localHasCenter) continue
       if (s.state === 'pedestal') this.dropTracks.delete(s.id)
       seen.add(s.id)
       let vis = this.visuals.get(s.id)
@@ -313,27 +403,27 @@ export class ShardsView {
       }
       vis.group.visible = true
       if (s.state === 'pedestal') {
+        const isCenter = s.kind === 'center'
         const bob = reduced ? 0 : 0.075 * sin(time * 2.8 + s.id)
         vis.group.position.set(s.x, s.y, s.z)
         vis.crystal.visible = true
         vis.mirrorPiece.visible = false
-        vis.crystal.position.set(0, 1.24 + bob, 0)
+        vis.crystal.position.set(0, (isCenter ? 1.02 : 1.24) + bob, 0)
         vis.crystal.rotation.set(0, reduced ? 0.5 : time * 1.15 + s.id, 0.12 * sin(time * 1.7 + s.id))
-        vis.crystal.scale.setScalar(1.0)
-        vis.crystalMat.color.setHex(0xdffeff)
-        vis.crystalMat.emissive.setHex(0x4ccdd8)
-        vis.crystalMat.emissiveIntensity = 0.72 + (reduced ? 0 : 0.16 * sin(time * 4 + s.id))
+        vis.crystal.scale.setScalar(isCenter ? 0.92 : 1.05)
+        vis.crystalMat.color.setHex(isCenter ? 0xfff5d6 : 0xdffeff)
+        vis.crystalMat.emissive.setHex(isCenter ? 0xefb956 : 0x4ccdd8)
+        vis.crystalMat.emissiveIntensity = (isCenter ? 0.82 : 0.72) + (reduced ? 0 : 0.16 * sin(time * 4 + s.id))
         vis.beam.visible = true
-        vis.beamMat.opacity = 0.15 + (reduced ? 0 : 0.04 * sin(time * 2.5 + s.id))
+        vis.beamMat.color.setHex(isCenter ? 0xffdf88 : 0x8ef7ec)
+        vis.beamMat.opacity = (isCenter ? 0.22 : 0.16) + (reduced ? 0 : 0.04 * sin(time * 2.5 + s.id))
         vis.floorRing.visible = false
       } else {
-        // Dropped floor shard: ONE continuous piece leaving the victim's mirror -> arc -> floor bounce -> settle!
         const tr = this.dropTracks.get(s.id)
         const fx = tr ? tr.fromX : s.fromX
         const fy = tr ? tr.fromY : s.fromY
         const fz = tr ? tr.fromZ : s.fromZ
         const frac = s.settle > 0 ? Math.max(0, Math.min(1, 1 - s.settle / DROP_SETTLE_TICKS)) : 1
-        // Smooth horizontal flight + distinct 2-phase arc (main toss 0..0.68, crisp floor bounce 0.68..1.0).
         const px = fx + (s.x - fx) * frac
         const pz = fz + (s.z - fz) * frac
         let py = s.y + 0.08
@@ -351,7 +441,6 @@ export class ShardsView {
         const localY = Math.max(0.06, py - s.y)
 
         if (tr?.fromFitted) {
-          // Swap geometry to the exact matching broken outer mirror piece!
           if (vis.mirrorPieceSlot !== tr.slotIndex) {
             vis.mirrorPieceSlot = tr.slotIndex
             const front = vis.mirrorPiece.children[0] as T.Mesh
@@ -365,7 +454,6 @@ export class ShardsView {
           if (s.settle > 0) {
             vis.mirrorPiece.rotation.set(frac * PI * 2.2, s.id + frac * 5.0, frac * PI * 1.4)
           } else {
-            // Resting slightly canted on the floor so the bright silver mirror face catches the camera!
             vis.mirrorPiece.rotation.set(0.28, s.id * 1.3 + (reduced ? 0 : sin(time * 2.2) * 0.12), 0.12)
           }
           vis.mirrorFrontMat.emissiveIntensity = s.settle > 0 ? 1.35 : (0.78 + (reduced ? 0 : 0.24 * sin(time * 5.5 + s.id)))
@@ -382,10 +470,9 @@ export class ShardsView {
 
         vis.beam.visible = false
         vis.floorRing.visible = true
-        // Floor ring stays anchored on the floor beneath the falling/settled shard so rivals spot the landing immediately!
         vis.floorRing.position.set(s.x - px, 0.025, s.z - pz)
-        const pulse = reduced ? 1 : 1 + 0.18 * sin(time * 5.2 + s.id)
-        vis.floorRing.scale.setScalar(pulse)
+        const pulseR = reduced ? 1 : 1 + 0.18 * sin(time * 5.2 + s.id)
+        vis.floorRing.scale.setScalar(pulseR)
         vis.floorRingMat.opacity = 0.62 + (reduced ? 0 : 0.24 * (0.5 + 0.5 * sin(time * 5.2 + s.id)))
       }
       vis.lastState = s.state

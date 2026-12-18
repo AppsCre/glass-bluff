@@ -11,7 +11,7 @@ import {createActor} from '../cast'
 import {paint,glow} from '../materials'
 import {solids,walls,mirrors,stairs,HEIGHT,roomId,center,type Box} from '../../../../packages/manor/plan'
 import {candidate,visible,contact,sofas,underfoot,interaction,HOLD,HZ,type Person} from '../../../../packages/manor/sim'
-import {FIT_TICKS,type Shard,type ShardEvent} from '../../../../packages/manor/shards'
+import {FIT_TICKS,LIGHT_TICKS,type Shard,type ShardEvent} from '../../../../packages/manor/shards'
 
 const {sin,cos,PI}=Math
 const vec=()=>new T.Vector3()
@@ -204,13 +204,13 @@ export class View {
    if(ev.fromFitted&&actor&&isLocalVictim)this.hand.triggerBreakaway(this.time,slotIndex,actor.id)
    return
   }
-  if(ev.kind==='fit_done'&&actor){
-   this.shardsView.burst({...ev,x:actor.x,y:actor.y,z:actor.z} as ShardEvent)
+  if((ev.kind==='fit_done'||ev.kind==='win')&&actor){
+   this.shardsView.burst(ev,{x:actor.x,y:actor.y,z:actor.z})
    return
   }
   this.shardsView.burst(ev)
  }
- draw(p:Person,people:Person[],yaw:number,dt:number,running:boolean,reduced:boolean,opened=0,looted=0,playing=true,shardMode=false,shards:Shard[]=[],apertureGrowth=true){
+ draw(p:Person,people:Person[],yaw:number,dt:number,running:boolean,reduced:boolean,opened=0,looted=0,playing=true,shardMode=false,shards:Shard[]=[],apertureGrowth=false,upstairsOpen=false){
   const {scene,camera:cam,gl}=this
   this.time+=dt
   setLightTime(reduced?0:this.time)
@@ -228,7 +228,8 @@ export class View {
    const facing=v.seat?PI-sofas[v.seat-1].turn*PI/2:own?yaw:v.yaw
    a.yaw+=wrap(facing-a.yaw)*(a.placed&&!own?ease:1)
    a.placed=true
-   a.update(a.yaw-PI/2,v.raised?10:0,v.moving&&!v.vy?(own&&running?1.25:1):0,this.time,dt,!!v.seat,v.vy,v.reach,shardMode,v.fitted,v.carrying>0,v.fit/FIT_TICKS)
+   const carried=v.carrying>0?shards.find(s=>s.id===v.carrying):undefined
+   a.update(a.yaw-PI/2,v.raised?10:0,v.moving&&!v.vy?(own&&running?1.25:1):0,this.time,dt,!!v.seat,v.vy,v.reach,shardMode,v.hasCenter,v.fitted,v.carrying>0,carried?.kind==='center',v.fit/FIT_TICKS,v.light/LIGHT_TICKS)
    const t=a.root.position
    const support=underfoot(v)
    this.shade.setMatrixAt(n++,mat.makeTranslation(t.x,v.y+support+.014,t.z))
@@ -367,7 +368,9 @@ export class View {
    if(rig.layers.mask!==mask)rig.traverse(obj=>obj.layers.mask=mask)
   }
   for(const animate of this.world.movements)animate(reduced?0:t)
-  this.shardsView.update(shardMode,shards,people.length,this.time,dt,reduced)
+  const anyWhole=people.some(v=>v.hasCenter&&v.fitted>=3)
+  const anyLight=people.some(v=>v.light>0)
+  this.shardsView.update(shardMode,shards,p.hasCenter,upstairsOpen,anyWhole,anyLight,this.time,dt,reduced)
   gl.info.reset()
   gl.shadowMap.autoUpdate=false;gl.shadowMap.needsUpdate=false
   this.floor.draw(gl,scene,cam,p.y>HEIGHT-.02?HEIGHT:0)

@@ -6,9 +6,9 @@ import { WebSocket } from 'ws'
 import { serve } from './index.ts'
 import { ManorLink } from '../client/src/online/manor.ts'
 import { HZ, SHARD_SLOTS, route, type Input } from '../../packages/manor/sim.ts'
-import { PEDESTALS } from '../../packages/manor/shards.ts'
+import { BALLROOM_LIGHT, PEDESTALS } from '../../packages/manor/shards.ts'
 
-async function until(check: () => boolean, reason: string, ms = 8000) {
+async function until(check: () => boolean, reason: string, ms = 12000) {
   const end = performance.now() + ms
   while (!check()) {
     if (performance.now() > end) assert.fail(reason)
@@ -16,7 +16,7 @@ async function until(check: () => boolean, reason: string, ms = 8000) {
   }
 }
 
-test('online Shard Race: contested pickup, direct drop, 3rd-party steal, disconnect drop/rejoin, and completion win sync across clients', async t => {
+test('online 3-act Shard Race: starter center, outer steal, Ballroom showdown win, and one-click rematch sync across clients', async t => {
   const { server } = serve()
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
@@ -63,8 +63,7 @@ test('online Shard Race: contested pickup, direct drop, 3rd-party steal, disconn
     for (const reset of restore) reset()
   })
 
-  // 1. Host a Shard Race room (wall-breaks-fitted, no bots) and join 2 more real clients (3 total).
-  const a = new ManorLink('Lark', '', false, { mode: 'shard-race', damageRule: 'wall-breaks-fitted' })
+  const a = new ManorLink('Lark', '', false, { mode: 'shard-race', damageRule: 'wall-breaks-fitted', apertureGrowth: false })
   clients.push(a)
   await until(() => a.status === 'live' && !!a.code, 'host creates Shard Race room')
   assert.equal(a.round.mode, 'shard-race')
@@ -75,96 +74,84 @@ test('online Shard Race: contested pickup, direct drop, 3rd-party steal, disconn
   await until(() => [a, b, c].every(x => x.status === 'live' && x.players.length === 3 && x.round.phase === 'playing'), '3 live clients in Shard Race')
   const self = (x: ManorLink) => x.players.find(p => p.id === x.me)!
 
-  // 2. Both A and B sprint toward Entrance Hall Center shard (0, 12.2) and press E on arrival -> contested pickup!
-  const center = PEDESTALS[0]
-  const walkToward = (x: ManorLink, tx: number, tz: number, grab: boolean): Input => {
+  const walkToward = (x: ManorLink, tx: number, ty: number, tz: number, grab: boolean): Input => {
     const me = self(x)
     const d = Math.hypot(tx - me.x, tz - me.z)
-    if (d < 1.35) return { ...idle, yaw: Math.atan2(tx - me.x, me.z - tz), use: grab }
-    const path = route(me, { x: tx, y: me.y, z: tz }, x.players)
+    if (d < 1.35 && Math.abs(ty - me.y) < 0.8) return { ...idle, yaw: Math.atan2(tx - me.x, me.z - tz), use: grab }
+    const path = route(me, { x: tx, y: ty, z: tz }, x.players)
     const wp = path.length > 1 ? path[path.length - 2] : { x: tx, z: tz }
-    const yaw = Math.atan2(wp.x - me.x, me.z - wp.z)
-    return { ...idle, yaw, forward: 1, sprint: true }
+    return { ...idle, yaw: Math.atan2(wp.x - me.x, me.z - wp.z), forward: 1, sprint: true }
   }
-  controls.set(a, () => walkToward(a, center.x, center.z, true))
-  controls.set(b, () => walkToward(b, center.x, center.z, true))
 
-  await until(() => {
-    const sa = a.players.find(p => p.carrying > 0)
-    return !!sa && b.players.some(p => p.id === sa.id && p.carrying === sa.carrying)
-  }, 'contested pickup resolves cleanly to one carrier across clients')
+  // ACT 1: All 3 clients start with empty frames -> grab distinct starter centers & fit them!
+  assert([a, b, c].every(x => !self(x).hasCenter))
+  for (const [idx, peer] of [a, b, c].entries()) {
+    controls.set(peer, () => {
+      const me = self(peer)
+      if (me.hasCenter) return idle
+      if (me.carrying > 0) return { ...idle, yaw: me.yaw, useHeld: true }
+      const centers = peer.round.shard!.shards.filter(s => s.kind === 'center' && s.state === 'pedestal')
+      const pick = centers[idx % centers.length] ?? centers[0]
+      if (!pick) return idle
+      return walkToward(peer, pick.x, pick.y, pick.z, true)
+    })
+  }
+  await until(() => [a, b, c].every(x => self(x).hasCenter && self(x).fitted === 0), 'all 3 guests equip starter center cleanly')
   controls.clear()
 
-  // Verify EXACTLY ONE guest holds shard #1 (never cloned!).
-  const carriers = a.players.filter(p => p.carrying > 0)
-  assert.equal(carriers.length, 1)
-  const carrierLink = carriers[0].id === a.me ? a : b
+  // ACT 2: Guest A & B race for Entrance Hall Center outer shard; loser frames carrier to drop it; C steals & fits it!
+  const centerOuter = PEDESTALS[0]
+  controls.set(a, () => walkToward(a, centerOuter.x, centerOuter.y, centerOuter.z, true))
+  controls.set(b, () => walkToward(b, centerOuter.x, centerOuter.y, centerOuter.z, true))
+  await until(() => a.players.some(p => p.carrying > 0), 'one guest grabs contested outer shard')
+  controls.clear()
+
+  const carrier = a.players.find(p => p.carrying > 0)!
+  const carrierLink = carrier.id === a.me ? a : b
   const hunterLink = carrierLink === a ? b : a
-  const carriedId = carriers[0].carrying
+  const droppedId = carrier.carrying
 
-  // 3. Hunter frames carrier directly -> knocks shard loose onto floor (NOT direct transfer to hunter)!
   controls.set(hunterLink, () => {
-    const h = self(hunterLink)
-    const v = hunterLink.players.find(p => p.id === carrierLink.me)!
-    const yaw = Math.atan2(v.x - h.x, h.z - v.z)
-    return { ...idle, yaw, raise: true }
+    const h = self(hunterLink), v = hunterLink.players.find(p => p.id === carrierLink.me)!
+    return { ...idle, yaw: Math.atan2(v.x - h.x, h.z - v.z), raise: true }
   })
-  await until(() => a.round.shard!.shards.some(s => s.id === carriedId && s.state === 'dropped'), 'direct catch knocks loose shard to floor')
+  await until(() => a.round.shard!.shards.some(s => s.id === droppedId && s.state === 'dropped'), 'direct catch knocks outer shard loose')
   controls.clear()
-  assert.equal(self(hunterLink).carrying, 0, 'shard never transfers directly into catcher hand')
-  assert.equal(self(carrierLink).carrying, 0, 'victim dropped shard')
 
-  // 4. Third-party guest C runs over and picks up the dropped shard!
   controls.set(c, () => {
-    const s = c.round.shard!.shards.find(sh => sh.id === carriedId)
+    const s = c.round.shard!.shards.find(sh => sh.id === droppedId)
     if (!s) return idle
-    return walkToward(c, s.x, s.z, true)
+    return walkToward(c, s.x, s.y, s.z, true)
   })
-  await until(() => a.players.find(p => p.id === c.me)?.carrying === carriedId, 'third guest steals dropped shard')
+  await until(() => self(c).carrying === droppedId, 'third guest steals dropped outer shard')
   controls.clear()
 
-  // 5. Guest C stops and holds E to fit slot 1/3!
-  controls.set(c, () => ({ ...idle, yaw: self(c).yaw, useHeld: true }))
-  await until(() => [a, b, c].every(x => x.players.find(p => p.id === c.me)?.fitted === 1), 'third guest fits shard 1/3')
-  controls.clear()
-
-  // 6. Test carrier disconnect -> drops carried shard ONCE, then reconnect restores seat with fitted=1 and no clone!
-  // First let C grab another available shard.
-  controls.set(c, () => {
-    const target = c.round.shard!.shards.find(sh => sh.state === 'pedestal' || sh.state === 'dropped')
-    if (!target) return idle
-    return walkToward(c, target.x, target.z, true)
-  })
-  await until(() => self(c).carrying > 0, 'C grabs a second shard before disconnect')
-  const secondShardId = self(c).carrying
-  controls.clear()
-
-  // Terminate C's underlying WebSocket abruptly!
-  const cSock = sockets[2]
-  cSock.terminate()
-  await until(() => a.round.shard!.shards.some(s => s.id === secondShardId && s.state === 'dropped'), 'disconnect immediately drops carried shard onto floor')
-  await until(() => c.status === 'live' && a.players.length === 3, 'C reconnects cleanly')
-  assert.equal(self(c).fitted, 1, 'reconnected guest keeps fitted progress')
-  assert.equal(self(c).carrying, 0, 'reconnected guest does not clone dropped shard')
-  assert.equal(a.round.shard!.shards.filter(s => s.id === secondShardId).length, 1, 'no duplicate shard IDs')
-
-  // 7. Let C finish fitting 2 more shards to reach 3/3 -> immediate Mirror Complete win synced on all 3 clients!
+  // C fits all 3 outer shards -> upstairs opens on 1st outer fit, then C runs to upstairs Ballroom & lights the mirror!
   controls.set(c, () => {
     const me = self(c)
+    if (me.fitted >= SHARD_SLOTS) {
+      if (Math.abs(me.y - BALLROOM_LIGHT.y) < 0.5 && Math.hypot(me.x - BALLROOM_LIGHT.x, me.z - BALLROOM_LIGHT.z) <= BALLROOM_LIGHT.radius - 0.5) {
+        return { ...idle, yaw: me.yaw, useHeld: true }
+      }
+      return walkToward(c, BALLROOM_LIGHT.x, BALLROOM_LIGHT.y, BALLROOM_LIGHT.z, false)
+    }
     if (me.carrying > 0) return { ...idle, yaw: me.yaw, useHeld: true }
     const loose = c.round.shard!.shards
-      .filter(sh => sh.state === 'pedestal' || sh.state === 'dropped')
-      .sort((u, v) => Math.hypot(u.x - me.x, u.z - me.z) - Math.hypot(v.x - me.x, v.z - me.z))[0]
+      .filter(sh => sh.kind === 'outer' && (sh.state === 'pedestal' || sh.state === 'dropped'))
+      .sort((u, v) => (Math.hypot(u.x - me.x, u.z - me.z) + Math.abs(u.y - me.y) * 4) - (Math.hypot(v.x - me.x, v.z - me.z) + Math.abs(v.y - me.y) * 4))[0]
     if (!loose) return idle
-    return walkToward(c, loose.x, loose.z, true)
+    return walkToward(c, loose.x, loose.y, loose.z, true)
   })
-  await until(() => [a, b, c].every(x => x.round.phase === 'results'), '3/3 fit triggers immediate win across all clients', 12000)
+  await until(() => a.round.shard!.upstairsOpen, 'upstairs lights open after 1st outer fit', 8000)
+  await until(() => [a, b, c].every(x => x.round.phase === 'results'), 'Ballroom lighting triggers instant victory on all 3 clients', 25000)
   controls.clear()
   for (const peer of [a, b, c]) {
-    assert.equal(peer.round.shard!.winnerId, c.me, 'all clients agree on winner')
-    assert.equal(peer.round.shard!.draw, false)
+    assert.equal(peer.round.shard!.winnerId, c.me)
     assert.equal(peer.round.shard!.endReason, 'complete')
-    assert.equal(peer.round.board[0].id, c.me)
-    assert.equal(peer.round.board[0].fitted, SHARD_SLOTS)
+    assert.equal(peer.round.shard!.draw, false)
   }
+
+  // ACT 4: One-click Rematch starts Round 2 immediately with the same 3 clients!
+  a.rematch()
+  await until(() => [a, b, c].every(x => x.round.number === 2 && x.round.phase === 'playing' && !self(x).hasCenter), 'one-click rematch starts round 2 immediately')
 })

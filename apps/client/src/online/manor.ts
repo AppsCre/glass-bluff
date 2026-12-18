@@ -16,6 +16,7 @@ export type ManorLinkOptions = {
   mode?: GameMode
   damageRule?: DamageRule
   apertureGrowth?: boolean
+  upstairsEnabled?: boolean
 }
 
 export class ManorLink {
@@ -31,6 +32,7 @@ export class ManorLink {
   private mode: GameMode
   private damageRule: DamageRule
   private apertureGrowth: boolean
+  private upstairsEnabled: boolean
   private secret = ''
   private ws?: WebSocket
   private seq = 0
@@ -52,9 +54,10 @@ export class ManorLink {
     this.code = code.trim().toUpperCase()
     this.mode = opts?.mode ?? 'soiree'
     this.damageRule = opts?.damageRule ?? 'wall-breaks-fitted'
-    this.apertureGrowth = opts?.apertureGrowth ?? true
+    this.apertureGrowth = opts?.apertureGrowth ?? false
+    this.upstairsEnabled = opts?.upstairsEnabled ?? true
     this.round = this.mode === 'shard-race'
-      ? newShardRound({ damageRule: this.damageRule, apertureGrowth: this.apertureGrowth })
+      ? newShardRound({ damageRule: this.damageRule, apertureGrowth: this.apertureGrowth, upstairsEnabled: this.upstairsEnabled })
       : newRound()
     const page = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined
     const last = saved()
@@ -83,6 +86,7 @@ export class ManorLink {
         mode: this.mode,
         damageRule: this.damageRule,
         apertureGrowth: this.apertureGrowth,
+        upstairsEnabled: this.upstairsEnabled,
         name: this.name,
         code: this.code,
         token: this.secret || undefined,
@@ -195,6 +199,9 @@ export class ManorLink {
   }
   drain() { const events = this.catches; this.catches = []; return events }
   drainShardEvents() { const events = this.shardEvents; this.shardEvents = []; return events }
+  rematch() {
+    if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify({ rematch: true }))
+  }
   close() {
     if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify({ leave: true }))
     this.finish('')
