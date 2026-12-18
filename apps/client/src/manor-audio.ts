@@ -13,6 +13,9 @@ export interface ManorAudioSnapshot {
   caughtThisTick: boolean
   roomName: string
   nowMs: number
+  shardRace?: boolean
+  ballroomLighting?: boolean
+  roundEnded?: boolean
 }
 
 // Personal, zero-radar tension director for Bellweather Manor.
@@ -20,6 +23,7 @@ export interface ManorAudioSnapshot {
 // and intentionally leaves breathing stretches of musical silence so the mansion stays audible.
 export class ManorAudioDirector {
   private pressureUntil = 0
+  private threatStart = 0
   private encounterUntil = 0
   private stalkUntil = 0
   private quietPhaseStart = 0
@@ -30,6 +34,7 @@ export class ManorAudioDirector {
 
   reset(nowMs = performance.now()) {
     this.pressureUntil = 0
+    this.threatStart = 0
     this.encounterUntil = 0
     this.stalkUntil = 0
     this.quietPhaseStart = nowMs
@@ -45,6 +50,7 @@ export class ManorAudioDirector {
     }
 
     if (!s.active) {
+      sound.setMusicBedTrim(1)
       if (this.lastPaused) {
         sound.duckMusic('pause', false)
         this.lastPaused = false
@@ -60,6 +66,48 @@ export class ManorAudioDirector {
     if (s.paused) return
 
     const now = s.nowMs
+
+    // Shard Race: steady, quiet nocturnal bed (manor-bed, 90 BPM D minor) that leaves footsteps,
+    // room air, and glass in front. Never switches tracks on brief rival glimpses (hasTargetInView).
+    // Points Soirée keeps its exact baseline director below.
+    if (s.shardRace) {
+      if (s.lobby) {
+        sound.setMusicBedTrim(0.88)
+        this.pressureUntil = 0
+        this.threatStart = 0
+        this.applyMood(sound, 'lobby')
+        return
+      }
+      if (s.roundEnded) {
+        sound.setMusicBedTrim(0.92)
+        this.pressureUntil = 0
+        this.threatStart = 0
+        this.applyMood(sound, 'title')
+        return
+      }
+      sound.setMusicBedTrim(0.76)
+      if (s.caughtThisTick) {
+        sound.duckMusic('shard_hit', true)
+        this.pressureUntil = 0
+        this.threatStart = 0
+      }
+      if (s.ballroomLighting) {
+        this.pressureUntil = Math.max(this.pressureUntil, now + 1_800)
+      } else if (s.locking) {
+        // Lift to manor-pressure only on sustained personal mirror lock (>= 300ms) or Ballroom showdown,
+        // avoiding brief 50ms blips from incoming catches that resolve in 0.5s.
+        if (!this.threatStart) this.threatStart = now
+        if (now - this.threatStart >= 300) {
+          this.pressureUntil = Math.max(this.pressureUntil, now + 1_600)
+        }
+      } else {
+        this.threatStart = 0
+      }
+      this.applyMood(sound, now < this.pressureUntil ? 'manor_pressure' : 'manor_bed')
+      return
+    }
+
+    sound.setMusicBedTrim(1)
 
     if (s.caughtThisTick) {
       sound.duckMusic('catch', true)

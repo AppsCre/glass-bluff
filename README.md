@@ -1,48 +1,31 @@
 # Glass Bluff · Bellweather Manor
 
-[Play on this computer](http://localhost:8787/) · [Standalone game](Glass%20Bluff.html) · [Browse all 18 rooms](evidence/rooms/index.html) · [Watch the 16-second tour](evidence/house-tour.mp4) · [Compare five rooms](evidence/compare.html) · [A banked catch](evidence/manor-bank.jpg)
+[Play offline](Glass%20Bluff.html) · [Online setup](#private-houses) · [Race guide](SHARD-RACE.md) · [Gameplay captures](evidence/three-act/)
 
-The main game is a three-minute third-person portrait hunt in a two-storey mansion. Walk straight ahead through the entrance hall to find the grand staircase. Upstairs, cross the gallery into the linen room and take the service stairs back to the kitchen. The two stairways let you slip away and approach rivals from a different direction.
+**Shard Race** is the first title option on `integration/shard-manor`. Open **Glass Bluff.html** in a desktop WebGL 2 browser, choose Plum, Cobalt or Amber, then pick four guests or a duel. The standalone edition includes bots and the recorded score. Private houses require the server.
 
-## Play
+![Cobalt and Plum in the entrance hall](evidence/three-act/01-opening-empty-frame.jpg)
 
-Open `Glass Bluff.html` in a desktop browser with WebGL 2 for the offline edition. The server edition adds human multiplayer.
+## Win a Shard Race
 
-| Choice | What happens |
+1. **Find your reflection.** Walk to a glowing starter. Press **E** to pick it up, then stand still and hold **E** for 0.8 seconds to fit it. Your face appears in the glass. The center stays in place for the round.
+2. **Fit three outer pieces.** Use the same controls for each piece. Upstairs rooms light up after the first outer fit or 25 seconds. A direct catch can dislodge a carried piece. A wall catch can also break a fitted outer piece loose. Pick up dropped glass before another guest does.
+3. **Light the mirror.** With all three pieces fitted, reach the upstairs Ballroom and hold **E** in the golden light for 1.5 seconds. Moving or getting caught interrupts the attempt. At 3 minutes 30 seconds, the most fitted outer pieces win. A tie for first is a draw.
+
+| Action | Control |
 | --- | --- |
-| Enter the manor | Play immediately with 11 roaming computer-controlled guests |
-| Play together | Host or join a house of up to 32 human players on the same network |
-| More ways to play → Explore alone | Inspect both floors without opponents. Press P to visit a room, or use the left and right bracket keys to cycle through the house |
-| More ways to play → Play with 31 bots | Fill the house with computer-controlled guests |
-| More ways to play → The Silver Salon | Open the [original overhead duel and lessons](SALON.md) |
+| Move or run | WASD, hold Shift to run |
+| Look and zoom | Mouse, right drag or arrow keys, mouse wheel |
+| Change camera | V for eye level or follow view |
+| Pick up, fit or light | Tap E to pick up, hold E while stationary to fit or light |
+| Frame a rival | Stand still and hold Space or left click for 0.6 seconds. Move to cancel |
+| Jump, map, standings, menu | J, M, hold Tab, P or Escape |
 
-| Control | Action |
-| --- | --- |
-| WASD, Shift | Move relative to the camera, hold Shift to sprint |
-| Mouse, right drag or left/right arrows | Turn. Drag with the right button if the browser releases the cursor |
-| Scroll wheel | Adjust camera distance |
-| Left click or Space | Stop and hold to collect a portrait. Move to cancel |
-| J | Jump. Move toward a bed as you jump to land and bounce on the mattress |
-| E | Use a nearby sofa, drawer or bath. Walk or press E to stand |
-| M, Tab | Toggle the current floor map, hold Tab for scores |
-| P | Open controls, invite people, adjust settings or leave. Multiplayer continues while the menu is open |
+**Points Soirée** keeps the original three-minute scoring game and eleven offline bots. Direct catches earn one point and wall catches earn three. Fading, protection and the HUD portrait are specific to this mode. **More ways to play** includes the guest selector, free exploration, a full bot house and the Silver Salon.
 
-Face a rival or their image in a turquoise-edged mirror. Keep the same rival and route for 18 simulation ticks, or 0.6 seconds. The ring closes, your hand mirror holds the portrait, and you earn 1 point directly or 3 through a wall mirror. A framed guest stays mobile and has four seconds of protection. Simultaneous portraits of different guests count together. If two players finish on the same guest on the same tick, neither takes that portrait. Aim is horizontal with an 11° tolerance to either side. Looking up and down adjusts the view.
+## Private houses
 
-## The soirée and the Fading
-
-Highest score after three minutes wins. Ties favour more wall catches, then fewer fades. Equal leaders share victory. A ten-second results screen precedes the next round. Explore alone has no round timer.
-
-Your reflection starts at 30 seconds. A direct portrait restores at least 30 seconds. A wall catch restores 40. At eight seconds the dial cracks and the edge of the screen turns red. When the timer expires you lose two points, down to a minimum of zero, and reappear with four seconds of protection. Getting caught does not refill your own timer.
-
-- Approach the front of a sofa. Seated guests can frame or be framed.
-- Each desk and cabinet has one working drawer. Open it first to collect a six-second pocket watch, up to the forty-second cap. Everyone shares each drawer and its contents until the next round.
-- Press E near the upstairs tub for eight seconds of sanctuary. Your reflection recovers up to four seconds toward the ordinary 30-second level. You cannot catch or be caught while protected. Leaving the room ends sanctuary early. The cooldown lasts a minute from activation.
-- Jumping changes your elevation and interrupts a catch. Land before you raise your mirror. The Rose Suite canopy limits bounce height. Approach the Guest Chamber bed from the side to avoid the luggage.
-
-## Start a network game
-
-With Node.js 22.23.1 and npm installed, run these commands from the project folder. Skip the install and rebuild when using this workspace with its existing dependencies and compiled client.
+Use Node.js 22.23.1 or compatible and npm from this folder. A fresh checkout needs `npm ci`. The original workspace already shares installed dependencies.
 
 ```sh
 npm ci
@@ -50,9 +33,22 @@ npm run offline
 npm start
 ```
 
-Choose **Play together** at [localhost on port 8787](http://localhost:8787/). Leave the code blank to host. New houses fill to 12 guests with labelled bots by default. Human guests replace bots as they arrive, with room for up to 32 people. Uncheck the bot option to play exclusively with friends. A single player in that mode can walk around while the match clock waits for a second guest. In the house press **P → Copy invitation**. A friend opens the link on the same network, enters a display name and selects **Join house**. The host can leave while other people keep playing. Rooms live in memory and close when the server stops. A lost connection reserves its seat for 15 seconds.
+Open [the local game](http://localhost:8787/). Choose **Play together** or **Shard Race → Host or Join Online**. Enter a name and leave the house code blank to host. Select the mode and optional bot fill, then share the invite or six-character code. The host starts the round, pauses or resumes the house, ends early and starts a rematch. Without bots, two connected humans are needed. Late joiners wait for the next round. A disconnected guest has 15 seconds to reclaim their seat.
 
-The local server binds to all interfaces by default. Use a trusted network. The server sees IP addresses. If the host computer has several network interfaces, use the printed address for the shared network. To limit the server to one computer run `HOST=127.0.0.1 npm start`. For client development, run `npm run dev` alongside the game server. Rebuild static files after editing. Restart the server after changing shared rules or layout.
+Bot fill brings a small race to four total players or Points to twelve. The server accepts up to 32 human seats. Use a trusted LAN or set `HOST=127.0.0.1` for local-only tests. Use matching client and server builds. Protocol v5 carries private-house phases, shard state, standings and guest identity together.
+
+## Art and audio
+
+The Nocturne manor uses oak parquet, walnut trim, new furnishings and cinematic mirror and lighting effects. [Plum](atelier/Plum.blend), [Cobalt](atelier/Cobalt.blend) and [Amber](atelier/Amber.blend) share the same rig, lower body, hands and mirror socket. [The manifest](atelier/manifest.json) lists the bindings. For another guest, mount the head on Pear, collar on Chest and coat on Chest, Arm and Elbow. Export a surface kit, register its recipe and append its key without changing existing wire indices.
+
+The waiting room plays `dir2-calm`. Racing uses `manor-bed`, with `manor-pressure` during sustained locks and Ballroom lighting. Points keeps its own score. Nearby footstep and third-party glass sounds check line of sight. **P** opens music, effects, ambience and mute controls. The seven recorded tracks are included in the standalone build. Only regenerating the music via `npm run music` needs the original AiStudios MP3s and FFmpeg.
+
+## Verification
+
+- `npm run offline` checks TypeScript and rebuilds the served client and standalone HTML.
+- `npm test` runs 42 gameplay tests. `npm run test:rooms` runs four socket suites including 32 links, host handoff, reconnection, shard theft, victory and rematch.
+- With Playwright available to Node and Chrome installed, run `node tools/shard-3act.cjs` for the four-session race, music transitions and Points regression. Run `node tools/integrated-offline.cjs` for the offline guest, music, camera, map, mute and portrait checks.
+- Captures show [the first reflection](evidence/three-act/02-mirror-alive.jpg), [upstairs opening](evidence/three-act/03-upstairs-lights-on.jpg), [Ballroom lighting](evidence/three-act/04-ballroom-lighting.jpg) and [victory](evidence/three-act/05-ballroom-win-mirror.jpg). Local socket tests measure protocol behavior. They do not establish public capacity or performance on 32 physical devices.
 
 ## Modify the house
 
@@ -74,7 +70,11 @@ The game builds the manor in Three.js. The chandelier uses meshes made in Blende
 | Chandelier source and generator | [Bellweather.blend](atelier/Bellweather.blend) · [lustre.py](atelier/lustre.py) |
 | Framed oils | [Art notes and image source](atelier/paintings.md) |
 | Eleven reusable furniture models | [props.ts](apps/client/src/house/props.ts) |
-| Avatar models and gait | [cast/index.ts](apps/client/src/cast/index.ts) |
+| Porcelain body, wardrobe and gait | [pear.ts](apps/client/src/cast/pear.ts) · [wardrobe.ts](apps/client/src/cast/wardrobe.ts) · [recipes](packages/manor/recipe.ts) |
+| Glass on the porcelain grip and matching HUD | [shard-glass.ts](apps/client/src/cast/shard-glass.ts) · [mirror-shape.ts](apps/client/src/house/mirror-shape.ts) |
+| Shards, bots, breakage and Ballroom victory | [shards.ts](packages/manor/shards.ts) · [shards-view.ts](apps/client/src/house/shards-view.ts) |
+| Mirror effects, particles and lighting | [fx.ts](apps/client/src/house/fx.ts) · [joinery.ts](apps/client/src/house/joinery.ts) |
+| Music and spatial cues | [manor-audio.ts](apps/client/src/manor-audio.ts) · [music.ts](apps/client/src/music.ts) |
 | Third-person camera, lighting and wall reflections | [view.ts](apps/client/src/house/view.ts) · [portals.ts](apps/client/src/house/portals.ts) |
 | Live hand mirror and retained portrait | [hand.ts](apps/client/src/house/hand.ts) |
 | Input, user interface, map, scores and sounds | [play.ts](apps/client/src/house/play.ts) · [audio.ts](apps/client/src/audio.ts) |
@@ -93,17 +93,3 @@ The simulation uses swept upright bodies. A guest has 0.39 m clearance from stat
 The camera shortens its arm using the static boxes, neighbouring characters and a sphere swept along the camera path against indexed static triangles. Proxies still handle animated furnishings. The two mirror passes, soft floor reflection and graphics detail settings have no effect on player collisions. Loose cloth and handheld items can brush or overlap. Some decorative objects remain passable, including leaves and small tabletop accessories.
 
 For a new solid, register a footprint and height in plan.ts and adjust its detailed model in the matching room builder. Use multiple parts for objects with openings. Extend the tour, walking checks and sight-line tests if you move a substantial furnishing.
-
-## Verification
-
-- `npm run offline` type-checks and rebuilds both editions. `npm test` exercises geometry, sight lines, movement, timing and bots for both games.
-- `npm run test:rooms` runs the two-client duel test and 32 simultaneous WebSocket clients, including capacity, reconnection, seat reuse and score agreement.
-- With Playwright available to Node, Chrome installed and the server running, `node tools/manor.cjs` checks the main and service stairs, a 32-character crowd, map, two-browser direct and wall catches, and the standalone edition. Individual scenarios are `visit`, `service`, `busy`, `party` and `offline`. Screenshots go to [evidence](evidence/).
-- `node tools/geometry.cjs` checks the generated meshes for placement coverage, nonfinite vertices, protrusions at body height and overlapping rectangular faces. The scan checks substantial same-plane overlaps with different tints. It cannot rule out every possible artifact on curved surfaces.
-- `node tools/camera.cjs` checks the camera near plane against the actual mesh triangles at 16 headings and four pitches at each tour stop, doorway and stair sample. [Clearance report](evidence/camera.json) · [Geometry report](evidence/geometry.json)
-- `node tools/rooms.cjs` captures all 18 stops from the game. `node tools/gallery.cjs` verifies the gallery, and `node tools/walkthrough.cjs` records six silent in-game shots using FFmpeg. These tools require Playwright and Chrome. The film uses 24 captured frames per second and is not a device performance benchmark.
-- `node tools/soiree.cjs` follows a full match, Fading, results and rematch in two local browsers. `node tools/interact.cjs` exercises all four interaction types. `node tools/shared-house.cjs` checks seats and drawers from a second client.
-- After the browser checks, `node tools/atelier.cjs` tests the local [before and after viewer](evidence/compare.html) and captures two 1920 × 1080 views in Explore alone with the HUD hidden. Walking speed and frame timing can produce small differences in camera position between builds.
-- [Local packaging report](evidence/opengame.json) covers the browser client. A static host alone cannot host multiplayer. The test server is local and has no public deployment.
-
-The renderer prioritizes two full planar mirrors per view, including the targeted mirror. Other panes use a silver surface until selected. Mirrors do not recursively render each other. Movement is blocked by the house and furnishings. Guests must make room for one another in tight spaces. The 32-client capacity test measures networking on one machine. It does not establish frame rates across devices, public-network latency, or play balance.

@@ -120,6 +120,9 @@ async function climbGrandStairToBallroom(page) {
 
     // 4 Chrome sessions in one Shard Race room!
     const lark = await join('Lark', '', 1280, 720)
+    const music=async page=>page.evaluate(()=>window.audioState().music.activeStem)
+    await waitFn(lark,()=>audioState().music.activeStem==='dir2-calm')
+    console.log('Lobby',await music(lark))
     const code = (await state(lark)).code
     const fox = await join('Fox', code, 640, 400)
     const marlow = await join('Marlow', code, 640, 400)
@@ -174,6 +177,8 @@ async function climbGrandStairToBallroom(page) {
     await lark.screenshot({ path: path.join(OUT, '02-mirror-alive.jpg'), quality: 91 })
     assert.equal((await state(lark)).p.fitted, 0, 'starter center does not count toward outer 3')
 
+    await waitFn(lark,()=>audioState().music.activeStem==='manor-bed')
+    console.log('Race',await music(lark))
     // ACT 2: Fit 3 outer shards -> 1st outer fit turns on Upstairs Lights!
     for (let slot = 1; slot <= 3; slot++) {
       await waitFn(lark, () => window.manorState().round.shard.shards.some(s => s.kind === 'outer' && s.state !== 'carried' && s.y < 1 && s.z > 7), null, 10000)
@@ -203,6 +208,8 @@ async function climbGrandStairToBallroom(page) {
     assert.equal(lightHint, 'Hold E · Light', `Expected "Hold E · Light", got: ${lightHint}`)
     await lark.keyboard.down('KeyE')
     await waitFn(lark, () => window.manorState().p.light >= 20, null, 4000)
+    console.log('Ballroom',await music(lark))
+    assert.equal(await music(lark),'manor-pressure')
     await lark.screenshot({ path: path.join(OUT, '04-ballroom-lighting.jpg'), quality: 91 })
     await waitFn(lark, () => window.manorState().round.phase === 'results', null, 5000)
     await lark.keyboard.up('KeyE')

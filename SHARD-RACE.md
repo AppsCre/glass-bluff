@@ -1,6 +1,6 @@
 # Shard Race — 3-Act Build & Playtest Guide
 
-Branch: `mode/shard-race` inside isolated checkout `work/shard-race/` (root Bellweather Manor baseline untouched; Points Soirée remains playable separately).
+The integrated edition lives on `integration/shard-manor`. Shard Race is the main title action. Points Soirée remains available separately. Online rounds and rematches start from the host’s private house with a three-second countdown.
 
 **"Build a mirror, then try to get away with winning in front of everybody."**
 
@@ -10,7 +10,7 @@ Branch: `mode/shard-race` inside isolated checkout `work/shard-race/` (root Bell
 
 ### 1. Opening — Earn Your First Reflection (4–8 seconds)
 - Everyone spawns in the **Entrance Hall** holding an **empty brass frame** (`hasCenter: false`).
-- **6 Starter Center shards** light up along radiating, less-exposed routes (Drawing Room N/S, Study N/S, Grand Stair W/E, plus Music/Dining spare routes for bigger lobbies) so even the last guest has a fair, uncontested route.
+- **Starter center shards** light up along radiating, less-exposed routes (Drawing Room N/S, Study N/S, Grand Stair W/E, plus Music/Dining spare routes for bigger lobbies) so even the last guest has a fair, uncontested route.
 - **One center per player, ever**:
   - Only an empty frame can claim a starter center (`E   Start your mirror` → `Hold E   Fit starter center`).
   - Once carrying or seated, you can never collect another center shard, and remaining center shards **stop highlighting** on your screen, compass, and map.
@@ -50,11 +50,12 @@ Locked defaults for the 4-player playtest:
 
 ### Run Live Playtest Server
 ```bash
-cd "/Volumes/SSD1TB/Glass Bluff/work/shard-race" && npm start
+npm run offline
+HOST=127.0.0.1 npm start
 # Open http://127.0.0.1:8787/ -> Shard Race -> Host or Join Online (or 4 Guests solo with bots)
 ```
 
-### Scripted 4-Bot Benchmark (10 rounds each — strictly separate from human playtests)
+### Original mode branch scripted 4-bot benchmark (10 rounds each — strictly separate from human playtests)
 | Variant (4 Bots) | Ballroom Finishes | Avg Round | First Center | All 4 Equipped | First Outer | Drops/Rnd | Fitted Breaks/Rnd | Steals/Rnd |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | 3-Act (`wall-breaks` + upstairs) | 10/10 | 34.4 s | 1.6 s | 3.9 s | 4.6 s | 2.90 | 1.40 | 1.00 |

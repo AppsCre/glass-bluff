@@ -12,6 +12,9 @@ assert(jsTag&&cssTag,'Expected a single Vite entry and stylesheet')
 const css=read(cssTag[1]).toString().replace(/url\(\.\/([^()]+\.(woff2?))\)/g,
  (_,file,ext)=>'url('+data('assets/'+file,'font/'+ext)+')')
 const js=read(jsTag[1]).toString().replaceAll('"./salon.webp"','document.getElementById("cover-art").href')
+// Carry the same recorded score in the double-click edition, without a file:// fetch.
+ .replace(/"\.\/(audio\/music\/[a-z0-9-]+\.m4a)"/g,(_,file)=>JSON.stringify(data(file,'audio/mp4')))
+assert(js.includes('data:audio/mp4;base64,')&&!js.includes('./audio/music/'),'Unresolved music asset')
 assert(!js.includes('salon.webp'),'Check reference to the cover art')
 html=html.replace(cssTag[0],()=>'<style>'+css+'</style>')
  .replace(/url\(['"]?(?:\.\.\/)?salon\.webp['"]?\)/g,'var(--cover-art)')

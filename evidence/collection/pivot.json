@@ -1,0 +1,23 @@
+[
+  {
+    "id": "plum.v1",
+    "samples": 240,
+    "framesWithMovingFoot": 158,
+    "maxSupportDrift": 1.3877787807814457e-16,
+    "maxGlassDirectionError": 6.304854800243424e-16
+  },
+  {
+    "id": "cobalt.v1",
+    "samples": 240,
+    "framesWithMovingFoot": 158,
+    "maxSupportDrift": 1.3877787807814457e-16,
+    "maxGlassDirectionError": 6.304854800243424e-16
+  },
+  {
+    "id": "amber.v1",
+    "samples": 240,
+    "framesWithMovingFoot": 158,
+    "maxSupportDrift": 1.3877787807814457e-16,
+    "maxGlassDirectionError": 6.304854800243424e-16
+  }
+]
