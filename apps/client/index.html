@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#071c20">
+<title>Glass Bluff · Bellweather Manor</title>
+<link rel="icon" href="./seal.svg" type="image/svg+xml">
+<link rel="preload" href="/salon.webp" as="image">
+<style>body{margin:0;background:#071819;color:#fff4d6}#title{position:fixed;inset:0;background:center/cover url('/salon.webp')}[hidden]{display:none!important}</style>
+</head>
+<body>
+<main>
+<section id="court" hidden aria-label="The Silver Salon">
+ <canvas id="scene"></canvas><canvas id="overlay"></canvas>
+ <div id="hud">
+  <div class="side a"><div class="bust lark"></div><div><div class="name">Lark <span id="seat0"></span></div><div class="slots" id="slots0"></div></div></div>
+  <div class="time"><small id="round"></small><span id="clock"></span></div>
+  <div class="side b"><div class="bust fox"></div><div><div class="name">Fox <span id="seat1"></span></div><div class="slots" id="slots1"></div></div></div>
+ </div>
+ <div id="announcement" role="status" hidden></div>
+ <div id="tip"></div>
+ <button class="tool" id="pause" data-act="pause" aria-label="Options" title="Options (Esc)"><svg viewBox="0 0 24 24"><path d="M9 6v12M15 6v12" stroke-width="3"/></svg></button>
+</section>
+<section id="title">
+ <div class="edge"></div>
+ <div id="dust"></div>
+ <div class="intro">
+  <div class="flourish"><i></i><svg viewBox="0 0 184 50" aria-hidden="true"><g id="wing"><path d="M91 45Q85 27 69 20T37 25Q55 14 68 32Q74 42 82 39Q65 36 70 28M85 30Q79 13 63 6Q79 7 91 24M66 34Q60 26 42 28T2 33Q29 40 51 31Q62 30 66 34M45 37Q53 32 60 36Q52 43 45 37"/></g><use href="#wing" transform="translate(184 0) scale(-1 1)"/><path fill="currentColor" d="M92 0L97 12L92 25L87 12Z M92 30L96 37L92 50L88 37Z"/></svg><i></i></div>
+  <h1 aria-label="Glass Bluff"><span>Glass</span><span>Bluff</span></h1>
+  <div class="rule"><i></i>◆<i></i></div>
+  <p class="tag">Hold their reflection.<br>Don’t let them catch yours.</p>
+  <div class="actions">
+   <button class="choice primary" data-house="enter"><svg viewBox="0 0 28 28"><path d="M5 14L3 7l7 5 4-8 4 8 7-5-3 11H6ZM7 22h14"/></svg><span>Enter the manor</span><b>›</b></button>
+   <button class="choice" data-house="party"><svg viewBox="0 0 28 28"><circle cx="10" cy="10" r="4"/><path d="M2 23q0-7 8-7t8 7M17 6a4 4 0 0 1 0 8m2 3q6 0 6 6"/></svg><span>Play together</span><b>›</b></button>
+   <button class="link" data-house="modes"><svg viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg>More ways to play</button>
+  </div>
+  <noscript>Please enable JavaScript to enter the salon.</noscript>
+ </div>
+ <div id="tools">
+  <button class="tool" id="speaker" data-act="mute" aria-label="Mute sound" title="Sound"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9Z"/><path id="waves" d="M16 9q3 3 0 6M19 6q5 6 0 12"/></svg></button>
+  <button class="tool" data-act="settings" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M10 2h4l.7 2.4 2 .9 2.3-1.1 2.2 3-1.5 2 .5 2.2 2 1v3l-2.5.4-1.2 2 .4 2.4-3 1.5-1.5-1.8h-4l-1.5 1.8-3-1.5.4-2.4-1.2-2-2.5-.4v-3l2-1 .5-2.2-1.5-2 2.2-3 2.3 1.1 2-.9Z"/></svg></button>
+ </div>
+</section>
+<dialog id="panel" aria-labelledby="heading"></dialog>
+</main>
+<script type="module" src="./src/main.ts"></script>
+</body></html>

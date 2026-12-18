@@ -1,0 +1,117 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Glass Bluff • The Silver Salon</title>
+<script id="layout">
+const blocks=[[8,4,12,8],[3.5,5,5,7],[15,5,16.5,7]]
+const panes={N:[1,0,7,13],W:[0,0,4,8],E:[0,20,4,8]}
+const free=([x,y])=>x>=.3&&x<=19.7&&y>=.3&&y<=11.7&&!blocks.some(([l,t,r,b])=>Math.hypot(Math.max(l-x,x-r,0),Math.max(t-y,y-b,0))<.3)
+function clear(a,b){
+  return !blocks.some(box=>{
+    let lo=0,hi=1
+    for(let i=0;i<2;i++){
+      const d=b[i]-a[i]
+      if(!d){if(a[i]<box[i]||a[i]>box[i+2])return false;continue}
+      const p=(box[i]-a[i])/d, q=(box[i+2]-a[i])/d
+      lo=Math.max(lo,Math.min(p,q));hi=Math.min(hi,Math.max(p,q))
+    }
+    return lo<=hi+1e-9
+  })
+}
+function routes(a,b){
+  const out={}
+  if(clear(a,b))out.D=true
+  for(const [k,[i,w,l,h]] of Object.entries(panes)){
+    const f=(w-a[i])/(2*w-b[i]-a[i])
+    const s=a[1-i]+f*(b[1-i]-a[1-i])
+    const point=i?[s,w]:[w,s]
+    if(s>l+1e-9&&s<h-1e-9&&clear(a,point)&&clear(point,b))out[k]=point
+  }
+  return out
+}
+const cases=[
+  {id:'Start',a:[6.5,7.5],b:[13.5,7.5],expect:''},
+  {id:'Cross',a:[5.5,7.5],b:[10,10],expect:'D',choice:'D'},
+  {id:'Bluff',a:[5.5,7.5],b:[14.5,7.5],expect:'N',choice:'N'},
+  {id:'Break',a:[6.5,7.5],b:[14.5,7.5],expect:''},
+  {id:'Read',a:[5.5,7.5],b:[14.5,7.5],expect:'N',choice:'N'},
+  {id:'Flank',a:[5.5,7.5],b:[1.5,6.25],expect:'W',choice:'W'}
+]
+</script>
+<style>
+*{box-sizing:border-box}
+:root{--ivory:#faf0da;--gold:#d7b67e;--ink:#0d1920;--sky:#83e7ec;--rose:#ff947d;color:var(--ivory);background:var(--ink);font:16px/1.5 system-ui,sans-serif}
+body{margin:0;background:radial-gradient(ellipse at 30% 38%,#203740,transparent 67%);min-height:100vh}
+main{max-width:1360px;margin:auto;padding:clamp(18px,4vw,60px)}
+header,footer,nav,.row{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+header,footer{border-block:1px solid #967b544d;padding:14px 0}
+small,header,button,.tag,dt{font:600 12px/1.4 system-ui;letter-spacing:.12em;text-transform:uppercase;color:var(--gold)}
+h1,h2{font:400 clamp(36px,4.5vw,70px)/1.04 Georgia,serif;letter-spacing:-.04em;margin:.38em 0 .5em}
+h1 i{color:var(--gold);font-size:.61em;margin-left:.45em}
+h2{font-size:clamp(32px,3vw,48px);margin-bottom:.45em}
+article{display:grid;grid-template-columns:2.15fr 1fr;gap:4%;align-items:center;margin:2.5% 0}
+svg{width:100%;display:block;overflow:visible}
+button{padding:13px 10px;border:1px solid #926f484d;color:var(--ivory);background:#0e1b2280;flex:1;cursor:pointer}
+button:hover{border-color:var(--gold)}
+button:focus-visible{outline:3px solid var(--sky)}
+button[aria-pressed=true]{background:var(--gold);color:var(--ink)}
+p,dd{color:#cbd8d8;margin:0 0 18px}
+dl{padding:14px 0 0;border-top:1px solid #ffffff24;margin:0}dd{font-size:15px;margin:6px 0 0}
+footer{font-size:13px;color:#cbd8d8;border-bottom:none}
+footer b{font-weight:600;margin-right:16px}
+@media(max-width:850px){article{grid-template-columns:1fr;gap:10px}nav{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}h1 i{display:block;margin:8px 0}header{font-size:10px}button{padding:10px 4px;font-size:11px}}
+</style>
+<main>
+<header><span>◆ &nbsp; Glass Bluff</span><span>Room study &nbsp; / &nbsp; 01</span></header>
+<h1>The Silver Salon <i>One room, six reads</i></h1>
+<nav aria-label="Study a position"></nav>
+<article>
+<svg role="img" aria-labelledby="mapTitle mapDesc" viewBox="-38 -42 876 564">
+<title id="mapTitle">The Silver Salon, seen from above</title><desc id="mapDesc"></desc>
+<defs>
+<pattern id="tile" width="40" height="40" patternUnits="userSpaceOnUse"><path fill="#20353b" stroke="#31464b" d="M0 0H40V40H0Z"/><path fill="#496064" d="M20 18l2 2-2 2-2-2z"/></pattern>
+<pattern id="marble" width="16" height="16" patternUnits="userSpaceOnUse"><rect width="16" height="16" fill="#0e1a22"/><path d="M0 16L16 0" stroke="#19282f" stroke-width="2"/></pattern>
+<linearGradient id="foil"><stop stop-color="#86d1d4"/><stop offset=".3" stop-color="#f9ffea"/><stop offset=".32" stop-color="#b6e4e3"/><stop offset=".6" stop-color="#668e9c"/><stop offset=".75" stop-color="#c9f6ef"/><stop offset="1" stop-color="#96c9c8"/></linearGradient>
+</defs>
+<rect width="800" height="480" fill="url(#tile)" stroke="#916e4e" stroke-width="5"/>
+<path stroke="#957447" fill="none" d="M16 16H784V464H16Z M25 25H775V455H25Z"/>
+<g id="fixed"></g>
+<g font-family="Georgia,serif" text-anchor="middle" font-size="15" fill="#e6cc9e" letter-spacing="3">
+<text x="400" y="-22">CROWN</text><text x="400" y="508">VELVET DOOR</text>
+<text transform="translate(-21 240) rotate(-90)">FAN</text><text transform="translate(821 240) rotate(90)">KEY</text>
+<text x="400" y="246">DAIS</text></g>
+<path d="M340 486V473H460V486" stroke="#d07c6f" fill="#84433e" stroke-width="4"/>
+<g id="action"></g>
+</svg>
+<section aria-live="polite"><div class="tag" id="kind"></div><h2 id="title"></h2><p id="story"></p><dl><dt id="status"></dt><dd id="reason"></dd></dl></section>
+</article>
+<footer><span><b style="color:var(--sky)">● &nbsp;Lark</b><b style="color:var(--rose)">◆ &nbsp;Fox</b>Hatched blocks hide reflections.</span><span>Dotted lines explain the catch after play. &nbsp; 20 × 12 units</span></footer>
+</main>
+<script>
+const el=id=>document.getElementById(id), xy=p=>p.map(n=>n*40).join(','),sky='#83e7ec',rose='#ff947d'
+el('fixed').innerHTML=blocks.map(([x,y,r,b])=>`<rect x="${40*x}" y="${40*y}" width="${40*(r-x)}" height="${40*(b-y)}" fill="url(#marble)" stroke="#d2af78" stroke-width="3"/>`).join('')+Object.values(panes).map(([i,w,l,h])=>`<rect x="${40*l}" y="${w*40-6}" width="${40*(h-l)}" height="12" transform="${i?'':'matrix(0 1 1 0 0 0)'}" fill="url(#foil)" stroke="#fff2c9" stroke-width="2"/>`).join('')
+const copy=[
+ ['No free point','Both players can see the whole room. The dais cuts the direct route. It also clips the line into the Crown mirror. Someone must move to open a route.','No clear route','Try the lower passage. Your rival can see your feet, but only you know where you plan to watch.'],
+ ['Watch the door','Fox cuts across the velvet doorway. Lark is already set, facing the crossing. Even a moving Fox can be framed in the open.','Direct · Lark scores','The small arc shows the facing. At this distance, a half-second crossing fits inside one steady frame.'],
+ ['Sell the crossing','Fox starts toward the same door, then turns back. Lark keeps watching the carpet. Fox raises the glass toward Crown and holds it there.','Crown · Fox scores','The dais blocks a direct catch. Follow the dots from Lark through the top mirror to Fox. Only one of them was watching it.'],
+ ['Leave the angle','Run that bluff again. This time Lark gives up the door at the warning and moves one tile right. Fox has to start over.','Broken · No point','After eight movement ticks, the near corner of the dais cuts the route. The faint ring marks the old position.'],
+ ['Read the return','Same positions as the bluff. Lark anticipated the double back and had Crown ready six ticks before Fox could start a hold.','Crown · Lark scores','A clear path works both ways. Lark finishes first if Fox stays. On the same finishing tick, neither scores.'],
+ ['Turn the corner','Fox slips behind the little west screen. Lark is still looking south. The Fan mirror has a narrow view of Lark past the bottom of the screen.','Fan · Fox scores','This route asks for a much larger turn than the doorway. The Key mirror offers the same play on the opposite side.']
+]
+function player(p,col,aim,circle){
+  const rot=aim?Math.atan2(aim[1]-p[1],aim[0]-p[0])*180/Math.PI:0
+  return `<g transform="translate(${xy(p)})">${aim?`<g transform="rotate(${rot})"><path d="M0 0 L43 -9 A44 44 0 0 1 43 9Z" fill="${col}" opacity=".19"/><path d="M24 -11Q32 0 24 11" stroke="${col}" stroke-width="6" fill="none"/></g>`:''}<g fill="${col}" stroke="#0a171b" stroke-width="4">${circle?'<circle r="16"/>':'<path d="M0 -20L20 0 0 20 -20 0Z"/>'}</g><circle r="4" fill="#173038"/></g>`
+}
+function show(i){
+  const {a,b,choice}=cases[i],q=routes(a,b)[choice],mid=Array.isArray(q)?q:null, winA=i===1||i===4
+  const [title,story,status,why]=copy[i]
+  let s=i===3?'<circle cx="220" cy="300" r="14" fill="none" stroke="#83e7ec" stroke-dasharray="3 4"/><path d="M235 300H249" stroke="#83e7ec" stroke-width="3"/>':''
+  if(q)s+=`<polyline points="${[a,mid,b].filter(Boolean).map(xy).join(' ')}" stroke="${winA?sky:rose}" fill="none" stroke-width="5" stroke-dasharray="1 11" stroke-linecap="round"/>`
+  if(mid)s+=`<circle transform="translate(${xy(mid)})" r="8" fill="#fff6d9" stroke="#12222b" stroke-width="3"/>`
+  el('action').innerHTML=s+player(a,sky,i===4?mid:i===1||i===2||i===5?[10,10]:null,true)+player(b,rose,i===3?[10.5,0]:mid,false)
+  el('kind').textContent='Position 0'+(i+1)+'  /  06'
+  el('title').textContent=title;el('story').textContent=story;el('status').textContent=status;el('reason').textContent=why
+  el('mapDesc').textContent=story+' '+status+'. Lark at '+a.join(', ')+'. Fox at '+b.join(', ')+'.'
+  document.querySelectorAll('button').forEach((btn,j)=>btn.setAttribute('aria-pressed',i===j))
+}
+cases.forEach((c,i)=>{const b=document.createElement('button');b.textContent='0'+(i+1)+'  '+c.id;b.onclick=()=>show(i);document.querySelector('nav').append(b)})
+show(2)
+</script></html>

@@ -1,0 +1,32 @@
+event,part,owner_bus,takes,source,nominal_ms,scope,priority,visible_equivalent,state
+ui,focus,UI,3,cardstock edge thumbed,50,local,2,focus line,planned
+ui,press,UI,3,small brass tab closes,90,local,2,pressed relief,planned
+ui,refuse,UI,2,card brushes stop,140,local,2,status text,planned
+ready,seat,UI,2,chair felt settles,220,both,2,seat seal,planned
+ready,begin,UI,2,soft wood catch opens,180,both,3,round starts,planned
+step,tile left,Body,5,shoe sole over ceramic,160,both,1,foot contact,planned
+step,tile right,Body,5,other foot on ceramic,160,both,1,foot contact,planned
+step,velvet,Body,6,sole weight on fabric,150,both,1,carpet contact,planned
+step,plant,Body,4,weight stops sole,110,both,1,stance,planned
+cloth,turn,Body,4,silk over broadcloth,260,both,1,hem movement,planned
+raise,start,Mechanism,4,compact latch and sleeve,120,both,3,opening rim,planned
+raise,ready,Mechanism,3,damped hinge stop,65,both,3,open pose,planned
+drop,fold,Mechanism,4,felt-lined lid caught in hand,115,both,2,low mirror,planned
+acquire,seat,Glass,3,matte print pressed under glass,85,local,3,first closing corners,planned
+hold,friction,Glass,3,dry vellum under thumb,650,local,2,rim progress,planned
+warn,intake,Warning,4,stiff folded paper opened near ear,170,target,4,inward brackets,planned
+break,release,Glass,3,unsealed envelope slackens,115,local,2,corners open,planned
+catch,weight,Print,3,damped wood block under leather,120,both,4,impression,planned
+catch,bite,Print,4,small clasp into catch,70,both,4,freeze edge,planned
+catch,lift,Print,3,print peeled from smooth plate,360,both,3,face separates,planned
+trace,direct,Print,2,thin paper draw,370,both,2,path develops,planned
+trace,pane,Print,3,fingertip on cold rim,115,both,2,pane arrives,planned
+mount,seat,Print,4,stiff card into holder,180,both,3,portrait slot,planned
+double,mutual,Print,2,two felt sides closing together,190,both,4,same instant,planned
+time,expiry,UI,2,desk latch relaxes,190,both,3,time label,planned
+result,set,UI,2,portrait folio settles,450,both,2,winning strip,planned
+room,arrival,UI,2,door latch lifted offscreen,210,local,2,guest status,planned
+room,loss,UI,2,soft handle drops,180,local,3,reconnect banner,planned
+ambience,air,Room,1,quiet wood room with no voices,19000,local,0,decorative,planned
+ambience,drape,Room,1,subtle broadband fabric air,13000,local,0,decorative,planned
+ambience,settle,Room,4,low distant timber flex,600,local,0,decorative,planned
