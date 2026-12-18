@@ -66,6 +66,8 @@ export class ManorLink {
   spoiler=''
   private catches:Catch[]=[]
   private deadline=0
+  // A sleeping free host refuses connections (HTTP 502) for up to a minute while it boots.
+  private wakeUntil=0
   private retry=0
   private watchdog=0
   private updated=0
@@ -88,6 +90,7 @@ export class ManorLink {
       const last=savedSession()
       if(page?.type==='reload'&&this.code&&last?.code===this.code)this.secret=last.token
     }
+    this.wakeUntil=performance.now()+75000
     this.open()
   }
 
@@ -185,7 +188,10 @@ export class ManorLink {
       window.clearInterval(this.watchdog)
       if(this.status==='closed')return
       if(e.code===4000)return this.finish(this.error||'Your seat has expired. Join again.')
-      if(!this.secret)return this.finish('Can’t reach the server. Play offline or try again later.')
+      if(!this.secret){
+        if(performance.now()<this.wakeUntil){this.retry=window.setTimeout(()=>this.open(),2500);return}
+        return this.finish('Can’t reach the server. Play offline or try again later.')
+      }
       const now=performance.now()
       if(!this.deadline)this.deadline=now+15000
       if(now>this.deadline)return this.finish('Connection lost. Open the invite again.')
