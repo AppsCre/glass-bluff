@@ -2,6 +2,7 @@ import {porcelain} from '../cast/pear'
 import {type Look} from '../../../../packages/manor/recipe'
 import {ManorFX} from './fx'
 import {Trophy} from './trophy'
+import {pivots} from './mirror-kit'
 import {shardGlass} from '../cast/shard-glass'
 import {ShardsView} from './shards-view'
 import {FIT_TICKS,LIGHT_TICKS,type Shard,type ShardEvent} from '../../../../packages/manor/shards'
@@ -74,7 +75,7 @@ function puppet(id:number,style:Look){
   }
  })
  const dispose=()=>{
-  a.root.traverse(m=>{if(m instanceof T.Mesh){m.geometry.dispose();m.material.dispose()}})
+  a.root.traverse(m=>{if(m instanceof T.Mesh&&!m.userData.sharedGlass){m.geometry.dispose();m.material.dispose()}})
  }
  return {...a,...state,dispose,update:(yaw:number,open:number,speed:number,time:number,dt:number,sit:boolean,vy:number,reach:number,turn:number,offset:number,...args:[boolean,boolean,number,boolean,boolean,number,number])=>a.update(yaw,open,speed,time,dt,sit,vy,reach,...args)}
 }
@@ -193,7 +194,16 @@ export class View {
    const rig=actor?this.actors.get(actor.id):undefined
    const origin=rig?rig.mirrorWorldPos(new T.Vector3()):new T.Vector3(ev.x,ev.y+1.1,ev.z)
    const slotIndex=actor?Math.max(0,Math.min(2,actor.fitted)):2
-   this.shardsView.trackDrop(ev.shardId,origin,ev,ev.fromFitted,slotIndex)
+   const index=slotIndex+1
+   // Use the last displayed slot or the free hand before applying the next snapshot.
+   const part=rig?.root.getObjectByName(ev.fromFitted?'fitted_'+index:'carried_shard')
+   const rotation=new T.Quaternion()
+   if(part){
+    origin.copy(pivots[index])
+    part.localToWorld(origin)
+    part.getWorldQuaternion(rotation)
+   }
+   this.shardsView.trackDrop(ev.shardId,index,origin,rotation)
    if(ev.fromFitted&&actor&&isLocalVictim)this.hand.triggerBreakaway(this.time,slotIndex,actor.id)
    return
   }
@@ -405,7 +415,7 @@ export class View {
   for(const animate of this.world.movements)animate(reduced?0:t)
   const anyWhole=people.some(v=>v.hasCenter&&v.fitted>=3)
   const anyLight=people.some(v=>v.light>0)
-  this.shardsView.update(shardMode,shards,p.hasCenter,upstairsOpen,anyWhole,anyLight,this.time,dt,reduced)
+  this.shardsView.update(shardMode,shards,p.hasCenter,upstairsOpen,anyWhole,anyLight,this.time,dt,reduced,cam.position)
   gl.info.reset()
   gl.shadowMap.autoUpdate=false;gl.shadowMap.needsUpdate=false
   this.floor.draw(gl,scene,cam,p.y>HEIGHT-.02?HEIGHT:0)

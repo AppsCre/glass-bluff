@@ -1,14 +1,14 @@
 # Glass Bluff · Bellweather Manor
 
-[Play offline](Glass%20Bluff.html) · [Online setup](#private-houses) · [Race guide](SHARD-RACE.md) · [Gameplay captures](evidence/three-act/)
+[Play offline](Glass%20Bluff.html) · [Online setup](#private-houses) · [Race guide](SHARD-RACE.md) · [Gameplay captures](evidence/glass/live/)
 
 **Shard Race** is the first title option on `integration/shard-manor`. Open **Glass Bluff.html** in a desktop WebGL 2 browser, choose Plum, Cobalt or Amber, then pick four guests or a duel. The standalone edition includes bots and the recorded score. Private houses require the server.
 
-![Cobalt and Plum in the entrance hall](evidence/three-act/01-opening-empty-frame.jpg)
+![Starter mirror glass at the Drawing Room entrance](evidence/glass/live/01-opening-empty-frame.jpg)
 
 ## Win a Shard Race
 
-1. **Find your reflection.** Walk to a glowing starter. Press **E** to pick it up, then stand still and hold **E** for 0.8 seconds to fit it. Your face appears in the glass. The center stays in place for the round.
+1. **Find your reflection.** Look for the broad silver center on a low brass cradle. Press **E** to pick it up, then stand still and hold **E** for 0.8 seconds to fit it. Your face appears in the glass. The center stays in place for the round.
 2. **Fit three outer pieces.** Use the same controls for each piece. Upstairs rooms light up after the first outer fit or 25 seconds. A direct catch can dislodge a carried piece. A wall catch can also break a fitted outer piece loose. Pick up dropped glass before another guest does.
 3. **Light the mirror.** With all three pieces fitted, reach the upstairs Ballroom and hold **E** in the golden light for 1.5 seconds. Moving or getting caught interrupts the attempt. At 3 minutes 30 seconds, the most fitted outer pieces win. A tie for first is a draw.
 
@@ -41,14 +41,19 @@ Bot fill brings a small race to four total players or Points to twelve. The serv
 
 The Nocturne manor uses oak parquet, walnut trim, new furnishings and cinematic mirror and lighting effects. [Plum](atelier/Plum.blend), [Cobalt](atelier/Cobalt.blend) and [Amber](atelier/Amber.blend) share the same rig, lower body, hands and mirror socket. [The manifest](atelier/manifest.json) lists the bindings. For another guest, mount the head on Pear, collar on Chest and coat on Chest, Arm and Elbow. Export a surface kit, register its recipe and append its key without changing existing wire indices.
 
+The [editable Blender mirror](atelier/MirrorGlass.blend) and [five GLB exports](apps/client/src/house/glass/) use the [hand mirror polygons](apps/client/src/house/mirror-shape.ts). The center and three rim sections share a socket origin in metres. Each has a silver face, bevel, broken edge and dark back. The brass cradle sits at floor level. The client adds the glint and pool separately, so they disappear on pickup. Any loose outer piece fits the next open slot. When a wall catch ejects fitted glass, the client follows that exact section from the frame to the server’s drop position.
+
+Run `sh atelier/glass.sh` with Node 22 and Blender 5.2 on PATH to regenerate the editable scene and exports from the polygons. This overwrites the generated files. The [blockout](atelier/MirrorGlass-study.blend) shows the initial forms [on brass](evidence/glass/form-A.jpg) and [on parquet](evidence/glass/form-B.jpg).
+
 The waiting room plays `dir2-calm`. Racing uses `manor-bed`, with `manor-pressure` during sustained locks and Ballroom lighting. Points keeps its own score. Nearby footstep and third-party glass sounds check line of sight. **P** opens music, effects, ambience and mute controls. The seven recorded tracks are included in the standalone build. Only regenerating the music via `npm run music` needs the original AiStudios MP3s and FFmpeg.
 
 ## Verification
 
 - `npm run offline` checks TypeScript and rebuilds the served client and standalone HTML.
 - `npm test` runs 42 gameplay tests. `npm run test:rooms` runs four socket suites including 32 links, host handoff, reconnection, shard theft, victory and rematch.
-- With Playwright available to Node and Chrome installed, run `node tools/shard-3act.cjs` for the four-session race, music transitions and Points regression. Run `node tools/integrated-offline.cjs` for the offline guest, music, camera, map, mute and portrait checks.
-- Captures show [the first reflection](evidence/three-act/02-mirror-alive.jpg), [upstairs opening](evidence/three-act/03-upstairs-lights-on.jpg), [Ballroom lighting](evidence/three-act/04-ballroom-lighting.jpg) and [victory](evidence/three-act/05-ballroom-win-mirror.jpg). Local socket tests measure protocol behavior. They do not establish public capacity or performance on 32 physical devices.
+- With Playwright available to Node and Chrome installed, run `GLASS_OUT=evidence/glass/live node tools/shard-3act.cjs` for the four-session race, music transitions and Points regression. Run `node tools/integrated-offline.cjs` for the offline guest, music, camera, map, mute and portrait checks.
+- `node tools/glass.mjs` uses Playwright and Chrome to stage the game camera with bloom disabled. It checks the four seats, three ejections, landing coordinates and pickup cleanup. Compare [cradle](evidence/glass/finish-A.jpg), [parquet](evidence/glass/finish-B.jpg), [7.6 m starter](evidence/glass/finish-far.jpg), [crossing guests](evidence/glass/finish-cross.jpg), [carpet](evidence/glass/finish-rug.jpg), [carry](evidence/glass/finish-held.jpg) and [fit](evidence/glass/finish-fit.jpg).
+- Captures show [the first reflection](evidence/glass/live/02-mirror-alive.jpg), [upstairs opening](evidence/glass/live/03-upstairs-lights-on.jpg), [Ballroom lighting](evidence/glass/live/04-ballroom-lighting.jpg) and [victory](evidence/glass/live/05-ballroom-win-mirror.jpg). Local socket tests measure protocol behavior. They do not establish public capacity or performance on 32 physical devices.
 
 ## Modify the house
 

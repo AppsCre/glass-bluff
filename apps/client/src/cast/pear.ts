@@ -112,6 +112,7 @@ export function porcelain(style:Look){
     stepping=pick.s;startYaw=pick.bearing;startStance=pick.stance;progress=0
    }
   }
+  const fitting=carrying?T.MathUtils.smoothstep(fit,0,.8):0
   for(const leg of limbs){
    const {s,arm,elbow,hand,thigh,knee,foot}=leg
    let lift=0
@@ -144,9 +145,9 @@ export function porcelain(style:Look){
    // Guide the free hand inward to seat a piece. The same two-link
    // solve raises the brass frame during the Ballroom channel.
    if(active){
-    target.lerp(v(.28,-.075,.315),Math.sin(fit*Math.PI))
+    target.lerp(v(.16,.02,.35),fitting)
     target.lerp(v(.26,.24,.235),Math.min(1,lighting*4))
-   }else if(carrying)target.lerp(v(-.27,-.14,.30),.85)
+   }else if(carrying)target.lerp(v(-.425,-.175,.145),.9).lerp(v(.335,-.015,.246),fitting)
    target.y+=jump*.094+sit*.091
    const d=target.length(),axis=target.clone().normalize(),pole=v(.62*s,-.85,-1)
    pole.addScaledVector(axis,-axis.dot(pole)).normalize()
@@ -154,7 +155,9 @@ export function porcelain(style:Look){
    const fore=q().setFromUnitVectors(down,target.sub(a).normalize())
    arm.quaternion.setFromUnitVectors(down,a.normalize())
    elbow.quaternion.copy(arm.quaternion).invert().multiply(fore)
-   const handPose=active?tilt(-.42,0,-2.12).slerp(chest.quaternion.clone().invert(),Math.max(Math.sin(fit*Math.PI),Math.min(1,lighting*4),commit===1?Math.min(1,raise*1.1):raise)):tilt(-.06,0,-.32)
+   const handPose=active?tilt(-.42,0,-2.12).slerp(chest.quaternion.clone().invert(),Math.max(Math.min(1,lighting*4),commit===1?Math.min(1,raise*1.1):raise)):tilt(-.06,0,-.32)
+   // Tip the silver up beside the shoulder, visible from the follow camera.
+   if(active&&fitting)handPose.slerp(tilt(-1.58,0,-.38),fitting)
    hand.quaternion.copy(fore).invert().multiply(handPose)
   }
  }

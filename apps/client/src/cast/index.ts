@@ -1,3 +1,4 @@
+import {model,pivots} from '../house/mirror-kit'
 // Original procedural portraits. Local forward is +Z. Each rigid part is one
 // indexed mesh, including all its trim. No external asset request or skin solver.
 import * as T from 'three'
@@ -325,12 +326,13 @@ export function createActor(seat:0|1) {
   mirror.position.z=R
 
   // Distinct loose shard prop held in the right hand when carrying an unfitted shard.
-  const shardGeo=new T.OctahedronGeometry(.115,0)
-  shardGeo.scale(.62,1.38,.22)
-  const shardMat=new T.MeshStandardMaterial({
-    color:0xd8ffff,emissive:0x4cc4d4,emissiveIntensity:.65,roughness:.12,metalness:.35
+  const carriedShard=new T.Group()
+  const loose=pivots.map((pivot,i)=>{
+    const piece=model(i)
+    piece.traverse(m=>{m.userData.sharedGlass=true})
+    carriedShard.add(piece)
+    return piece
   })
-  const carriedShard=new T.Mesh(shardGeo,shardMat)
   carriedShard.name='carried_shard'
   carriedShard.position.set(0,.09,.08)
   carriedShard.rotation.set(.35,.25,-.28)
@@ -370,9 +372,9 @@ export function createActor(seat:0|1) {
     carriedShard.visible=shardMode&&carrying
     if(carriedShard.visible){
       carriedShard.rotation.y=.25+sin(time*3.2)*.18
-      shardMat.color.setHex(carryingCenter?0xfff3d0:0xd8ffff)
-      shardMat.emissive.setHex(carryingCenter?0xe6b555:0x4cc4d4)
-      shardMat.emissiveIntensity=.55+fitProgress*.85+.18*sin(time*5.5)
+      const slot=carryingCenter?0:fitted+1
+      loose.forEach((piece,i)=>{piece.visible=i===slot})
+      if(pivots[slot])carriedShard.position.set(0,.09,.08).sub(delta.copy(pivots[slot]).applyQuaternion(carriedShard.quaternion))
     }
 
     move=open||fitProgress>0||lightProgress>0?0:T.MathUtils.damp(move,speed,24,elapsed)

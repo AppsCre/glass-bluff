@@ -1,56 +1,59 @@
 import * as T from 'three'
-import {CENTER_PIECE,SLOT_PIECES} from '../house/mirror-shape'
+import {model,shapes,pivots} from '../house/mirror-kit'
 
-// The porcelain socket faces +Z. Use the HUD partition in its own oval,
-// without scaling the grip, changing its normal or changing the catch cone.
 const backing=new T.MeshBasicMaterial({color:0x211b23,side:T.DoubleSide})
-const silver=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})
-const edge=new T.LineBasicMaterial({color:0xeaffff})
-const loose=new T.OctahedronGeometry(.096).scale(.66,1.3,.24)
-const surfaces=[CENTER_PIECE,...SLOT_PIECES].map(piece=>{
- const g=new T.BufferGeometry(),v=[],uv=[],colors=[]
- for(const [x,y] of piece.points){
-  v.push(x*.12375,y*.16875,.00115)
-  uv.push(.5-x*.5,.5+y*.5)
-  const k=.58+.25*y-.16*x
-  colors.push(k*.72,k*.96,k+.15)
- }
- g.setAttribute('position',new T.Float32BufferAttribute(v,3))
- g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
- g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
- g.setIndex(piece.triangles.flat())
- const pane=new T.Mesh(g,silver)
- pane.name='mirror_'+piece.id
- const rim=new T.LineLoop(new T.BufferGeometry().setAttribute('position',g.getAttribute('position')),edge)
- rim.position.z=.0004
- pane.add(rim)
- return pane
-})
+const grip=new T.Vector3(-.07,.085,-.028)
+const tilt=new T.Quaternion().setFromEuler(new T.Euler(.39,Math.PI-.38,-.18))
+// The convex brass back peaks 2.5 mm beyond GlassOrigin.
+const seat=new T.Vector3(0,0,.00375)
 export function shardGlass(root:T.Group){
  const origin=root.getObjectByName('GlassOrigin')!
+ const hand=root.getObjectByName('HandR')!
  const plate=root.getObjectByName('GlassOrigin_PlayableSilver') as T.Mesh
  const full=plate.material
- const panes=surfaces.map(m=>m.clone())
- origin.add(...panes)
- const carried=new T.Mesh(loose,new T.MeshStandardMaterial({metalness:.36,roughness:.2}))
- carried.name='carried_shard'
- carried.rotation.set(.35,.25,-.28)
- root.getObjectByName('HandR')!.add(carried)
- const start=new T.Vector3(0,-.055,.07)
+ const restingZ=plate.position.z
+ const panes=shapes.map((shape,i)=>{
+  const pane=model(i)
+  const surface=pane.getObjectByName(shape.id+'_Face') as T.Mesh
+  surface.name='mirror_'+shape.id
+  pane.name='fitted_'+i
+  pane.position.copy(seat)
+  origin.add(pane)
+  return pane
+ })
+ const dest=new T.Vector3(),delta=new T.Vector3(),turn=new T.Quaternion(),goal=new T.Quaternion()
  function display(race=false,center=false,count=0,holding=false,starter=false,fit=0){
   plate.material=race?backing:full
-  panes.forEach((m,i)=>{m.visible=race&&center&&i<=count})
-  carried.visible=race&&holding
-  if(carried.visible){
-   carried.position.copy(start)
-   carried.material.emissive.setHex(starter?0xe6b555:0x4cc4d4)
-   carried.material.emissiveIntensity=.6+fit
-   if(fit>0){
-    const dest=origin.localToWorld(new T.Vector3(0,0,.035))
-    carried.position.lerp(carried.parent!.worldToLocal(dest),fit*fit*(3-2*fit))
+  plate.position.z=restingZ+(race ? .0021 : 0)
+  // The game accepts any outer piece. The hand previews the next open
+  // socket. The model only changes parent when the server changes state.
+  const loose=race&&holding?(starter?0:count+1):-1
+  panes.forEach((pane,i)=>{
+   pane.visible=i===loose||(race&&center&&i<=count)
+   if(i!==loose){
+    if(pane.parent!==origin){
+     origin.add(pane)
+     pane.name='fitted_'+i
+     pane.position.copy(seat)
+     pane.quaternion.identity()
+    }
+    return
    }
-  }
+   if(pane.parent!==hand){hand.add(pane);pane.name='carried_shard'}
+   pane.quaternion.copy(tilt)
+   pane.position.copy(grip).sub(delta.copy(pivots[i]).applyQuaternion(tilt))
+   if(fit>0){
+    const ease=T.MathUtils.smoothstep(fit,0,.95)
+    hand.getWorldQuaternion(turn).invert()
+    origin.getWorldQuaternion(goal)
+    pane.quaternion.slerp(turn.multiply(goal),ease)
+    dest.copy(seat).add(pivots[i])
+    dest.z+=.075*Math.sin(ease*Math.PI)
+    hand.worldToLocal(origin.localToWorld(dest))
+    pane.position.lerpVectors(grip,dest,ease).sub(delta.copy(pivots[i]).applyQuaternion(pane.quaternion))
+   }
+  })
  }
  display()
- return {display,dispose:()=>carried.material.dispose()}
+ return {display,dispose:()=>{}}
 }

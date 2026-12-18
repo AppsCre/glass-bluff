@@ -17,6 +17,7 @@ export class Hand {
   private circle = new T.Group()
   private painted=new Map<T.Mesh,T.Material|T.Material[]>()
   private face = new T.MeshBasicMaterial({ map: this.target.texture })
+  private preview = this.face.clone()
   private rim = new T.RingGeometry(.92, .98, 96)
   private rimMat = new T.MeshBasicMaterial({ color: 0x8affeb })
   private flashMat = new T.MeshBasicMaterial({ color: 0xfff2c2, transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false })
@@ -39,6 +40,9 @@ export class Hand {
   private fwd = new T.Vector3()
   private ready = false
   constructor() {
+    this.preview.onBeforeCompile=shader=>{
+      shader.vertexShader=shader.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\nvMapUv=vec2(.5-position.x/.2475,.5+position.y/.3375);')
+    }
     this.camera.position.z = 2
     const circle = this.circle
     const disk = new T.CircleGeometry(.844, 72)
@@ -211,13 +215,6 @@ export class Hand {
     // before changing actor, piece count or mode.
     for(const [m,mat] of this.painted)m.material=mat
     this.painted.clear()
-    if(held||selfReflecting||(p.raised&&p.target)){
-      const owner=rigs.get(p.id)?.root
-      for(const key of shardMode?[CENTER_PIECE,...SLOT_PIECES].map(x=>'mirror_'+x.id):['GlassOrigin_PlayableSilver']){
-        const m=owner?.getObjectByName(key)
-        if(m instanceof T.Mesh&&m.visible){this.painted.set(m,m.material);m.material=this.face}
-      }
-    }
     const want = p.raised || held || breaking || selfReflecting ? 1 : 0
     this.scalePop += (want - this.scalePop) * (breaking ? .42 : selfReflecting ? .24 : .28)
     if (this.scalePop < .02 && !want) { this.scalePop = 0; return }
@@ -294,6 +291,16 @@ export class Hand {
       // making the newly exposed dark matte gap pop unmistakably under the flying piece!
       gl.getClearColor(this.old); gl.setClearColor(0xa6cbd4); gl.setRenderTarget(this.target); gl.render(this.blank, this.eye)
       gl.setRenderTarget(null); gl.setClearColor(this.old); this.ready = true
+    }
+    // Finish rendering the portrait before sampling it on the hand mirror.
+    if(held||selfReflecting||(p.raised&&p.target)){
+      const owner=rigs.get(p.id)?.root
+      for(const key of shardMode?[CENTER_PIECE,...SLOT_PIECES].map(x=>'mirror_'+x.id):['GlassOrigin_PlayableSilver']){
+        const m=owner?.getObjectByName(key)
+        if(!(m instanceof T.Mesh)||!m.visible||!m.parent?.visible||m.parent.name==='carried_shard')continue
+        this.painted.set(m,m.material)
+        m.material=m.parent.name.startsWith('fitted_')?this.preview:this.face
+      }
     }
     if (!this.ready) return
 

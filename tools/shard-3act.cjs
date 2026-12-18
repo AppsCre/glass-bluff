@@ -11,7 +11,7 @@ const { chromium } = require('playwright')
 
 const PORT = Number(process.env.ACT3_PORT || 8798)
 const URL = `http://127.0.0.1:${PORT}/`
-const OUT = path.join(__dirname, '..', 'evidence', 'three-act')
+const OUT = process.env.GLASS_OUT || path.join(__dirname, '..', 'evidence', 'three-act')
 fs.mkdirSync(OUT, { recursive: true })
 
 const click = (p, k) => p.locator(`[data-house="${k}"]`).first().click()
