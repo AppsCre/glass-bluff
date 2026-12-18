@@ -974,7 +974,7 @@ export function installHouse(sound: Sound, opts: Options, apply: () => void, leg
       musicDirector.update(sound, {
         active: true,
         paused: panel.open && !link,
-        lobby: false,
+        lobby: round.phase === 'waiting',
         alone: agents.length <= 1,
         hasTargetInView: !!focus,
         raised: p.raised,
