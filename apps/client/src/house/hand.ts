@@ -15,6 +15,7 @@ export class Hand {
   private eye = new T.OrthographicCamera(-.62, .62, .62, -.62, .01, 10)
   private camera = new T.OrthographicCamera(0, 1, 1, 0, 0, 5)
   private circle = new T.Group()
+  private painted=new Map<T.Mesh,T.Material|T.Material[]>()
   private face = new T.MeshBasicMaterial({ map: this.target.texture })
   private rim = new T.RingGeometry(.92, .98, 96)
   private rimMat = new T.MeshBasicMaterial({ color: 0x8affeb })
@@ -206,6 +207,17 @@ export class Hand {
     const held = now < this.froze
     const selfAge = now - this.selfStart
     const selfReflecting = shardMode && !p.raised && !held && !breaking && now < this.selfUntil && p.hasCenter
+    // Only the local mirror borrows the preview. Restore all materials
+    // before changing actor, piece count or mode.
+    for(const [m,mat] of this.painted)m.material=mat
+    this.painted.clear()
+    if(held||selfReflecting||(p.raised&&p.target)){
+      const owner=rigs.get(p.id)?.root
+      for(const key of shardMode?[CENTER_PIECE,...SLOT_PIECES].map(x=>'mirror_'+x.id):['GlassOrigin_PlayableSilver']){
+        const m=owner?.getObjectByName(key)
+        if(m instanceof T.Mesh&&m.visible){this.painted.set(m,m.material);m.material=this.face}
+      }
+    }
     const want = p.raised || held || breaking || selfReflecting ? 1 : 0
     this.scalePop += (want - this.scalePop) * (breaking ? .42 : selfReflecting ? .24 : .28)
     if (this.scalePop < .02 && !want) { this.scalePop = 0; return }

@@ -1,37 +1,60 @@
+import {preference,cameo} from '../cast/pear'
+import {catalogue,labels,look as finish,recipe,houseLook} from '../../../../packages/manor/recipe'
 import './style.css'
-import { View } from './view'
+import {View} from './view'
+import {ManorLink,clearSavedSession,savedSession,type HouseState} from '../online/manor'
+import type {Sound} from '../audio'
+import {ManorAudioDirector} from '../manor-audio'
+import {getOpenGameHandle,getOpenGameInviteCode,isHostPaused,onHostPause,onOpenGameHandle} from '../opengame'
+import {advance,newRound,newShardRound,resetShardMatch,standings,validateName,DURATION,INTERMISSION,NAME_MAX,type Result} from '../../../../packages/manor/round'
+import {sofas,drawers,interaction,contact,FADE,make,SHARD_SLOTS,HOLD,HZ,type Input,type Person,type Catch} from '../../../../packages/manor/sim'
+import {visit} from '../../../../packages/manor/tour'
+import {roomId,rooms,mirrors,stairs,walls,pieces,fittings,center,HEIGHT} from '../../../../packages/manor/plan'
 import { CENTER_PIECE, SLOT_PIECES, toSvgPath } from './mirror-shape'
-import { ManorLink } from '../online/manor'
-import type { Sound } from '../audio'
-import { ManorAudioDirector } from '../manor-audio'
-import { isHostPaused, onHostPause } from '../opengame'
-import { advance, newRound, newShardRound, resetShardMatch, standings, DURATION, INTERMISSION, type Round } from '../../../../packages/manor/round'
-import { sofas, drawers, interaction, contact, FADE, make, HOLD, HZ, SHARD_SLOTS, type Input, type Person, type Catch } from '../../../../packages/manor/sim'
 import {
   SHARD_SPAWNS, SHARD_DURATION, PEDESTALS, CENTER_PEDESTALS, BALLROOM_LIGHT, FIT_TICKS, LIGHT_TICKS,
   shardHint, carryingShardOf,
   type DamageRule, type GameMode, type ShardEvent
 } from '../../../../packages/manor/shards'
-import { visit } from '../../../../packages/manor/tour'
-import { roomId, rooms, mirrors, stairs, walls, pieces, fittings, center, HEIGHT } from '../../../../packages/manor/plan'
-
-const tubPiece = pieces.find(b => b.kind === 'tub')
-const rugRooms = new Set([0, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 15])
-function onCarpet(p: Person) {
-  const id = roomId(p.x, p.y, p.z)
-  if (!rugRooms.has(id)) return false
-  const o = center(id), dx = Math.abs(p.x - o.x), dz = Math.abs(p.z - o.z)
-  if (id === 4 || id === 7) return dx < 2.1
-  if (id === 11) return dx < 1.65 && dz < 3.6
-  return dx < 4.2 && dz < 3.6
+const tubPiece=pieces.find(b=>b.kind==='tub')
+const rugRooms=new Set([0,3,4,5,6,7,8,9,10,11,12,14,15])
+function onCarpet(p:Person){
+ const id=roomId(p.x,p.y,p.z)
+ if(!rugRooms.has(id))return false
+ const o=center(id),dx=Math.abs(p.x-o.x),dz=Math.abs(p.z-o.z)
+ if(id===4||id===7)return dx<2.1
+ if(id===11)return dx<1.65&&dz<3.6
+ return dx<4.2&&dz<3.6
 }
-const names = 'Lark Fox Marlow Iris Thistle Juniper Violet Sable Merle Orson Sage Pearl Jade Kit Hazel Olive Rose Finch Goldie Noir Sylvie Onyx Ren Briar Pip Echo Pepper Moss Ivory Wren Amber Sol'.split(' ')
-const standalone = location.protocol === 'file:' || document.documentElement.hasAttribute('data-offline')
-const button = (id: string, label: string, style = '') => '<button class="' + style + '" data-house="' + id + '">' + label + '</button>'
-const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id)! as T
-const back = button('close', 'Back', 'quiet')
-type Options = { toggle: boolean, reduced: boolean, mute: boolean, volume: number, music: number, ambience: number }
+const names='Lark Fox Marlow Iris Thistle Juniper Violet Sable Merle Orson Sage Pearl Jade Kit Hazel Olive Rose Finch Goldie Noir Sylvie Onyx Ren Briar Pip Echo Pepper Moss Ivory Wren Amber Sol'.split(' ')
+const standalone=location.protocol==='file:'||document.documentElement.hasAttribute('data-offline')
+const button=(id:string,label:string,style='')=>'<button type="button" class="'+style+'" data-house="'+id+'">'+label+'</button>'
+const $=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id)! as T
+const back=button('close','Back','quiet')
+const esc=(s:string)=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!))
+function ordinal(n:number){
+ const mod100=n%100
+ if(mod100>=11&&mod100<=13)return n+'th'
+ return n+(n%10===1?'st':n%10===2?'nd':n%10===3?'rd':'th')
+}
+function formatClock(ticks:number){
+ const sec=Math.max(0,Math.ceil(ticks/HZ))
+ return Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0')
+}
+function inviteLabel(kind:ManorLink['linkKind']){
+ if(kind==='opengame')return 'OpenGame invite link'
+ if(kind==='lan')return 'Local / LAN invite link'
+ return 'House code'
+}
+function copyText(text:string,btn:HTMLButtonElement,input?:HTMLInputElement|null){
+ if(input)input.select()
+ const done=()=>{const prev=btn.dataset.label||btn.textContent||'Copy invite';btn.dataset.label=prev;btn.textContent='Invite copied';window.setTimeout(()=>{if(btn.isConnected)btn.textContent=prev},1800)}
+ const fallback=()=>{btn.textContent='Press Ctrl or ⌘ + C'}
+ if(navigator.clipboard)navigator.clipboard.writeText(text).then(done,fallback)
+ else fallback()
+}
 
+type Options={toggle:boolean,reduced:boolean,mute:boolean,volume:number,music:number,ambience:number}
 const mirrorSvg =
   '<svg viewBox="0 0 64 78" aria-label="Hand mirror progress">' +
   '<rect class="handle" x="28.5" y="54" width="7" height="20" rx="3.5"/>' +
@@ -54,8 +77,8 @@ const winningMirrorSvg =
   '<path class="center" d="' + toSvgPath(CENTER_PIECE.points, 32, 30, 20.5, 24.5) + '"/>' +
   '</svg>'
 
-export function installHouse(sound: Sound, opts: Options, apply: () => void, legacy: () => void) {
-  const musicDirector = new ManorAudioDirector()
+export function installHouse(sound:Sound,opts:Options,apply:()=>void,legacy:()=>void){
+ const musicDirector=new ManorAudioDirector()
   const params = new URLSearchParams(location.search)
   // Playtest defaults locked per brief: wall-breaks-fitted ON, mirror-width growth OFF, upstairs rollout ON.
   let shardDamageRule: DamageRule = params.get('shardDamage') === 'loose' ? 'loose-only' : 'wall-breaks-fitted'
@@ -63,10 +86,11 @@ export function installHouse(sound: Sound, opts: Options, apply: () => void, leg
   let shardUpstairsEnabled = params.get('shardUpstairs') !== '0'
   const devFlag = params.get('dev') === '1'
 
-  let caughtThisFrame = false
-  const holder = document.createElement('section')
-  holder.id = 'manor'; holder.hidden = true; document.body.append(holder)
-  holder.innerHTML = '<canvas id="houseview" tabindex="0" aria-label="Third person view of Bellweather Manor"></canvas><div id="ambience"></div>' +
+ let caughtThisFrame=false
+ const holder=document.createElement('section')
+ holder.id='manor';holder.hidden=true;document.body.append(holder)
+ holder.innerHTML=
+  '<canvas id="houseview" tabindex="0" aria-label="Third person view of Bellweather Manor"></canvas><div id="ambience"></div>'+
     '<div id="north"><small id="storey"></small><div id="place"></div></div>' +
     '<div id="guest"><div id="crest">♛</div><div id="mirrorHud" hidden>' + mirrorSvg + '</div><div><small id="crowd"></small><div><span id="portraitCount"></span><span id="rankPill"></span></div></div></div>' +
     '<div id="catchFeed"></div>' +
@@ -74,16 +98,53 @@ export function installHouse(sound: Sound, opts: Options, apply: () => void, leg
     '<div id="bead"></div><div id="dangerArc" hidden></div><div id="shardCompass" hidden><i></i></div><div id="fitBar" hidden><small id="fitLabel">FITTING SHARD</small><div><i></i></div></div><div id="scorePop"></div><div id="mark" hidden><div id="ret"></div><span id="aimlabel"></span></div>' +
     '<div id="statusBar"><div id="notices" role="status"></div><div id="warning"></div><div id="instruction"></div></div>' +
     '<div id="floorplan" hidden><div id="fpTitle"></div><canvas width="840" height="735" id="fp"></canvas><div id="fpLegend">◆ You &nbsp; · &nbsp; Turquoise mirrors &nbsp; · &nbsp; Gold stairs &amp; watches &nbsp; · &nbsp; M to close</div></div>' +
-    '<div id="ranking" hidden></div><div id="arrival" hidden></div>'
-  holder.insertAdjacentHTML('beforeend', '<div id="roundClock" hidden></div><div id="fadeDial" hidden><span id="charge">30</span><svg viewBox="0 0 100 100"><path d="M17 10L28 34 21 42 42 60 20 82M28 34L43 28 46 21M42 60L36 78 48 96M82 12L75 34 64 38 69 57 57 70 72 88M69 57L92 50"/></svg></div><div id="prompt" hidden></div><section id="results" hidden><div><small id="resultHeading"></small><div id="winMirror" hidden>' + winningMirrorSvg + '</div><h2 id="victor"></h2><div id="podium"></div><p id="myResult"></p><div id="nextBar"><i></i></div><b id="nextRound"></b><div><button id="rematchBtn" data-house="rematch" hidden>Rematch now</button></div></div></section>')
-  const panel = document.createElement('dialog')
-  panel.id = 'houseDialog'; panel.setAttribute('aria-labelledby', 'houseHeading'); document.body.append(panel)
-  const canvas = $<HTMLCanvasElement>('houseview')
-  let view: View | undefined, active = false, panelMode = '', link: ManorLink | undefined, pos: Person | undefined
-  let agents: Person[] = [], me = 1, yaw = 0, latched = false, mouse = false, drag = false, danger = false
-  let tLast = 0, bank = 0, foot = 0, portraitTimer = 0, started = 0, lastRaise = false, netStatus = '', mapOpen = false
-  let message = '', stamp = '', netReady = false, arrival = false, sensitivity = 1
-  let round: Round = newRound(), use = false, jumpBuffer = 0, lastRound = 0, lastFade = 0, previousTime = FADE, wasSeated = false, lastDrawer = 0, resultsKey = '', prevVy = 0, wasBounced = false, lastRoomShown = '', lastUrgentSec = 0
+  '<div id="ranking" hidden></div><div id="arrival" hidden></div>'+
+  '<div id="roundClock" hidden></div>'+
+  '<div id="fadeDial" hidden><div id="enamel"><img id="likeness" alt="Your reflection"></div><span id="charge">30</span><svg viewBox="0 0 100 100"><path d="M17 10L28 34 21 42 42 60 20 82M28 34L43 28 46 21M42 60L36 78 48 96M82 12L75 34 64 38 69 57 57 70 72 88M69 57L92 50"/></svg></div>'+
+  '<div id="prompt" hidden></div>'+
+  '<div id="holdBanner" hidden role="status"></div>'+
+  '<section id="countdownOverlay" hidden aria-live="assertive"><div class="countdown-card"><small id="countdownRound"></small><div id="countdownNum">3</div><p>Hold their reflection · Round starting</p></div></section>'+
+  '<section id="pauseOverlay" hidden><div class="overlay-card"><small id="pauseEyebrow"></small><h2>Paused by host</h2><p id="pauseSub"></p><p id="pauseNotice" class="notice-line" role="status"></p><div id="pauseHostActions" class="action-row"></div><div class="action-row secondary-row"><button type="button" data-house="pause">Settings &amp; controls</button><button type="button" data-house="quit" class="danger-quiet">Leave house</button></div></div></section>'+
+  '<section id="houseOverlay" hidden><div class="overlay-card lobby-card">'+
+   '<small id="lobbyEyebrow"></small><h2 id="lobbyHeading"></h2>'+
+   '<p id="lobbyMeta" class="meta-line"></p>'+
+   '<p id="lobbyWaitStatus" class="wait-banner" hidden></p>'+
+   '<p id="lobbyNotice" class="notice-line" role="status"></p>'+
+   '<div class="roster-section"><div class="roster-head"><span>Roster</span><span id="rosterCount"></span></div><ul id="rosterList" class="roster-list"></ul></div>'+
+   '<div class="invite-box"><small id="lobbyInviteLabel"></small><div class="invite-row"><input id="lobbyInviteInput" aria-label="House invitation" readonly><button type="button" data-house="copy-lobby">Copy invite</button></div></div>'+
+   '<div id="lobbyPrimaryActions" class="action-row"></div>'+
+   '<div class="action-row secondary-row"><button type="button" data-house="pause">Settings</button><button type="button" data-house="quit" class="danger-quiet">Leave house</button></div>'+
+  '</div></section>'+
+  '<section id="results" hidden><div class="results-card">'+
+   '<small id="resultHeading"></small><div id="winMirror" hidden>'+winningMirrorSvg+'</div><h2 id="victor"></h2><p id="resultSub" class="result-sub"></p>'+
+   '<div class="board-wrap" tabindex="0" role="region" aria-labelledby="resultHeading"><table class="board-table"><thead><tr><th scope="col">Place</th><th scope="col">Player</th><th scope="col">Points</th><th scope="col">Direct</th><th scope="col">Wall</th><th scope="col">Framed</th><th scope="col">Fades</th></tr></thead><tbody id="boardBody"></tbody></table></div>'+
+   '<div id="soloNext"><button id="rematchBtn" data-house="rematch" hidden>Rematch now</button><div id="nextBar"><i></i></div><b id="nextRound"></b></div>'+
+   '<div id="privateResultFooter" hidden>'+
+    '<p id="resultNotice" class="notice-line" role="status"></p>'+
+    '<div id="resultHouseStatus" class="house-strip"></div>'+
+    '<div id="resultActions" class="action-row"></div>'+
+    '<div class="action-row secondary-row"><button type="button" data-house="back-lobby">Back to lobby</button><button type="button" data-house="copy-result">Copy invite</button><button type="button" data-house="quit" class="danger-quiet">Leave house</button></div>'+
+   '</div>'+
+  '</div></section>'
+ holder.insertAdjacentHTML('beforeend','<figure hidden id="trophy"><img alt=""><figcaption></figcaption></figure>')
+ const portrait=$<HTMLImageElement>('likeness'),trophy=$('trophy')
+ const tailor=()=>'<label>Porcelain guest<select id="tailor">'+catalogue.map(key=>'<option value="'+key+'" '+(preference()===key?'selected':'')+'>'+labels[key]+'</option>').join('')+'</select></label>'
+ function restore(fade:boolean){
+  portrait.getAnimations().forEach(a=>a.cancel())
+  if(!opts.reduced)portrait.animate(fade?[{opacity:0},{opacity:0,offset:.18},{opacity:1}]:[{filter:'brightness(1.6)'},{filter:'brightness(1)'}],{duration:fade?880:380})
+ }
+ const panel=document.createElement('dialog')
+ panel.id='houseDialog';panel.setAttribute('aria-labelledby','houseHeading');document.body.append(panel)
+ const canvas=$<HTMLCanvasElement>('houseview')
+ let view:View|undefined,active=false,panelMode='',link:ManorLink|undefined,pos:Person|undefined
+ let agents:Person[]=[],me=1,yaw=0,latched=false,mouse=false,drag=false,danger=false
+ let tLast=0,bank=0,foot=0,portraitTimer=0,started=0,lastRaise=false,netStatus='',mapOpen=false
+ let message='',stamp='',netReady=false,arrival=false,sensitivity=1
+ let round=newRound(),use=false,jumpBuffer=0,lastRound=0,lastFade=0,previousTime=FADE,wasSeated=false,lastDrawer=0,resultsKey='',prevVy=0,wasBounced=false,lastRoomShown='',lastUrgentSec=0
+ let viewResults=true,lastPhase='',lastNoticeSeq=0,lastWarnSeq=0,lobbyStamp='',pauseStamp='',resultFooterStamp=''
+ let pendingInviteCode='',pendingNameDraft='',pendingFill=true,startPending=false
+ const feedItems:{text:string,bank:boolean,until:number}[]=[]
+ const keys=new Set<string>()
   let droppedByCatch = new Map<number, number>()
   const telemetry = {
     rounds: 0,
@@ -96,157 +157,260 @@ export function installHouse(sound: Sound, opts: Options, apply: () => void, leg
     finishes: 0,
     draws: 0,
   }
-  const feedItems: { text: string, bank: boolean, until: number }[] = []
-  const keys = new Set<string>()
-  const isShardMode = () => round.mode === 'shard-race'
+ const isShardMode=()=>round.mode==='shard-race'
+ let partyMode:GameMode='shard-race'
 
-  function reset() { keys.clear(); use = false; jumpBuffer = 0; mouse = drag = latched = false; danger = lastRaise = false; sound.stop(); $('ranking').hidden = true; mapOpen = false; $('floorplan').hidden = true }
-  function popScore(text: string, bank: boolean) {
-    const el = $('scorePop')
-    el.textContent = text; el.classList.remove('pop', 'bank')
-    void el.offsetWidth
-    if (bank) el.classList.add('bank')
-    el.classList.add('pop')
-  }
-  function pushFeed(text: string, bank: boolean) {
-    if (touring()) return
-    feedItems.push({ text, bank, until: performance.now() + 4000 })
-    if (feedItems.length > 3) feedItems.shift()
-    renderFeed(performance.now())
-  }
-  function renderFeed(now: number) {
-    while (feedItems.length && feedItems[0].until <= now) feedItems.shift()
-    const box = $('catchFeed')
-    if (box.childElementCount === feedItems.length && feedItems.every((f, i) => box.children[i]?.textContent === f.text)) return
-    box.replaceChildren(...feedItems.map(f => {
-      const d = document.createElement('div'); d.textContent = f.text; if (f.bank) d.className = 'bank'; return d
-    }))
-  }
-  function lock() {
-    if (!active || panel.open || round.phase === 'results' || !canvas.requestPointerLock || document.pointerLockElement === canvas) return
-    try { canvas.requestPointerLock()?.catch(() => { }) } catch { }
-  }
-  function release() { if (document.pointerLockElement === canvas) document.exitPointerLock() }
-  function modal(id: string, heading: string, body: string) {
-    reset(); panelMode = id; release()
-    panel.innerHTML = '<small>◆ &nbsp; Bellweather Manor &nbsp; ◆</small><h2 id="houseHeading">' + heading + '</h2>' + body
-    if (!panel.open) panel.showModal()
-    panel.scrollTop = 0
-  }
-  function dismiss() { panel.close(); panelMode = ''; if (active) { canvas.focus(); lock() } }
-  function touring() { return active && !link && agents.length === 1 && !isShardMode() && !!view && !!pos }
-  function tour(id: number) {
-    if (!touring() || !Number.isInteger(id) || id < 0 || id >= rooms.length) return
-    const { pitch, ...to } = visit(id)
-    reset(); Object.assign(pos!, to, { moving: false, raised: false, seat: 0, vy: 0, lift: 0, reach: 0, safe: 0, cool: 0 })
-    yaw = to.yaw; view!.pitch = pitch; view!.arm = view!.zoom = 3.35
-    view!.actors.get(me)!.placed = false
-    stamp = ''
-  }
-  function pause() {
-    if (!active || panel.open) return
+ function reset(){keys.clear();use=false;jumpBuffer=0;mouse=drag=latched=false;danger=lastRaise=false;sound.stop();$('ranking').hidden=true;mapOpen=false;$('floorplan').hidden=true}
+ function overlayBlocking(){
+  return !$('houseOverlay').hidden||!$('pauseOverlay').hidden||!$('results').hidden||!$('countdownOverlay').hidden
+ }
+ function inPlayableRound(){
+  if(!active||panel.open||overlayBlocking())return false
+  if(!link)return true
+  return link.status==='live'&&round.phase==='playing'&&!link.isWaiting&&!link.house?.holdSeconds
+ }
+ function popScore(text:string,bank:boolean){
+  const el=$('scorePop')
+  el.textContent=text;el.classList.remove('pop','bank')
+  void el.offsetWidth
+  if(bank)el.classList.add('bank')
+  el.classList.add('pop')
+ }
+ function pushFeed(text:string,bank:boolean){
+  if(touring())return
+  feedItems.push({text,bank,until:performance.now()+3600})
+  if(feedItems.length>3)feedItems.shift()
+  renderFeed(performance.now())
+ }
+ function renderFeed(now:number){
+  while(feedItems.length&&feedItems[0].until<=now)feedItems.shift()
+  const box=$('catchFeed')
+  if(box.childElementCount===feedItems.length&&feedItems.every((f,i)=>box.children[i]?.textContent===f.text))return
+  box.replaceChildren(...feedItems.map(f=>{
+   const d=document.createElement('div');d.textContent=f.text;if(f.bank)d.className='bank';return d
+  }))
+ }
+ function lock(){
+  if(!inPlayableRound()||!canvas.requestPointerLock||document.pointerLockElement===canvas)return
+  try{canvas.requestPointerLock()?.catch(()=>{})}catch{}
+ }
+ function release(){if(document.pointerLockElement===canvas)document.exitPointerLock()}
+ function modal(id:string,heading:string,body:string){
+  reset();panelMode=id;release()
+  panel.innerHTML='<small>◆ &nbsp; Bellweather Manor &nbsp; ◆</small><h2 id="houseHeading">'+heading+'</h2>'+body
+  if(!panel.open)panel.showModal()
+  panel.scrollTop=0
+ }
+ function dismiss(){
+  if(panel.open)panel.close()
+  panelMode=''
+  if(inPlayableRound()){canvas.focus();lock()}
+ }
+ function touring(){return active&&!link&&agents.length===1&&!!view&&!!pos}
+ function tour(id:number){
+  if(!touring()||!Number.isInteger(id)||id<0||id>=rooms.length)return
+  const {pitch,...to}=visit(id)
+  reset();Object.assign(pos!,to,{moving:false,raised:false,seat:0,vy:0,lift:0,reach:0,safe:0,cool:0})
+  yaw=to.yaw;view!.pitch=pitch;view!.arm=view!.zoom=3.35
+  view!.actors.get(me)!.placed=false
+  stamp=''
+ }
+ function confirmEnd(){
+  if(!link||!link.isHost)return
+  modal('confirm-end','End soirée early?',
+   '<p>This ends round '+round.number+' for everyone in House '+esc(link.code)+', preserves all earned stats, and records no official winner. Everyone stays together in the house.</p>'+
+   '<div class="confirm-row"><button type="button" data-house="close" autofocus>Cancel</button><button type="button" data-house="host-end-confirm" class="danger-btn">End round early</button></div>')
+  panel.querySelector<HTMLButtonElement>('[autofocus]')?.focus()
+ }
+ function pause(){
+  if(!active||panel.open)return
     const shard = isShardMode()
     const devBlock = devFlag && shard && !link
       ? '<label>Dev damage rule<select id="devDamage"><option value="wall-breaks-fitted" ' + (shardDamageRule === 'wall-breaks-fitted' ? 'selected' : '') + '>Wall catches break fitted</option><option value="loose-only" ' + (shardDamageRule === 'loose-only' ? 'selected' : '') + '>Loose glass only (baseline)</option></select></label>' +
         '<label>Dev wider glass per fit<input type="checkbox" id="devGrowth" ' + (shardApertureGrowth ? 'checked' : '') + '></label>' +
         '<label>Dev upstairs lights rollout<input type="checkbox" id="devUpstairs" ' + (shardUpstairsEnabled ? 'checked' : '') + '></label>'
       : ''
-    modal('pause', link ? 'Inside the manor' : 'Paused',
-      (link ? '<p>Play continues while this menu is open.</p><input id="houseURL" aria-label="Invitation" readonly>' + button('copy', 'Copy invitation') : '') +
-      '<p><b>WASD</b> move · <b>Shift</b> run · Mouse or <b>← →</b> turn<br>Wheel zooms · <b>M</b> map · Hold <b>Tab</b> for standings</p>' +
+  const online=!!link
+  const host=!!link?.isHost
+  const activePhase=round.phase==='playing'||round.phase==='paused'||round.phase==='countdown'
+  const hostSection=online&&host&&activePhase?
+   '<div class="host-box"><small>Host controls · affects everyone</small>'+
+    (round.phase==='playing'?button('host-pause','Pause round for everyone','primary'):
+     round.phase==='paused'?button('host-resume','Resume round for everyone','primary'):'')+
+    button('host-end','End round early','danger-outline')+
+   '</div>':''
+  modal('pause',online?'Menu & settings':'Paused',
+   (online?'<p>Opening this menu does not pause the house.</p>'+
+    '<div class="invite-box compact"><small>'+esc(inviteLabel(link!.linkKind))+'</small><div class="invite-row"><input id="houseURL" aria-label="Invitation" readonly>'+button('copy','Copy invite')+'</div></div>':'')+
+   hostSection+
+   '<p><b>WASD</b> move · <b>Shift</b> run · Mouse or <b>← →</b> turn<br>Wheel zooms · V camera · <b>M</b> map · Hold <b>Tab</b> for standings</p>'+
       (touring() ? '<label>Visit a room<select id="visit">' + rooms.map((v, i) => '<option value="' + i + '" ' + (roomId(pos!.x, pos!.y, pos!.z) === i ? 'selected' : '') + '>' + v + '</option>').join('') + '</select></label>' + button('visit', 'Visit selected room') :
         shard ? '<p><b>Shard Race</b>: Start your mirror with a starter center (<b>E</b> / hold <b>E</b>), fit 3 outer shards, then light your whole mirror in the upstairs <b>Ballroom</b>. Frame rivals (<b>Space</b> / click) to interrupt or knock glass loose' + (round.shard?.damageRule === 'wall-breaks-fitted' ? '; wall-mirror catches knock fitted outer glass free.' : '.') + '</p>' :
-          '<p>Most points in 3 minutes wins. Stop and hold click or <b>Space</b> for 0.6s. Direct +1, mirror +3. Catch someone within 30s or fade, lose up to 2 points and respawn. Mirror catches restore 40s. <b>E</b> use · <b>J</b> jump.</p>') +
+   '<p>Most points in 3 minutes wins. Stop and hold click or <b>Space</b> for 0.6s. Direct +1, mirror +3. Catch someone within 30s or fade, lose up to 2 points and respawn. Mirror catches restore 40s. <b>E</b> use · <b>J</b> jump.</p>')+
       devBlock +
-      '<label>Camera speed<input id="speed" type="range" min=".3" max="2" step=".1" value="' + sensitivity + '"></label>' +
-      '<label>Effects<input id="houseSfx" type="range" min="0" max="100" value="' + opts.volume + '"></label>' +
-      '<label>Music<input id="houseMusic" type="range" min="0" max="100" value="' + opts.music + '"></label>' +
-      '<label>Ambience<input id="houseAmbience" type="range" min="0" max="100" value="' + opts.ambience + '"></label>' +
-      '<label>Reduce motion<input type="checkbox" id="gently" ' + (opts.reduced ? 'checked' : '') + '></label>' +
-      '<label>Mute sound<input type="checkbox" id="quietly" ' + (opts.mute ? 'checked' : '') + '></label>' +
-      button('resume', 'Resume', 'primary') + button('quit', 'Exit to title', 'quiet'))
-    if (link) $<HTMLInputElement>('houseURL').value = link.link
+   '<label>Camera speed<input id="speed" type="range" min=".3" max="2" step=".1" value="'+sensitivity+'"></label>'+
+   '<label>Effects<input id="houseSfx" type="range" min="0" max="100" value="'+opts.volume+'"></label>'+
+   '<label>Music<input id="houseMusic" type="range" min="0" max="100" value="'+opts.music+'"></label>'+
+   '<label>Ambience<input id="houseAmbience" type="range" min="0" max="100" value="'+opts.ambience+'"></label>'+
+   '<label>Reduce motion<input type="checkbox" id="gently" '+(opts.reduced?'checked':'')+'></label>'+
+   '<label>Mute sound<input type="checkbox" id="quietly" '+(opts.mute?'checked':'')+'></label>'+
+   button('resume',online?'Close menu':'Resume','primary')+button('quit',online?'Leave house':'Exit to title','quiet danger-quiet'))
+  if(link)$<HTMLInputElement>('houseURL').value=link.link||link.code
+ }
+ function savedName(){
+  try{return (localStorage.getItem('manor.name')||'').trim()}catch{return ''}
+ }
+ function party(code='',error='',errorField=''){
+  sound.setMusicMood('lobby')
+  const locked=code.trim().toUpperCase()
+  pendingInviteCode=locked
+  const initialName=pendingNameDraft||savedName()||getOpenGameHandle()
+  modal('party',locked?'Join House '+esc(locked):'Private house',
+   '<form id="partyForm" novalidate>'+
+    '<p>Up to 32 guests. Your name is visible in the house. The server receives your IP address.</p>'+
+    tailor()+
+    (locked?'':'<label>Host mode<select id="partyMode"><option value="shard-race" '+(partyMode==='shard-race'?'selected':'')+'>Shard Race</option><option value="soiree" '+(partyMode==='soiree'?'selected':'')+'>Points Soirée</option></select></label>')+
+    (locked?'<div class="invite-pill">Invitation preserved for House <b>'+esc(locked)+'</b></div>':'')+
+    '<div class="field-block"><label for="username">Display name (required)</label><input id="username" name="username" placeholder="Enter a nickname" maxlength="'+NAME_MAX+'" autocomplete="nickname" required aria-invalid="false" data-error="nameError"><div id="nameError" class="field-error" role="alert"></div></div>'+
+    (locked?'<input id="roomcode" type="hidden" value="'+esc(locked)+'">':
+     '<div class="field-block"><label for="roomcode">House code</label><input id="roomcode" name="roomcode" placeholder="Leave blank to host" maxlength="6" autocomplete="off" aria-invalid="false" data-error="codeError"><div id="codeError" class="field-error" role="alert"></div></div>'+
+     '<label id="fillRow">Add bots (4 in Race, 12 in Points)<input id="fillSeats" type="checkbox" '+(pendingFill?'checked':'')+'></label>')+
+    '<button type="submit" class="primary" data-house="connect">'+(locked?'Confirm name & join house':'Create or join house')+'</button>'+
+    back+
+   '</form>')
+  const nameEl=$<HTMLInputElement>('username')
+  nameEl.value=initialName
+  const codeEl=$<HTMLInputElement>('roomcode')
+  if(!locked)codeEl.value=''
+  const syncFill=()=>{
+   const fillEl=document.getElementById('fillSeats') as HTMLInputElement|null
+   const fillRow=document.getElementById('fillRow')
+   if(!fillEl||!fillRow)return
+   const joining=!!codeEl.value.trim()
+   fillEl.disabled=joining
+   fillRow.classList.toggle('dimmed',joining)
   }
-  function party(code = '', defaultMode: GameMode = 'soiree') {
-    sound.setMusicMood('lobby')
-    modal('party', code ? 'Join the manor' : 'Play together',
-      '<p>Up to 32 people on the same network. Your display name is visible in the house. The host receives your IP address.</p>' +
-      (code ? '' : '<label>Match mode<select id="partyMode"><option value="soiree" ' + (defaultMode === 'soiree' ? 'selected' : '') + '>Points Soirée</option><option value="shard-race" ' + (defaultMode === 'shard-race' ? 'selected' : '') + '>Shard Race</option></select></label>') +
-      (code ? '' : '<label>Fill empty seats with bots<input id="fillSeats" type="checkbox" checked></label>') +
-      '<label>Your name<input id="username" placeholder="Guest" maxlength="18" autocomplete="off"></label>' +
-      '<label>House code<input id="roomcode" placeholder="Leave blank to host" maxlength="6" autocomplete="off"></label>' +
-      button('connect', code ? 'Join house' : 'Create or join', 'primary') + back)
-    $<HTMLInputElement>('roomcode').value = code
-    try { $<HTMLInputElement>('username').value = localStorage.getItem('manor.name') || '' } catch { }
+  if(!locked){
+   codeEl.addEventListener('input',()=>{
+    syncFill()
+    setFieldError(codeEl,'')
+   })
+   syncFill()
   }
+  let edited=!!initialName
+  nameEl.addEventListener('input',()=>{
+   edited=true
+   pendingNameDraft=nameEl.value
+   setFieldError(nameEl,'')
+  })
+  if(!edited){
+   onOpenGameHandle(handle=>{
+    if(!edited&&nameEl.isConnected&&panelMode==='party'&&handle)nameEl.value=handle.slice(0,NAME_MAX)
+   })
+  }
+  const form=$<HTMLFormElement>('partyForm')
+  form.addEventListener('submit',ev=>{
+   ev.preventDefault()
+   submitParty()
+  })
+  if(error){
+   if(errorField==='code'&&!locked)setFieldError(codeEl,error)
+   else setFieldError(nameEl,error)
+  }
+  nameEl.focus()
+ }
+ function setFieldError(input:HTMLInputElement,msg:string){
+  const errId=input.dataset.error
+  const box=errId?document.getElementById(errId):null
+  if(msg){
+   input.setAttribute('aria-invalid','true')
+   if(errId)input.setAttribute('aria-describedby',errId)
+   if(box)box.textContent=msg
+  }else{
+   input.setAttribute('aria-invalid','false')
+   input.removeAttribute('aria-describedby')
+   if(box)box.textContent=''
+  }
+ }
+ function submitParty(){
+  const nameEl=document.getElementById('username') as HTMLInputElement|null
+  const codeEl=document.getElementById('roomcode') as HTMLInputElement|null
+  const fillEl=document.getElementById('fillSeats') as HTMLInputElement|null
+  if(!nameEl)return
+  const rawName=nameEl.value
+  pendingNameDraft=rawName
+  const check=validateName(rawName)
+  if(!check.ok){
+   setFieldError(nameEl,check.error)
+   nameEl.focus()
+   return
+  }
+  setFieldError(nameEl,'')
+  const code=(codeEl?.value||'').trim().toUpperCase()
+  const fill=fillEl?fillEl.checked:pendingFill
+  pendingFill=fill
+  pendingInviteCode=code
+  try{localStorage.setItem('manor.name',check.name)}catch{}
+  start(0,code,check.name,fill,'',partyMode)
+ }
+ function quit(clearUrl=true){
+  active=false;link?.close();link=undefined;startPending=false
+  release();reset();dismiss();holder.hidden=true;$('title').hidden=false
+  $('houseOverlay').hidden=$('pauseOverlay').hidden=$('countdownOverlay').hidden=$('holdBanner').hidden=$('results').hidden=true
+  musicDirector.reset();sound.duckMusic('pause',false);sound.setMusicMood('title')
+  if(clearUrl&&location.search.includes('manor='))history.replaceState(null,'',location.pathname)
+ }
   function shardMenu() {
     sound.setMusicMood('lobby')
     modal('shards', 'Shard Race',
       '<p>Start your mirror, fight for three outer shards as the house opens, and light your whole mirror in the upstairs Ballroom.</p>' +
-      button('shards4', 'Play Shard Race  ·  4 Guests', 'primary') +
+      tailor()+button('shards4', 'Play Shard Race  ·  4 Guests', 'primary') +
       button('shards2', 'Play Shard Race  ·  1v1 Duel') +
       (standalone ? '' : button('shardsOnline', 'Host or Join Online')) +
       back)
   }
-  function quit() {
-    active = false; link?.close(); link = undefined
-    release(); reset(); dismiss(); holder.hidden = true; $('title').hidden = false
-    musicDirector.reset(); sound.duckMusic('pause', false); sound.setMusicMood('title')
-    if (location.search.includes('manor=')) history.replaceState(null, '', location.pathname)
-  }
-  function start(count: number, code = '', mode: GameMode = 'soiree') {
-    if (active) return
-    const fill = $<HTMLInputElement>('fillSeats')?.checked ?? false
-    const name = $<HTMLInputElement>('username')?.value?.trim() || ''
-    if (name) try { localStorage.setItem('manor.name', name) } catch { }
-    active = true; dismiss(); reset(); musicDirector.reset(); caughtThisFrame = false
-    netReady = false; netStatus = ''; me = 1; pos = undefined
-    bank = yaw = foot = portraitTimer = 0; stamp = message = ''
-    droppedByCatch.clear()
-    round = mode === 'shard-race'
-      ? newShardRound({
-        damageRule: shardDamageRule,
-        apertureGrowth: shardApertureGrowth,
-        upstairsEnabled: shardUpstairsEnabled,
-        explore: count === 1
-      })
-      : newRound(count === 1)
-    lastRound = lastFade = lastDrawer = 0; previousTime = FADE; resultsKey = ''; wasSeated = false; prevVy = 0; wasBounced = false; lastRoomShown = ''; lastUrgentSec = 0; feedItems.length = 0; $('catchFeed').replaceChildren()
-    $('results').hidden = $('prompt').hidden = $('roundClock').hidden = $('fadeDial').hidden = $('dangerArc').hidden = $('fitBar').hidden = $('shardCompass').hidden = true
-    holder.classList.remove('fading', 'ended')
-    agents = Array.from({ length: count }, (_, i) => {
-      const p = { ...make(i + 1, names[i]), bot: i !== 0 }
-      if (mode === 'shard-race') Object.assign(p, SHARD_SPAWNS[i % SHARD_SPAWNS.length])
-      return p
-    })
-    if (agents[0]) yaw = agents[0].yaw
-    holder.hidden = false; $('title').hidden = true; canvas.focus(); lock()
-    arrival = true; $('arrival').hidden = false; $('arrival').textContent = mode === 'shard-race' ? 'Entering Shard Race…' : 'Entering Bellweather Manor…'
-    $('notices').textContent = $('warning').textContent = $('place').textContent = $('portraitCount').textContent = $('crowd').textContent = $('instruction').textContent = ''
-    $('mark').hidden = true
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-      if (!active) return
-      try {
-        view ??= new View(canvas)
-        view.pitch = .18; view.zoom = view.arm = 3.35; view.resize()
-        for (const a of view.actors.values()) a.placed = false
-        if (!count) link = new ManorLink(name, code, fill, {
-          mode, damageRule: shardDamageRule, apertureGrowth: shardApertureGrowth, upstairsEnabled: shardUpstairsEnabled
-        })
-        tLast = started = performance.now(); frame(tLast)
-      } catch (e) { console.error(e); modal('error', 'Unable to enter', '<p>Check WebGL 2 and hardware acceleration, then try again.</p>' + button('quit', 'Return')) }
-    }))
-  }
-  document.addEventListener('click', e => {
-    const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-house]')
-    if (!b) return
-    sound.wake(); sound.play('ui')
-    const a = b.dataset.house
-    if (a === 'enter') start(12, '', 'soiree')
+ function start(count:number,code='',playerName='',fill=false,resumeToken='',mode:GameMode='soiree'){
+  if(active)return
+  active=true;dismiss();reset();musicDirector.reset();caughtThisFrame=false;startPending=false
+  netReady=false;netStatus='';me=1;pos=undefined;viewResults=true;lastPhase='';lastNoticeSeq=0;lastWarnSeq=0
+  lobbyStamp=pauseStamp=resultFooterStamp=''
+  bank=yaw=foot=portraitTimer=0;stamp=message=''
+  const settings={mode,damageRule:shardDamageRule,apertureGrowth:shardApertureGrowth,upstairsEnabled:shardUpstairsEnabled,look:preference()}
+  round=count?(mode==='shard-race'?newShardRound(settings):newRound(count===1)):newRound(false,'lobby')
+  droppedByCatch.clear()
+  trophy.hidden=true;view?.trophy.clear();portrait.dataset.look=''
+  $('fitBar').hidden=$('shardCompass').hidden=$('mirrorHud').hidden=true
+  lastRound=lastFade=lastDrawer=0;previousTime=FADE;resultsKey='';wasSeated=false;prevVy=0;wasBounced=false;lastRoomShown='';lastUrgentSec=0;feedItems.length=0;$('catchFeed').replaceChildren()
+  $('results').hidden=$('prompt').hidden=$('roundClock').hidden=$('fadeDial').hidden=$('dangerArc').hidden=true
+  $('houseOverlay').hidden=$('pauseOverlay').hidden=$('countdownOverlay').hidden=$('holdBanner').hidden=true
+  holder.classList.remove('fading','ended')
+  agents=Array.from({length:count},(_,i)=>({...make(i+1,names[i]),bot:i!==0,...(mode==='shard-race'?SHARD_SPAWNS[i%SHARD_SPAWNS.length]:{})}))
+  if(agents[0]){agents[0].look=settings.look;yaw=agents[0].yaw}
+  holder.hidden=false;$('title').hidden=true;canvas.focus()
+  if(count)lock()
+  arrival=true;$('arrival').hidden=false;$('arrival').textContent=count?'Entering Bellweather Manor…':'Connecting to house…'
+  $('notices').textContent=$('warning').textContent=$('place').textContent=$('portraitCount').textContent=$('rankPill').textContent=$('crowd').textContent=$('instruction').textContent=''
+  $('mark').hidden=true
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+   if(!active)return
+   try{
+    view??=new View(canvas)
+    view.pitch=.18;view.zoom=view.arm=3.35;view.resize()
+    for(const a of view.actors.values())a.placed=false
+    if(!count)link=new ManorLink(playerName,code,fill,settings,resumeToken)
+    tLast=started=performance.now();frame(tLast)
+   }catch(e){console.error(e);modal('error','Unable to enter','<p>Check WebGL 2 and hardware acceleration, then try again.</p>'+button('quit','Return'))}
+  }))
+ }
+ document.addEventListener('click',e=>{
+  const b=(e.target as HTMLElement).closest<HTMLButtonElement>('button[data-house]')
+  if(!b)return
+  sound.wake();sound.play('ui')
+  const a=b.dataset.house
     if (a === 'shards') shardMenu()
-    if (a === 'shards4') start(4, '', 'shard-race')
-    if (a === 'shards2') start(2, '', 'shard-race')
-    if (a === 'shardsOnline') party('', 'shard-race')
+    if (a === 'shards4') start(4,'','',false,'','shard-race')
+    if (a === 'shards2') start(2,'','',false,'','shard-race')
+    if (a === 'shardsOnline') {partyMode='shard-race';party()}
     if (a === 'rematch') {
       if (round.phase === 'results') {
         if (link) link.rematch()
@@ -254,35 +418,67 @@ export function installHouse(sound: Sound, opts: Options, apply: () => void, leg
         else round.left = 1
       }
     }
-    if (a === 'modes') modal('more', 'More ways to play', '<p>Enter the manor to hunt reflections among eleven roaming guests. Explore without rivals, try Shard Race, try a full crowd, or visit the original overhead duel.</p>' + button('shards', 'Shard Race', 'primary') + button('empty', 'Explore alone') + button('crowded', 'Play with 31 bots') + button('classic', 'The Silver Salon') + back)
-    if (a === 'classic') { dismiss(); legacy() }
-    if (a === 'empty') start(1, '', 'soiree')
-    if (a === 'crowded') start(32, '', 'soiree')
-    if (a === 'party') party('', 'soiree')
-    if (a === 'connect') {
-      const code = $<HTMLInputElement>('roomcode').value.trim()
-      const modeSel = ($('partyMode') as HTMLSelectElement | null)?.value as GameMode | undefined
-      start(0, code, code ? 'soiree' : (modeSel === 'shard-race' ? 'shard-race' : 'soiree'))
-    }
-    if (a === 'visit' && touring()) { tour(Number($<HTMLSelectElement>('visit').value)); dismiss() }
-    if (a === 'pause') pause()
-    if (a === 'quit') quit()
-    if (a === 'close' || a === 'resume') { dismiss(); if (!active) sound.setMusicMood('title') }
-    if (a === 'copy') {
-      const input = $<HTMLInputElement>('houseURL'); input.select()
-      const fallback = () => { b.textContent = 'Press Ctrl or ⌘ + C' }
-      if (navigator.clipboard) navigator.clipboard.writeText(input.value).then(() => b.textContent = 'Invitation copied', fallback)
-      else fallback()
-    }
-  })
-  panel.oninput = e => {
-    const el = e.target as HTMLInputElement
-    if (el.id === 'gently') opts.reduced = el.checked
-    if (el.id === 'quietly') opts.mute = el.checked
-    if (el.id === 'houseSfx') { opts.volume = Number(el.value); opts.mute = false; $<HTMLInputElement>('quietly').checked = false }
-    if (el.id === 'houseMusic') { opts.music = Number(el.value); opts.mute = false; $<HTMLInputElement>('quietly').checked = false }
-    if (el.id === 'houseAmbience') { opts.ambience = Number(el.value); opts.mute = false; $<HTMLInputElement>('quietly').checked = false }
-    if (el.id === 'speed') sensitivity = Number(el.value)
+  if(a==='enter')start(12)
+  if(a==='modes')modal('more','More ways to play',tailor()+'<p>Choose a guest for Shard Race and Points Soirée. Explore without rivals, try a full crowd, or visit the original overhead duel.</p>'+button('empty','Explore alone','primary')+button('crowded','Play with 31 bots')+button('classic','The Silver Salon')+back)
+  if(a==='classic'){dismiss();legacy()}
+  if(a==='empty')start(1)
+  if(a==='crowded')start(32)
+  if(a==='party'){pendingNameDraft='';party()}
+  if(a==='connect'){e.preventDefault();submitParty()}
+  if(a==='visit'&&touring()){tour(Number($<HTMLSelectElement>('visit').value));dismiss()}
+  if(a==='pause')pause()
+  if(a==='quit')quit(true)
+  if(a==='close'||a==='resume'){
+   const wasParty=panelMode==='party'
+   dismiss()
+   if(!active){
+    sound.setMusicMood('title')
+    if(wasParty&&location.search.includes('manor='))history.replaceState(null,'',location.pathname)
+   }
+  }
+  if(a==='copy'){
+   const input=$<HTMLInputElement>('houseURL')
+   copyText(input.value,b,input)
+  }
+  if(a==='copy-lobby'){
+   const input=$<HTMLInputElement>('lobbyInviteInput')
+   copyText(input.value,b,input)
+  }
+  if(a==='copy-result'&&link){
+   copyText(link.link||link.code,b)
+  }
+  if(a==='host-start'&&link&&link.canStart&&!startPending){
+   startPending=true;b.disabled=true
+   link.command('start')
+  }
+  if(a==='host-pause'&&link&&link.isHost){
+   if(panel.open)dismiss()
+   link.command('pause')
+  }
+  if(a==='host-resume'&&link&&link.isHost){
+   if(panel.open)dismiss()
+   link.command('resume')
+  }
+  if(a==='host-end'&&link&&link.isHost){
+   confirmEnd()
+  }
+  if(a==='host-end-confirm'&&link&&link.isHost){
+   dismiss()
+   link.command('end')
+  }
+  if(a==='back-lobby'&&link&&round.phase==='results'){
+   viewResults=false
+   lobbyStamp=''
+   syncHouseOverlays()
+  }
+  if(a==='view-results'&&link&&round.phase==='results'){
+   viewResults=true
+   resultsKey=''
+   syncHouseOverlays()
+  }
+ })
+ panel.oninput=e=>{
+  const el=e.target as HTMLInputElement
     if (el.id === 'devDamage') {
       shardDamageRule = el.value === 'loose-only' ? 'loose-only' : 'wall-breaks-fitted'
       if (round.shard) round.shard.damageRule = shardDamageRule
@@ -295,52 +491,84 @@ export function installHouse(sound: Sound, opts: Options, apply: () => void, leg
       shardUpstairsEnabled = el.checked
       if (round.shard) round.shard.upstairsEnabled = shardUpstairsEnabled
     }
-    apply()
+  if(el.id==='tailor')try{localStorage.setItem('manor.look',finish(el.value))}catch{}
+  if(el.id==='partyMode')partyMode=el.value==='shard-race'?'shard-race':'soiree'
+  if(el.id==='gently')opts.reduced=el.checked
+  if(el.id==='quietly')opts.mute=el.checked
+  if(el.id==='houseSfx'){opts.volume=Number(el.value);opts.mute=false;$<HTMLInputElement>('quietly').checked=false}
+  if(el.id==='houseMusic'){opts.music=Number(el.value);opts.mute=false;$<HTMLInputElement>('quietly').checked=false}
+  if(el.id==='houseAmbience'){opts.ambience=Number(el.value);opts.mute=false;$<HTMLInputElement>('quietly').checked=false}
+  if(el.id==='speed')sensitivity=Number(el.value)
+  apply()
+ }
+ panel.oncancel=e=>{
+  e.preventDefault()
+  if(panelMode==='error')quit(true)
+  else{
+   const wasParty=panelMode==='party'
+   dismiss()
+   if(!active&&wasParty&&location.search.includes('manor='))history.replaceState(null,'',location.pathname)
   }
-  panel.oncancel = e => { e.preventDefault(); if (panelMode === 'error') quit(); else dismiss() }
-  const look = (dx: number, dy: number) => {
-    if (!view) return
-    yaw += dx * .00265 * sensitivity; view.pitch = Math.max(-.57, Math.min(.92, view.pitch + dy * .0022 * sensitivity))
+ }
+ const look=(dx:number,dy:number)=>{
+  if(!view||!inPlayableRound())return
+  yaw+=dx*.00265*sensitivity;view.pitch=Math.max(-.57,Math.min(.92,view.pitch+dy*.0022*sensitivity))
+ }
+ canvas.oncontextmenu=e=>e.preventDefault()
+ canvas.onmousedown=e=>{
+  if(!inPlayableRound())return
+  if(e.button===2)drag=true
+  if(e.button===0){mouse=true;latched=!latched;lock()}
+ }
+ window.addEventListener('mouseup',e=>{if(e.button===2)drag=false;else mouse=false})
+ window.addEventListener('mousemove',e=>{
+  if(inPlayableRound()&&(document.pointerLockElement===canvas||drag))look(e.movementX,e.movementY)
+ })
+ canvas.onwheel=e=>{if(!inPlayableRound())return;e.preventDefault();if(view)view.zoom=Math.max(1.85,Math.min(5,view.zoom+e.deltaY*.0035))}
+ window.addEventListener('keydown',e=>{
+  if(!active||panel.open||e.ctrlKey||e.metaKey||e.altKey)return
+  if(e.code==='Escape'||e.code==='KeyP'){
+   if(mapOpen){mapOpen=false;$('floorplan').hidden=true}
+   else pause()
+   return
   }
-  canvas.oncontextmenu = e => e.preventDefault()
-  canvas.onmousedown = e => {
-    if (!active || panel.open) return
-    if (e.button === 2) drag = true
-    if (e.button === 0) { mouse = true; latched = !latched; lock() }
+  if(!inPlayableRound())return
+  if(['Tab','Space','ArrowDown','ArrowUp','ArrowRight','ArrowLeft'].includes(e.code))e.preventDefault()
+  if(e.repeat)return
+  if(e.code==='KeyV'&&view){view.firstPerson=!view.firstPerson;announce(view.firstPerson?'Eye level':'Follow camera',1.2)}
+  if(e.code==='KeyE')use=true
+  if(e.code==='KeyJ')jumpBuffer=4
+  if(touring()&&(e.code==='BracketLeft'||e.code==='BracketRight')){
+   tour((roomId(pos!.x,pos!.y,pos!.z)+rooms.length+(e.code==='BracketRight'?1:-1))%rooms.length);return
   }
-  window.addEventListener('mouseup', e => { if (e.button === 2) drag = false; else mouse = false })
-  window.addEventListener('mousemove', e => {
-    if (active && !panel.open && (document.pointerLockElement === canvas || drag)) look(e.movementX, e.movementY)
-  })
-  canvas.onwheel = e => { e.preventDefault(); if (view) view.zoom = Math.max(1.85, Math.min(5, view.zoom + e.deltaY * .0035)) }
-  window.addEventListener('keydown', e => {
-    if (!active || panel.open || e.ctrlKey || e.metaKey || e.altKey) return
-    if (e.code === 'Escape' || e.code === 'KeyP') { if (mapOpen) { mapOpen = false; $('floorplan').hidden = true } else pause(); return }
-    if (['Tab', 'Space', 'ArrowDown', 'ArrowUp', 'ArrowRight', 'ArrowLeft'].includes(e.code)) e.preventDefault()
-    if (e.repeat) return
-    if (e.code === 'KeyE') use = true
-    if (e.code === 'KeyJ') jumpBuffer = 4
-    if (touring() && (e.code === 'BracketLeft' || e.code === 'BracketRight')) {
-      tour((roomId(pos!.x, pos!.y, pos!.z) + rooms.length + (e.code === 'BracketRight' ? 1 : -1)) % rooms.length); return
-    }
-    if (e.code === 'Space') latched = !latched
-    if (e.code === 'KeyM') { mapOpen = !mapOpen; $('floorplan').hidden = !mapOpen }
-    keys.add(e.code)
-  })
-  window.addEventListener('keyup', e => { keys.delete(e.code) })
-  window.addEventListener('blur', reset)
-  window.addEventListener('resize', () => { if (active) view?.resize() })
-  document.addEventListener('visibilitychange', () => { if (document.hidden && active && !link) pause() })
-  onHostPause(paused => { if (paused && active) { reset(); if (!link) pause() } })
-  canvas.addEventListener('webglcontextlost', e => {
-    e.preventDefault(); modal('error', 'Graphics interrupted', '<p>Wait for the graphics device to recover or reload this page.</p>' + button('quit', 'Return'))
-  })
-  if (standalone) { const b = document.querySelector<HTMLButtonElement>('[data-house=party]')!; b.dataset.house = 'empty'; b.querySelector('span')!.textContent = 'Explore alone' }
-  else {
-    const code = params.get('manor')
-    if (code) party(code)
+  if(e.code==='Space')latched=!latched
+  if(e.code==='KeyM'){mapOpen=!mapOpen;$('floorplan').hidden=!mapOpen}
+  keys.add(e.code)
+ })
+ window.addEventListener('keyup',e=>{keys.delete(e.code)})
+ window.addEventListener('blur',reset)
+ window.addEventListener('resize',()=>{if(active)view?.resize()})
+ document.addEventListener('visibilitychange',()=>{if(document.hidden&&active){reset();if(!link)pause()}})
+ onHostPause(paused=>{if(paused&&active){reset();if(!link)pause()}})
+ canvas.addEventListener('webglcontextlost',e=>{
+  e.preventDefault();modal('error','Graphics interrupted','<p>Wait for the graphics device to recover or reload this page.</p>'+button('quit','Return'))
+ })
+ if(standalone){
+  const b=document.querySelector<HTMLButtonElement>('[data-house=party]')!
+  b.dataset.house='empty';b.querySelector('span')!.textContent='Explore alone'
+ }else{
+  const incoming=getOpenGameInviteCode()||(new URLSearchParams(location.search).get('manor')||'').trim().toUpperCase()
+  if(incoming){
+   const nav=performance.getEntriesByType?.('navigation')[0] as PerformanceNavigationTiming|undefined
+   const saved=savedSession()
+   if(nav?.type==='reload'&&saved?.code===incoming&&saved.token){
+    start(0,incoming,savedName(),false,saved.token)
+   }else{
+    party(incoming)
+   }
   }
-  function announce(text: string, seconds = 2.6) { message = text; portraitTimer = performance.now() + seconds * 1000 }
+ }
+ function announce(text:string,seconds=2.8){message=text;portraitTimer=performance.now()+seconds*1000}
 
   function spatialAudio(p: Person, x: number, y: number, z: number) {
     const dx = x - p.x, dy = y - p.y, dz = z - p.z
@@ -471,23 +699,348 @@ export function installHouse(sound: Sound, opts: Options, apply: () => void, leg
     }
   }
 
-  function tick() {
-    const down = (...s: string[]) => Number(s.some(k => keys.has(k)))
-    const input: Input = {
-      forward: down('KeyW', 'ArrowUp') - down('KeyS', 'ArrowDown'),
-      strafe: down('KeyD') - down('KeyA'),
-      sprint: !!down('ShiftLeft', 'ShiftRight'),
-      yaw,
-      raise: false,
-      use: use,
-      useHeld: keys.has('KeyE'),
-      jump: jumpBuffer > 0,
+ function renderBoard(board:Result[],heading:string,victorText:string,subText:string){
+  $('resultHeading').textContent=heading
+  $('victor').textContent=victorText
+  $('resultSub').textContent=subText
+  const race=isShardMode()
+  $('winMirror').hidden=!(race&&round.shard?.endReason==='complete'&&round.endReason==='completed')
+  $('rematchBtn').hidden=!race||!!link
+  const heads=document.querySelectorAll<HTMLElement>('.board-table thead th')
+  heads.forEach((th,i)=>{if(i>=2){th.hidden=race&&i>=4;th.textContent=(race?['Center','Outer']:['Points','Direct','Wall','Framed','Fades'])[i-2]??''}})
+  const body=$('boardBody')
+  body.replaceChildren()
+  for(const row of board){
+   const tr=document.createElement('tr')
+   const isMe=!row.bot&&row.id===me
+   if(isMe)tr.classList.add('is-me')
+   if(row.left)tr.classList.add('is-left')
+   const placeTd=document.createElement('td')
+   placeTd.className='col-place'
+   placeTd.textContent=(row.tied?'T-':'')+ordinal(row.place)
+   const nameTh=document.createElement('th')
+   nameTh.scope='row'
+   nameTh.className='col-name'
+   const nameSpan=document.createElement('span')
+   nameSpan.textContent=row.name
+   nameTh.append(nameSpan)
+   if(isMe){
+    const badge=document.createElement('span');badge.className='tag-badge you';badge.textContent='You';nameTh.append(badge)
+   }
+   if(row.bot){
+    const badge=document.createElement('span');badge.className='tag-badge bot';badge.textContent='Bot';nameTh.append(badge)
+   }
+   if(row.left){
+    const badge=document.createElement('span');badge.className='tag-badge left';badge.textContent='Left';nameTh.append(badge)
+   }
+   const cells=(race?[row.hasCenter?"Fitted":"Empty",row.fitted+" / 3"]:[row.score,row.directs,row.banks,row.framed,row.fades]).map(v=>{
+    const td=document.createElement('td');td.className='col-num';td.textContent=String(v);return td
+   })
+   tr.append(placeTd,nameTh,...cells)
+   body.append(tr)
+  }
+ }
+
+ function buildResultsSummary(board:Result[]){
+  const reason=round.endReason||'completed'
+  if(round.shard){
+   const sr=round.shard,winner=board.find(a=>a.id===sr.winnerId)
+   const done=sr.endReason==='complete',official=reason==='completed'
+   const heading='SHARD RACE '+round.number+'  ◆  '+(!official?'ROUND ENDED':done?'BALLROOM VICTORY':'TIME EXPIRED')
+   const victorText=!official?(reason==='early'?'Ended by host':'Not enough players'):sr.draw||!winner?'Draw':(winner.id===me?'You':winner.name)+(done?' lit the mirror':winner.id===me?' win':' wins')
+   const subText=!official?'No official winner':done?'The winning mirror is complete.':'Most fitted outer shards wins.'
+   return {heading,victorText,subText}
+  }
+  const heading=reason==='early'?'SOIRÉE '+round.number+'   ◆   ENDED EARLY BY HOST':
+   reason==='not_enough_players'?'SOIRÉE '+round.number+'   ◆   NOT ENOUGH PLAYERS':
+   'SOIRÉE '+round.number+'   ◆   FINAL STANDINGS'
+  const mineIdx=board.findIndex(a=>a.id===me&&!a.bot)
+  const myRow=mineIdx>=0?board[mineIdx]:null
+  let victorText=''
+  let subText=''
+  if(reason==='early'){
+   victorText='Ended early by host'
+   subText='No official winner recorded'+(myRow?'  ·  Your standing: '+(myRow.tied?'T-':'')+ordinal(myRow.place)+' ('+myRow.score+' pts)':'')
+  }else if(reason==='not_enough_players'){
+   victorText='Not enough players'
+   subText='Round ended with fewer than 2 active players — no official winner recorded'
+  }else{
+   const best=board[0]
+   const winners=best&&best.score>0?board.filter(r=>r.place===1):[]
+   if(!winners.length){
+    victorText='No winner'
+   }else if(winners.length>1){
+    victorText=winners.length<=3?'Shared victory · '+winners.map(w=>w.name).join(' & '):'Shared victory ('+winners.length+' tied)'
+   }else if(winners[0].id===me&&!winners[0].bot){
+    victorText='You won'
+   }else{
+    victorText=winners[0].name+' wins'
+   }
+   subText=myRow?
+    'Your place: '+(myRow.tied?'T-':'')+ordinal(myRow.place)+' of '+board.length+'  ·  '+myRow.score+' pts  ·  '+myRow.directs+' direct  ·  '+myRow.banks+' wall  ·  '+myRow.framed+' framed  ·  '+myRow.fades+' fades':
+    'You will join the next round'
+  }
+  return {heading,victorText,subText}
+ }
+
+ function renderHouseLobby(house:HouseState){
+  const waiting=!!link?.isWaiting
+  const connected=house.members.filter(m=>m.connected).length
+  const hostName=house.members.find(m=>m.host)?.name||'Host'
+  const key=[
+   house.code,house.phase,house.number,house.hostId,house.fill,house.bots,house.holdSeconds,
+   waiting,link!.link,link!.linkKind,link!.canStart,startPending,house.notice?.seq||0,
+   waiting&&house.phase==='playing'?Math.ceil(round.left/HZ):0,
+   house.members.map(m=>`${m.id}:${m.name}:${+m.connected}:${+m.host}:${+m.waiting}:${+m.inRound}`).join(',')
+  ].join('|')
+  if(key===lobbyStamp)return
+  lobbyStamp=key
+  $('lobbyEyebrow').textContent=(isShardMode()?'SHARD RACE':'POINTS SOIRÉE')+'  ·  '+house.code
+  $('lobbyHeading').textContent=waiting?'Waiting for next round':'House '+house.code
+  $('lobbyMeta').textContent=
+   connected+' connected '+(connected===1?'human':'humans')+' (cap '+house.capacity+' humans)  ·  '+
+   (house.fill?'Bot fill: On (fills to '+house.botTarget+' total)':'Bot fill: Off (humans only, min 2 to start)')
+  const waitEl=$('lobbyWaitStatus')
+  if(waiting){
+   waitEl.hidden=false
+   waitEl.textContent=house.phase==='paused'?
+    'Round '+house.number+' is paused by host — you will take a seat when the next round starts.':
+    house.phase==='countdown'?
+    'Round '+house.number+' is starting — you will take a seat on the next round.':
+    'Round '+house.number+' in progress ('+formatClock(round.left)+' remaining) — you will take a seat when the next round starts.'
+  }else{
+   waitEl.hidden=true
+   waitEl.textContent=''
+  }
+  $('lobbyNotice').textContent=house.notice?.text||''
+  $('rosterCount').textContent=connected+' / '+house.capacity+' humans'
+  const list=$('rosterList')
+  list.replaceChildren()
+  for(const m of house.members){
+   const li=document.createElement('li')
+   if(m.id===me)li.classList.add('is-me')
+   if(!m.connected)li.classList.add('is-dc')
+   const nm=document.createElement('span')
+   nm.className='roster-name'
+   nm.textContent=m.name
+   const tags=document.createElement('span')
+   tags.className='roster-tags'
+   const addTag=(label:string,cls:string)=>{const t=document.createElement('span');t.className='tag-badge '+cls;t.textContent=label;tags.append(t)}
+   if(m.host)addTag('Host','host')
+   if(m.id===me)addTag('You','you')
+   if(!m.connected)addTag('Reconnecting…','warn')
+   else if(m.waiting)addTag('Waiting for next round','wait')
+   else if(m.inRound&&house.phase!=='lobby'&&house.phase!=='results')addTag('Playing','live')
+   li.append(nm,tags)
+   list.append(li)
+  }
+  $('lobbyInviteLabel').textContent=inviteLabel(link!.linkKind)
+  $<HTMLInputElement>('lobbyInviteInput').value=link!.link||house.code
+  const actions=$('lobbyPrimaryActions')
+  actions.replaceChildren()
+  if(!waiting&&(house.phase==='lobby'||house.phase==='results')){
+   if(link!.isHost){
+    const btn=document.createElement('button')
+    btn.type='button'
+    btn.className='primary'
+    btn.dataset.house='host-start'
+    btn.textContent=house.number>0?'Start next round':isShardMode()?'Start Shard Race':'Start soirée'
+    btn.disabled=!link!.canStart||startPending
+    actions.append(btn)
+    if(!link!.canStart&&!house.fill){
+     const hint=document.createElement('span')
+     hint.className='start-hint'
+     hint.textContent='Waiting for at least 2 connected humans to start.'
+     actions.append(hint)
     }
-    use = false
-    if (jumpBuffer > 0) jumpBuffer--
-    if (input.forward || input.strafe || input.use || input.jump) latched = false
-    input.raise = opts.toggle ? latched : mouse || !!down('Space')
-    let events: Catch[]
+   }else{
+    const hint=document.createElement('span')
+    hint.className='start-hint'
+    hint.textContent='Waiting for '+hostName+' to start'+(house.number>0?' the next round':' the round')+'…'
+    actions.append(hint)
+   }
+   if(house.phase==='results'&&house.number>0){
+    const peek=document.createElement('button')
+    peek.type='button'
+    peek.dataset.house='view-results'
+    peek.textContent='View round '+house.number+' results'
+    actions.append(peek)
+   }
+  }
+ }
+
+ function renderPauseOverlay(house:HouseState){
+  const hostName=house.members.find(m=>m.host)?.name||'Host'
+  const key=[house.code,house.number,house.hostId,hostName,link!.isHost,house.notice?.seq||0].join('|')
+  if(key===pauseStamp)return
+  pauseStamp=key
+  $('pauseEyebrow').textContent='HOUSE '+house.code+'  ·  SOIRÉE '+house.number
+  $('pauseSub').textContent='Host: '+hostName+'  ·  Match clock, reflection timers, movement, and captures are frozen.'
+  $('pauseNotice').textContent=house.notice?.text||''
+  const box=$('pauseHostActions')
+  box.replaceChildren()
+  if(link!.isHost){
+   const res=document.createElement('button')
+   res.type='button';res.className='primary';res.dataset.house='host-resume';res.textContent='Resume round'
+   const end=document.createElement('button')
+   end.type='button';end.className='danger-outline';end.dataset.house='host-end';end.textContent='End round early'
+   box.append(res,end)
+  }else{
+   const wait=document.createElement('span')
+   wait.className='start-hint'
+   wait.textContent='Waiting for '+hostName+' to resume the round…'
+   box.append(wait)
+  }
+ }
+
+ function renderResultFooter(house:HouseState){
+  const connected=house.members.filter(m=>m.connected)
+  const hostName=house.members.find(m=>m.host)?.name||'Host'
+  const key=[
+   house.code,house.hostId,house.fill,link!.canStart,startPending,house.notice?.seq||0,
+   house.members.map(m=>`${m.id}:${m.name}:${+m.connected}:${+m.host}`).join(',')
+  ].join('|')
+  if(key===resultFooterStamp)return
+  resultFooterStamp=key
+  $('resultNotice').textContent=house.notice?.text||''
+  const strip=$('resultHouseStatus')
+  strip.replaceChildren()
+  const summary=document.createElement('div')
+  summary.className='house-strip-summary'
+  summary.textContent='House '+house.code+'  ·  Host: '+hostName+'  ·  '+connected.length+' connected '+(connected.length===1?'human':'humans')+(house.fill?' (bots fill to '+house.botTarget+')':' (bots off)')
+  const pills=document.createElement('div')
+  pills.className='house-strip-pills'
+  for(const m of house.members){
+   const pill=document.createElement('span')
+   pill.className='member-pill'+(m.host?' host':'')+(m.connected?'':' dc')
+   pill.textContent=m.name+(m.host?' ★':'')+(m.connected?'':' (reconnecting)')
+   pills.append(pill)
+  }
+  strip.append(summary,pills)
+  const actions=$('resultActions')
+  actions.replaceChildren()
+  if(link!.isHost){
+   const btn=document.createElement('button')
+   btn.type='button';btn.className='primary';btn.dataset.house='host-start';btn.textContent=isShardMode()?'Rematch now':'Start next round'
+   btn.disabled=!link!.canStart||startPending
+   actions.append(btn)
+   if(!link!.canStart&&!house.fill){
+    const hint=document.createElement('span')
+    hint.className='start-hint'
+    hint.textContent='Need at least 2 connected humans to start.'
+    actions.append(hint)
+   }
+  }else{
+   const hint=document.createElement('span')
+   hint.className='start-hint'
+   hint.textContent='Waiting for '+hostName+' to start the next round…'
+   actions.append(hint)
+  }
+ }
+
+ function syncHouseOverlays(){
+  if(!link||link.status!=='live'||!link.house)return
+  const house=link.house
+  if(house.notice&&house.notice.seq!==lastNoticeSeq){
+   lastNoticeSeq=house.notice.seq
+   if(!isShardMode()||house.phase!=='countdown')announce(house.notice.text,3.4)
+  }
+  if(link.warnSeq!==lastWarnSeq){
+   lastWarnSeq=link.warnSeq
+   announce(link.warnMessage,3.2)
+  }
+  if(round.phase!==lastPhase){
+   const prev=lastPhase
+   lastPhase=round.phase
+   startPending=false
+   if(round.phase==='paused'||prev==='paused'||round.phase==='countdown'||round.phase==='results'||round.phase==='lobby'){
+    reset();link.clearPending()
+   }
+   if(round.phase==='results'){
+    viewResults=true;resultsKey='';resultFooterStamp='';release()
+   }
+   if(round.phase==='countdown'){
+    if(isShardMode()){message='';portraitTimer=0}
+    viewResults=true;resultsKey='';feedItems.length=0;$('catchFeed').replaceChildren()
+    if(panel.open&&panelMode==='confirm-end')dismiss()
+    const meNow=agents.find(a=>a.id===me)
+    if(meNow)yaw=meNow.yaw
+   }
+   if(round.phase==='playing'&&prev==='countdown'){
+    sound.play('ready')
+    if(isShardMode()){message='';portraitTimer=0}else announce('Soirée '+round.number+' begins',2.4)
+   }
+   if(round.phase==='paused'||round.phase==='lobby'||link.isWaiting)release()
+  }
+  const waiting=link.isWaiting
+  const showLobby=round.phase==='lobby'||waiting||(round.phase==='results'&&!viewResults)
+  const showResults=round.phase==='results'&&viewResults
+  const showPaused=round.phase==='paused'&&!waiting
+  const showCountdown=round.phase==='countdown'&&!waiting
+  const showHold=round.phase==='playing'&&!waiting&&house.holdSeconds>0
+
+  $('houseOverlay').hidden=!showLobby
+  $('results').hidden=!showResults
+  $('pauseOverlay').hidden=!showPaused
+  $('countdownOverlay').hidden=!showCountdown
+  $('holdBanner').hidden=!showHold
+  $('soloNext').hidden=true
+  $('privateResultFooter').hidden=false
+  holder.classList.toggle('ended',showResults||showLobby||showPaused)
+
+  if(showLobby){
+   release()
+   renderHouseLobby(house)
+  }
+  if(showPaused){
+   release()
+   renderPauseOverlay(house)
+  }
+  if(showCountdown){
+   $('countdownRound').textContent=(isShardMode()?'SHARD RACE ':'SOIRÉE ')+round.number
+   $('countdownNum').textContent=String(Math.max(1,Math.ceil(round.left/HZ)))
+  }
+  if(showHold){
+   reset()
+   $('holdBanner').textContent='Waiting for disconnected player to return ('+house.holdSeconds+'s) · Clock & scoring paused'
+  }
+  if(showResults){
+   release()
+   const key=round.number+':'+round.endReason+':'+round.board.length
+   if(resultsKey!==key){
+    resultsKey=key
+    sound.play('result')
+    const {heading,victorText,subText}=buildResultsSummary(round.board)
+    renderBoard(round.board,heading,victorText,subText)
+   }
+   renderResultFooter(house)
+  }
+  if(showLobby||showResults||showPaused||showCountdown){
+   $('mark').hidden=true;$('bead').hidden=true;$('dangerArc').hidden=true
+   if(showLobby||showResults){
+    $('roundClock').hidden=true;$('fadeDial').hidden=true;$('prompt').hidden=true
+   }
+  }
+ }
+
+ function tick(){
+  const down=(...s:string[])=>Number(s.some(k=>keys.has(k)))
+  const canInput=inPlayableRound()
+  const input:Input=canInput?{
+   forward:down('KeyW','ArrowUp')-down('KeyS','ArrowDown'),
+   strafe:down('KeyD')-down('KeyA'),
+   sprint:!!down('ShiftLeft','ShiftRight'),
+   yaw,raise:false
+  }:{forward:0,strafe:0,sprint:false,yaw,raise:false}
+  if(canInput){
+   input.use=use;input.useHeld=keys.has("KeyE");input.jump=jumpBuffer>0;use=false
+   if(jumpBuffer>0)jumpBuffer--
+   if(input.forward||input.strafe||input.use||input.jump)latched=false
+   input.raise=opts.toggle?latched:mouse||!!down('Space')
+  }else{
+   use=false;jumpBuffer=0;latched=false
+  }
+  let events:Catch[]
     let shardEvs: ShardEvent[] = []
     if (link) {
       link.update(input); events = link.drain(); shardEvs = link.drainShardEvents()
@@ -503,6 +1056,8 @@ export function installHouse(sound: Sound, opts: Options, apply: () => void, leg
     const shard = isShardMode()
     if (lastRound !== round.number || (!shard && lastFade !== p.fades)) {
       const faded = !shard && lastRound === round.number
+      if(!faded){trophy.hidden=true;view?.trophy.clear();portrait.getAnimations().forEach(a=>a.cancel())}
+      else restore(true)
       if (lastRound) {
         yaw = p.yaw; latched = mouse = false
         droppedByCatch.clear()
@@ -510,7 +1065,7 @@ export function installHouse(sound: Sound, opts: Options, apply: () => void, leg
         if (!shard) announce(faded ? 'You faded  ·  Up to 2 points lost' : 'A new soirée begins')
         else { message = ''; portraitTimer = 0 }
         sound.play(faded ? 'break' : 'ready')
-        if (active && !panel.open) { canvas.focus(); lock() }
+        if (active && !panel.open && !link) { canvas.focus(); lock() }
       }
       lastRound = round.number; lastFade = p.fades
     }
@@ -560,6 +1115,16 @@ export function installHouse(sound: Sound, opts: Options, apply: () => void, leg
           if (!hadDrop) announce((e.who === me ? 'Framed ' + person : person + ' framed you') + (isBank ? '  ·  wall mirror' : ''))
         }
         if (e.who === me) {
+     restore(false)
+     const captured=e.portrait??victim
+     if(captured&&view){
+      const snapshot=recipe(captured.look)
+      trophy.dataset.look=snapshot.palette
+      trophy.querySelector('img')!.src=cameo(view.gl,snapshot.palette)
+      trophy.querySelector('figcaption')!.textContent=captured.name+(captured.bot?' · Bot':'')+' · '+e.subject
+      void view.trophy.hang(trophy.querySelector('img')!,trophy.querySelector('figcaption')!.textContent!)
+      trophy.hidden=false
+     }
           if (isBank) sound.playMirrorCatch(10)
           else sound.play('catch')
           if (!shard) popScore(isBank ? '+3  MIRROR' : '+1', isBank)
@@ -647,16 +1212,17 @@ export function installHouse(sound: Sound, opts: Options, apply: () => void, leg
     comp.style.transform = 'rotate(' + Math.round(bearing * 180 / Math.PI) + 'deg)'
   }
 
-  function roundUI(p: Person, now: number) {
-    const shard = isShardMode()
-    const playing = round.phase === 'playing', ended = round.phase === 'results'
-    const time = Math.ceil(round.left / HZ)
-    const clock = $('roundClock'), meter = $('fadeDial'), prompt = $('prompt')
-    clock.hidden = ended || touring()
-    clock.textContent = playing
-      ? (shard ? 'SHARD RACE ' : 'SOIRÉE ') + round.number + '   ·   ' + Math.floor(time / 60) + ':' + String(time % 60).padStart(2, '0')
-      : 'Waiting for a guest'
-
+ function roundUI(p:Person,now:number){
+  const shard=isShardMode()
+  const playing=round.phase==='playing',ended=round.phase==='results',paused=round.phase==='paused'
+  const counting=round.phase==='countdown',inLobby=round.phase==='lobby'
+  const time=Math.ceil(round.left/HZ)
+  const clock=$('roundClock'),meter=$('fadeDial'),prompt=$('prompt')
+  const seconds=Math.ceil(p.fade/HZ)
+  clock.hidden=ended||touring()||inLobby||counting||!!link?.isWaiting
+  const modeTitle=shard?'SHARD RACE ':'SOIRÉE '
+  clock.textContent=paused?modeTitle+round.number+'   ·   PAUSED   ·   '+formatClock(round.left):
+   playing?modeTitle+round.number+'   ·   '+formatClock(round.left):'Waiting for a guest'
     if (shard) {
       meter.hidden = true
       holder.classList.remove('fading')
@@ -675,83 +1241,57 @@ export function installHouse(sound: Sound, opts: Options, apply: () => void, leg
                       : h === 'go_ballroom' ? 'Upstairs · Ballroom'
                         : ''
       prompt.textContent = hintText
-      prompt.hidden = ended || !prompt.textContent || p.raised || mapOpen
+      prompt.hidden = !playing || !!link?.house?.holdSeconds || !prompt.textContent || p.raised || mapOpen
     } else {
       $('mirrorHud').hidden = true
       $('crest').hidden = false
       $('fitBar').hidden = true
       $('shardCompass').hidden = true
-      const seconds = Math.ceil(p.fade / HZ)
-      meter.hidden = !playing
-      meter.style.setProperty('--life', (360 * Math.min(1, p.fade / FADE)) + 'deg')
-      $('charge').textContent = seconds + 's'
-      const urgent = playing && !p.safe && seconds <= 8
-      holder.classList.toggle('fading', urgent)
-      meter.classList.toggle('bonus', p.fade > FADE)
-      const action = interaction(p)
-      const hints: Record<string, string> = {
-        stand: 'E   Stand up', sit: 'E   Take a seat', bed: p.lift ? 'J   Bounce' : 'J + Move   Jump onto bed',
-        bath: p.cool ? 'Sanctuary ready in ' + Math.ceil(p.cool / HZ) + 's' : 'E   Take sanctuary  ·  8s'
-      }
-      const bit = 1 << (action?.index || 0)
-      const text = p.safe ? 'Sanctuary  ·  ' + Math.ceil(p.safe / HZ) + 's  ·  Mirror lowered' :
-        action?.kind === 'draw' ? (round.open & bit ? 'E   Close drawer' : round.looted & bit ? 'E   Open empty drawer' : 'E   Search drawer') :
-          action ? hints[action.kind] : ''
-      const intro = playing && round.left > DURATION - 6 * HZ && !(now < portraitTimer && message)
-      prompt.textContent = urgent ? 'Fading in ' + seconds + 's  ·  Catch a guest' + (text ? '   /   ' + text : '') :
-        text || (intro ? 'Most points wins   ·   Direct +1   ·   Mirror +3   ·   Catch within 30s' : '')
-      prompt.hidden = ended || !prompt.textContent || p.raised || mapOpen
-    }
-
-    holder.classList.toggle('ended', ended)
-    $('results').hidden = !ended
-    if (!ended) { resultsKey = ''; return }
-    $('nextBar').style.setProperty('--next', Math.max(0, Math.min(100, 100 * round.left / INTERMISSION)) + '%')
-    const key = String(round.number)
-    if (resultsKey !== key) {
-      resultsKey = key; reset(); release(); sound.play('result')
-      const board = round.board.length ? round.board : standings(agents, round.mode)
-      const podium = $('podium')
-      podium.replaceChildren()
-      $('winMirror').hidden = !(shard && round.shard?.endReason === 'complete' && !round.shard.draw)
-      $('rematchBtn').hidden = !shard
-      if (shard) {
-        const sr = round.shard!
-        const winner = board.find(a => a.id === sr.winnerId)
-        $('resultHeading').textContent = 'SHARD RACE ' + round.number + '   ◆   ' + (sr.endReason === 'complete' ? 'BALLROOM VICTORY' : 'TIME EXPIRED')
-        $('victor').textContent = sr.draw ? 'Draw' : winner ? (winner.id === me ? 'Mirror lit — You won!' : winner.name + ' lit the mirror') : 'Draw'
-        for (const [index, row] of board.slice(0, 4).entries()) {
-          const line = document.createElement('div')
-          const title = document.createElement('span'), score = document.createElement('b')
-          title.textContent = (index + 1) + '   ' + row.name + (row.bot ? '  ·  Bot' : '')
-          score.textContent = row.fitted + ' / ' + SHARD_SLOTS + ' outer'
-          line.append(title, score); podium.append(line)
-        }
-        const mine = board.findIndex(a => a.id === me)
-        const row = board[mine]
-        $('myResult').textContent = row
-          ? 'Your mirror  ·  ' + (row.hasCenter ? row.fitted + ' / ' + SHARD_SLOTS + ' outer shards fitted' : 'Empty frame')
-          : 'You’re in the next Shard Race'
-      } else {
-        const [best, second] = board
-        const mine = board.findIndex(a => a.id === me && !a.bot && a.name === p.name)
-        const tied = second && best.score === second.score && best.banks === second.banks && best.fades === second.fades
-        $('resultHeading').textContent = 'SOIRÉE ' + round.number + '   ◆   FINAL STANDINGS'
-        $('victor').textContent = !best?.score ? 'No winner' : tied ? 'A shared victory' : mine === 0 ? 'You won' : best.name + ' wins'
-        for (const [index, row] of board.slice(0, 3).entries()) {
-          const line = document.createElement('div')
-          const title = document.createElement('span'), score = document.createElement('b')
-          title.textContent = (index + 1) + '   ' + row.name + (row.bot ? '  ·  Bot' : '')
-          score.textContent = row.score + ' pts'
-          line.append(title, score); podium.append(line)
-        }
-        const n = mine, row = board[n]
-        $('myResult').textContent = row ? 'Your place  ' + (n + 1) + ' / ' + board.length + '    ·    ' + row.score + ' points    ·    ' + row.banks + ' mirror catches    ·    ' + row.fades + ' fades' : 'You’re in the next soirée'
-      }
-    }
-    $('nextRound').textContent = (shard ? 'Next Shard Race in ' : 'Next soirée in ') + time + 's'
+  const keyLook=finish(p.look)
+  if(playing&&view&&portrait.dataset.look!==keyLook){
+   portrait.dataset.look=keyLook
+   portrait.src=cameo(view.gl,keyLook)
   }
-
+  if(playing){
+   const life=Math.min(1,p.fade/FADE)
+   portrait.style.filter='saturate('+life+') sepia('+(.23*(1-life))+') brightness('+(1.08-.08*life)+')'
+   portrait.style.opacity=String(.57+.43*life)
+  }
+  meter.hidden=!(playing||paused)||!!link?.isWaiting
+  meter.style.setProperty('--life',(360*Math.min(1,p.fade/FADE))+'deg')
+  $('charge').textContent=seconds+'s'
+  const urgent=playing&&!paused&&!link?.house?.holdSeconds&&!p.safe&&seconds<=8
+  holder.classList.toggle('fading',urgent)
+  meter.classList.toggle('bonus',p.fade>FADE)
+  const action=interaction(p)
+  const hints:Record<string,string>={
+   stand:'E   Stand up',sit:'E   Take a seat',bed:p.lift?'J   Bounce':'J + Move   Jump onto bed',
+   bath:p.cool?'Sanctuary ready in '+Math.ceil(p.cool/HZ)+'s':'E   Take sanctuary  ·  8s'
+  }
+  const bit=1<<(action?.index||0)
+  const text=p.safe?'Sanctuary  ·  '+Math.ceil(p.safe/HZ)+'s  ·  Mirror lowered':
+   action?.kind==='draw'?(round.open&bit?'E   Close drawer':round.looted&bit?'E   Open empty drawer':'E   Search drawer'):
+   action?hints[action.kind]:''
+  const intro=playing&&round.left>DURATION-6*HZ&&!(now<portraitTimer&&message)
+  prompt.textContent=urgent?'Fading in '+seconds+'s  ·  Catch a guest'+(text?'   /   '+text:''):
+   text||(intro?'Most points wins   ·   Direct +1   ·   Mirror +3   ·   Catch within 30s':'')
+  prompt.hidden=!playing||!prompt.textContent||p.raised||mapOpen||!!link?.house?.holdSeconds||!!link?.isWaiting
+  }
+  if(link)return
+  holder.classList.toggle('ended',ended)
+  $('results').hidden=!ended
+  $('soloNext').hidden=false
+  $('privateResultFooter').hidden=true
+  if(!ended){resultsKey='';return}
+  $('nextBar').style.setProperty('--next',Math.max(0,Math.min(100,100*round.left/INTERMISSION))+'%')
+  const key=String(round.number)
+  if(resultsKey!==key){
+   resultsKey=key;reset();release();sound.play('result')
+   const {heading,victorText,subText}=buildResultsSummary(round.board)
+   renderBoard(round.board,heading,victorText,subText)
+  }
+  $('nextRound').textContent='Next round in '+time+'s'
+ }
   function map(p: Person) {
     const c = $<HTMLCanvasElement>('fp').getContext('2d')!, floor = p.y >= HEIGHT - .01 ? HEIGHT : 0
     c.setTransform(17, 0, 0, 17, 420, 367.5); c.fillStyle = '#092126'; c.fillRect(-25, -22, 50, 44)
@@ -818,31 +1358,51 @@ export function installHouse(sound: Sound, opts: Options, apply: () => void, leg
     $('fpTitle').textContent = floor ? 'Upper floor  ·  Ballroom South' : 'Ground floor'
   }
 
-  function frame(now: number) {
-    if (!active || !view) return
-    const dt = Math.max(.001, Math.min((now - tLast) / 1000, .18)); tLast = now
-    if ((panel.open || isHostPaused()) && !link) {
-      musicDirector.update(sound, { active: true, paused: true, lobby: false, alone: agents.length <= 1, hasTargetInView: false, raised: false, locking: false, danger: false, caughtThisTick: false, roomName: $('place').textContent || '', nowMs: now })
-      requestAnimationFrame(frame); return
+ function frame(now:number){
+  if(!active||!view)return
+  const dt=Math.max(.001,Math.min((now-tLast)/1000,.18));tLast=now
+  if((panel.open||isHostPaused())&&!link){
+   musicDirector.update(sound,{active:true,paused:true,lobby:false,alone:agents.length<=1,hasTargetInView:false,raised:false,locking:false,danger:false,caughtThisTick:false,roomName:$('place').textContent||'',nowMs:now})
+   requestAnimationFrame(frame);return
+  }
+  if(link&&link.status!==netStatus){
+   netStatus=link.status
+   if(netStatus==='closed'){
+    const err=link.error,field=link.errorField,code=pendingInviteCode||link.code
+    if(field==='name'||field==='code'||field==='expired'){
+     if(field==='expired')clearSavedSession()
+     quit(false)
+     party(field==='code'?'':code,err,field)
+     return
     }
-    if (link && link.status !== netStatus) {
-      netStatus = link.status
-      if (netStatus === 'closed') { modal('error', 'House unavailable', '<p id="problem"></p>' + button('quit', 'Back to title')); $('problem').textContent = link.error; return }
-      if (netStatus === 'live') {
-        const meNow = link.players.find(a => a.id === link!.me)
-        if (meNow) yaw = meNow.yaw
-        if (!netReady) {
-          history.replaceState(null, '', location.pathname + '?manor=' + link.code)
-          netReady = true
-          if (!isShardMode()) announce('House ' + link.code + '  ·  Press P to invite friends', 6)
-        }
-      } else { $('arrival').hidden = false; $('arrival').textContent = netStatus === 'connecting' ? 'Joining the house…' : 'Reconnecting…'; arrival = true }
+    modal('error','House unavailable','<p id="problem"></p>'+button('quit','Back to title'))
+    $('problem').textContent=err
+    return
+   }
+   if(netStatus==='live'){
+    const meNow=link.players.find(a=>a.id===link!.me)
+    if(meNow)yaw=meNow.yaw
+    if(!netReady){
+     history.replaceState(null,'',location.pathname+'?manor='+link.code)
+     netReady=true
     }
-    yaw += dt * (Number(keys.has('ArrowRight')) - Number(keys.has('ArrowLeft'))) * (pos?.raised ? 1.26 : 2.22)
-    bank += dt * HZ; while (bank >= 1) { tick(); bank-- }
-    const p = pos
-    if (p && (!link || link.status === 'live')) {
-      if (arrival) { $('arrival').hidden = true; arrival = false; started = performance.now() }
+   }else{
+    $('arrival').hidden=false
+    $('arrival').textContent=netStatus==='connecting'?'Joining the house…':'Reconnecting…'
+    arrival=true
+   }
+  }
+  if(inPlayableRound()){
+   yaw+=dt*(Number(keys.has('ArrowRight'))-Number(keys.has('ArrowLeft')))*(pos?.raised?1.26:2.22)
+  }
+  bank+=dt*HZ;while(bank>=1){tick();bank--}
+  if(link&&link.status==='live'){
+   if(arrival){$('arrival').hidden=true;arrival=false;started=performance.now()}
+   syncHouseOverlays()
+  }
+  const p=pos
+  if(p&&(!link||link.status==='live')){
+   if(arrival){$('arrival').hidden=true;arrival=false;started=performance.now()}
       const shard = isShardMode()
       const aim = view.draw(
         p, agents, yaw, dt,
@@ -902,7 +1462,7 @@ export function installHouse(sound: Sound, opts: Options, apply: () => void, leg
       }
       const other = agents.find(v => v.id === aim?.target), mark = $('mark')
       const focus = other && aim ? view.focus(p, other, aim.via) : null
-      mark.hidden = !focus || round.phase === 'results'; $('bead').hidden = !!focus || round.phase === 'results'
+      mark.hidden = !focus || overlayBlocking(); $('bead').hidden = !!focus || overlayBlocking()
       mark.classList.toggle('mirror', !!aim && aim.via >= 0)
       if (focus && other && aim) {
         mark.style.transform = 'translate(' + Math.round(focus.x) + 'px,' + Math.round(focus.y) + 'px)'
@@ -912,16 +1472,16 @@ export function installHouse(sound: Sound, opts: Options, apply: () => void, leg
             : other.carrying > 0 ? ' · Knock loose'
               : wallBreak ? ' · Wall break'
                 : aim.via >= 0 ? ' · Wall mirror' : ''
-          $('aimlabel').textContent = other.name + tag
+          $('aimlabel').textContent = other.name + ' · '+other.id+tag
         } else {
-          $('aimlabel').textContent = other.name + (aim.via >= 0 ? ' · Mirror +3' : '')
+          $('aimlabel').textContent = other.name + ' · '+other.id + (aim.via >= 0 ? ' · Mirror +3' : '')
         }
         $('ret').style.setProperty('--lock', p.lock / HOLD * 360 + 'deg')
       }
       musicDirector.update(sound, {
         active: true,
-        paused: panel.open && !link,
-        lobby: false,
+        paused: round.phase==='paused'||(panel.open && !link),
+        lobby: round.phase==='lobby',
         alone: agents.length <= 1,
         hasTargetInView: !!focus,
         raised: p.raised,
@@ -932,7 +1492,7 @@ export function installHouse(sound: Sound, opts: Options, apply: () => void, leg
         nowMs: now,
       })
       caughtThisFrame = false
-      $('ranking').hidden = !keys.has('Tab')
+      $('ranking').hidden = !keys.has('Tab')||!inPlayableRound()
       if (keys.has('Tab')) {
         const board = standings(agents, round.mode)
         $('ranking').textContent = shard
@@ -940,13 +1500,28 @@ export function installHouse(sound: Sound, opts: Options, apply: () => void, leg
           : 'Points  ·  ♙ House guest\n' + board.map((a, i) => (i + 1) + '.  ' + a.name + (a.bot ? ' ♙' : '') + (a.id === me ? ' ◆' : '') + '    ' + a.score).join('\n')
       }
       if (mapOpen) map(p)
-    }
-    requestAnimationFrame(frame)
+    } else if(link&&link.status==='live'){
+   musicDirector.update(sound,{
+    active:true,
+    paused:round.phase==='paused',
+    lobby:true,
+    alone:true,
+    hasTargetInView:false,
+    raised:false,
+    locking:false,
+    danger:false,
+    caughtThisTick:false,
+    roomName:'',
+    nowMs:now,
+   })
   }
+  requestAnimationFrame(frame)
+ }
 
   Object.defineProperty(window, 'manorState', {
     value: () => ({
-      active, mode: panelMode, gameMode: round.mode,
+      active, mode: panelMode, gameMode: round.mode,house:link?.house,link:link?.link,isHost:link?.isHost,isWaiting:link?.isWaiting,canStart:link?.canStart,
+      looks:agents.map(a=>[a.id,a.look,a.score]),firstPerson:view?.firstPerson,
       round: { ...round, shard: round.shard ? { ...round.shard, shards: round.shard.shards.map(s => ({ ...s })) } : undefined },
       seats: agents.map(a => a.seat),
       me, place: $('place').textContent, people: agents.length, status: link?.status, code: link?.code,
@@ -978,7 +1553,7 @@ export function installHouse(sound: Sound, opts: Options, apply: () => void, leg
       startShardRace(count = 4, rule?: DamageRule) {
         if (rule) shardDamageRule = rule
         if (active) quit()
-        start(count, '', 'shard-race')
+        start(count,'','',false,'','shard-race')
       },
       setCameraYaw(rad: number) { yaw = rad },
     }

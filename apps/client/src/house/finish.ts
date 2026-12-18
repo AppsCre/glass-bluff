@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {paint,glow,random} from '../materials'
-import {center,pieces,fittings,stairs} from '../../../../packages/manor/plan'
+import {facade,center,pieces,fittings,stairs} from '../../../../packages/manor/plan'
 type Pen=CanvasRenderingContext2D
 const tau=Math.PI*2
 const rand=random(1826)
@@ -23,14 +23,12 @@ function bloom(c:Pen,x:number,y:number,r:number,n:number){
 export function wallpaper(){
  return paint(384,768,c=>{
   const gr=c.createLinearGradient(0,0,0,768)
-  for(const [k,v] of [[0,'#535052'],[.1,'#aaa6a0'],[.38,'#f1e6db'],[.68,'#ccc3bc'],[1,'#645f58']] as const)gr.addColorStop(k,v)
-  c.fillStyle=gr;c.fillRect(0,0,384,768);c.strokeStyle='#25151f35'
-  for(let y=0;y<=768;y+=96)for(let x=(y/96%2)*48;x<=384;x+=96){
-   c.save();c.translate(x,y);c.scale(.6,1);bloom(c,0,0,37,6);c.restore()
-   c.beginPath();c.moveTo(x-48,y-96);c.lineTo(x,y);c.lineTo(x+48,y-96);c.stroke()
+  for(const [k,v] of [[0,'#8a7e71'],[.1,'#e1d7c8'],[.42,'#fffaf4'],[.84,'#eee4da'],[1,'#82735f']] as const)gr.addColorStop(k,v)
+  c.fillStyle=gr;c.fillRect(0,0,384,768)
+  // Thin embossed filets, with a quarter-round return at each corner.
+  for(const [x,col,r] of [[15,'#191009a6',4],[18,'#ebbf81a8',2],[22,'#17100c73',2]] as const){
+   c.strokeStyle=col;c.lineWidth=r;c.beginPath();c.roundRect(x,x,384-2*x,768-2*x,20);c.stroke()
   }
-  for(const i of [9,15,25])band(c,384,768,i,i===15?'#ffecaba0':'#120e1960',i===9?4:2)
-  c.strokeStyle='#f3db9590';for(const x of [32,352])for(const y of [32,736])bloom(c,x,y,19,8)
   grain(c,23)
  })
 }
@@ -68,7 +66,7 @@ function tiles(c:Pen,id:number){
  }
 }
 export function floor(id:number){
- const o=center(id),marble=[4,7,10,13].includes(id)
+ const o=center(id),marble=[10,13].includes(id)
  const t=paint(1024,896,c=>{
   c.fillStyle='#1b141a';c.fillRect(0,0,1024,896)
   if([1,2,17].includes(id))tiles(c,id)
@@ -86,20 +84,13 @@ export function floor(id:number){
     c.save();c.translate(x,y);c.rotate(.7854);c.fillStyle='#be9458';c.fillRect(-4,-4,8,8);c.restore()
    }
   }else{
-   for(let i=0;i<8;i++)for(let j=0;j<7;j++){
-    c.save();c.translate(i*128+64,j*128+64);if((i+j)%2)c.rotate(Math.PI/2)
-    for(let n=-64;n<64;n+=16){
-     c.fillStyle='hsl('+(19+rand()*9)+',37%,'+(22+rand()*15)+'%)';c.fillRect(-63,n,127,15)
-     for(let a=0;a<15;a++){c.fillStyle=rand()<.5?'#0a04091c':'#eee6b50f';c.fillRect(-64+rand()*64,n+rand()*14,rand()*65,.7)}
-    }
-    c.restore()
-   }
+   // Neutral reserve for the world-space oak shader.
+   c.fillStyle='#fff';c.fillRect(0,0,1024,896)
   }
-  for(const i of [23,31,39])band(c,1024,896,i,'#dfa761',i===31?5:1.5)
+  if(marble||id===1||id===17)for(const i of [23,31,39])band(c,1024,896,i,'#c69861',i===31?5:1.5)
   if(id===1||id===16)marquetry(c,id)
-  if(![1,2,13,16,17].includes(id)){
-   const long=id===7||id===4
-   const w=long?265:id===11?204:542,h=long?896:468
+  if(![1,2,4,7,13,16,17].includes(id)){
+   const w=id===11?204:542,h=468
    c.save();c.translate(512-w/2,448-h/2)
    const textile:Record<number,string>={0:'#36482d',3:'#582544',5:'#571d28',6:'#407263',8:'#743626',9:'#1d3560',10:'#463861',11:'#876b54',12:'#a76831',14:'#a44762',15:'#156050'}
    c.fillStyle=textile[id]||'#84263b';c.fillRect(0,0,w,h)
@@ -117,31 +108,29 @@ export function floor(id:number){
     for(let j=0;j<4;j++)bloom(c,j%2?w-82:82,j<2?83:h-83,41,id===14?7:8)
     c.save();c.translate(w/2,h/2);c.scale(1.38,1)
     bloom(c,0,0,139,id===14?7:10);c.restore()
-   }else for(const y of long?[.25,.75]:[.5])bloom(c,w/2,h*y,w*.31,16)
+   }else bloom(c,w/2,h/2,w*.31,16)
    c.restore()
   }
   // Pools of light and contact shade are baked once in room space.
-  c.globalCompositeOperation='screen'
-  glow(c,512,426,387,'#ffba612e')
-  for(const x of [195,820])for(const y of [38,854])glow(c,x,y,160,'#fdb05558')
-  if(o.x||o.z){
-   c.save();c.translate(o.x<0?45:o.x>0?985:512,o.z<0?24:o.z>0?872:448)
-   c.rotate(o.x?(o.x<0?-.38:Math.PI-.38):o.z<0?1.2:-1.95)
-   const g=c.createLinearGradient(0,0,463,0);g.addColorStop(0,'#76d6ff78');g.addColorStop(1,'#32748200');c.fillStyle=g
-   for(let i=-3;i<3;i++)c.fillRect(0,i*43,463,38)
-   c.restore()
-  }
-  c.globalCompositeOperation='source-over'
   for(let k=0;k<4;k++){c.save();c.translate(512,448);c.rotate(k*Math.PI/2)
    const y=k%2?512:448,g=c.createLinearGradient(0,-y,0,-y+134)
-   g.addColorStop(0,'#0a0410c9');g.addColorStop(.44,'#0b07132f');g.addColorStop(1,'#13091600');c.fillStyle=g;c.fillRect(-512,-y,1024,134);c.restore()}
+   g.addColorStop(0,'#150c08a5');g.addColorStop(.44,'#170e0b26');g.addColorStop(1,'#13091600');c.fillStyle=g
+   const gap=facade(id,k).edge*64
+   if(gap){
+    c.fillRect(-512,-y,512-gap,134);c.fillRect(gap,-y,512-gap,134)
+    for(const sign of [-1,1])glow(c,sign*gap,-y,57,'#140b0763')
+   }else c.fillRect(-512,-y,1024,134)
+   c.restore()}
   c.shadowBlur=26;c.shadowColor='#0b0410';c.fillStyle='#0c081b91'
   for(const p of [...pieces,...fittings,...stairs.map(a=>({x:a.x,y:0,z:a.foot-4,w:a.w,d:8}))])if(p.y===o.y&&Math.abs(p.x-o.x)<8&&Math.abs(p.z-o.z)<7){
    const x=512+(p.x-o.x)*64,z=448+(p.z-o.z)*64
-   if('kind' in p&&['fern','palm','basin','globe','armillary','orrery'].includes(String(p.kind))){glow(c,x,z,p.w*50,'#080312ce');continue}
+   if('kind' in p&&p.kind==='fern'){
+    c.save();c.shadowBlur=0;glow(c,x,z,61,'#20140b8f');glow(c,x,z,31,'#120b05ed');c.restore();continue
+   }
+   if('kind' in p&&['palm','basin','globe','armillary','orrery'].includes(String(p.kind))){glow(c,x,z,p.w*50,'#080312ce');continue}
    c.fillRect(x-p.w*30,z-p.d*30,p.w*60,p.d*60);glow(c,x,z,p.w*54,'#070715a6','transparent',p.d/p.w)
   }
-  grain(c,18)
+  grain(c,9)
  })
  return t
 }

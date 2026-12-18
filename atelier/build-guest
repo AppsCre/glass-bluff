@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+blender -b atelier/Pear.blend -t 6 --python-exit-code 1 --python atelier/collection.py -- "$1" "$2" > "/tmp/collection-$1-$2.log" 2>&1 || { tail -25 "/tmp/collection-$1-$2.log"; exit 1; }
+tail -5 "/tmp/collection-$1-$2.log"

@@ -21,7 +21,7 @@
  <div id="tip"></div>
  <button class="tool" id="pause" data-act="pause" aria-label="Options" title="Options (Esc)"><svg viewBox="0 0 24 24"><path d="M9 6v12M15 6v12" stroke-width="3"/></svg></button>
 </section>
-<section id="title">
+<section id="title" inert aria-busy="true">
  <div class="edge"></div>
  <div id="dust"></div>
  <div class="intro">
@@ -30,8 +30,8 @@
   <div class="rule"><i></i>◆<i></i></div>
   <p class="tag">Hold their reflection.<br>Don’t let them catch yours.</p>
   <div class="actions">
-   <button class="choice primary" data-house="enter"><svg viewBox="0 0 28 28"><path d="M5 14L3 7l7 5 4-8 4 8 7-5-3 11H6ZM7 22h14"/></svg><span>Enter the manor</span><b>›</b></button>
-   <button class="choice" data-house="shards"><svg viewBox="0 0 28 28"><path d="M14 3l8 11-8 11-8-11Z M14 7v14 M9.5 14h9"/></svg><span>Shard Race</span><b>›</b></button>
+   <button class="choice primary" data-house="shards"><svg viewBox="0 0 28 28"><path d="M14 3l8 11-8 11-8-11Z M14 7v14 M9.5 14h9"/></svg><span>Shard Race</span><b>›</b></button>
+   <button class="choice" data-house="enter"><svg viewBox="0 0 28 28"><path d="M5 14L3 7l7 5 4-8 4 8 7-5-3 11H6ZM7 22h14"/></svg><span>Points Soirée</span><b>›</b></button>
    <button class="choice" data-house="party"><svg viewBox="0 0 28 28"><circle cx="10" cy="10" r="4"/><path d="M2 23q0-7 8-7t8 7M17 6a4 4 0 0 1 0 8m2 3q6 0 6 6"/></svg><span>Play together</span><b>›</b></button>
    <button class="link" data-house="modes"><svg viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg>More ways to play</button>
   </div>

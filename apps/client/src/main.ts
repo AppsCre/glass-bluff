@@ -1,3 +1,4 @@
+import {ready} from './cast/pear'
 import {installHouse} from './house/play'
 import {initOpenGame,signalOpenGameReady,isHostMuted,onHostMute,onHostPause} from './opengame'
 
@@ -23,6 +24,7 @@ function apply(){
  try{localStorage.setItem('salon.options',JSON.stringify(opts))}catch{}
 }
 initOpenGame()
+await ready
 onHostMute(()=>apply())
 onHostPause(paused=>{if(paused&&mode!=='home'&&mode!=='friend'&&!menu)settings()})
 apply()
@@ -414,6 +416,8 @@ $('scene').addEventListener('webglcontextlost',e=>{
 $('scene').addEventListener('webglcontextrestored',()=>{stage?.resize();stage?.glass.refresh();if(menu==='graphics')dismiss()})
 installHouse(sound,opts,apply,()=>dialog("legacy","The Silver Salon",btn("house","Play the house","primary")+btn("friend","Duel a friend")+btn("learn","Learn the mirrors")+btn("dismiss","Back","quiet")))
 
+title.inert=false
+title.removeAttribute('aria-busy')
 const join=!standalone&&(new URLSearchParams(location.search).get('join')||resumableRoom())
 if(join)start('friend',join)
 requestAnimationFrame(()=>{signalOpenGameReady();requestAnimationFrame(loop)})

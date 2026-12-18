@@ -47,6 +47,7 @@ const frag=`varying vec2 vUv;
 uniform sampler2D image;
 uniform sampler2D depth;
 uniform sampler2D bloom;
+uniform sampler2D bloomWide;
 uniform vec2 pixel;
 uniform float focus;
 uniform float uTime;
@@ -95,10 +96,13 @@ void main(){
 
  vec3 light=sceneCol*max(.30,1.-shade*.215);
 
- // Velvety separable bloom with warm film halation + golden mirror-catch boost.
- vec3 haze=texture2D(bloom,vUv).rgb;
- vec3 halation=mix(vec3(1.03,.97,.92),vec3(1.08,.96,.78),uBank);
- light+=haze*halation*(.26+uFlash*.16+uSafe*.08);
+ // Dual-scale cinema optical bloom: crisp 1/4-res inner core + velvety 1/8-res atmospheric halation
+ // plus a whisper-subtle wide horizontal anamorphic glint on the brightest highlights.
+ vec3 hazeNear=texture2D(bloom,vUv).rgb;
+ vec3 hazeFar=texture2D(bloomWide,vUv).rgb;
+ vec3 anam=(texture2D(bloomWide,vUv+vec2(pixel.x*18.,0.)).rgb+texture2D(bloomWide,vUv-vec2(pixel.x*18.,0.)).rgb)*.5;
+ vec3 halation=mix(vec3(1.04,.97,.90),vec3(1.10,.96,.76),uBank);
+ light+=(hazeNear*.22+hazeFar*.28+anam*vec3(1.05,.94,.78)*.10)*halation*(.58+uFlash*.45+uSafe*.22);
 
  // Subtle silver-gold shutter pulse on catch (clamped so it never whites out).
  float flashAmp=uFlash*(1.-.45*uReduced);
@@ -109,13 +113,14 @@ void main(){
  light+=vec3(.04,.11,.12)*uSafe*(.35+smoothstep(.06,.38,edge));
 
  // Filmic ACES shoulder in linear light (single tone curve).
- light*=.935;
+ light*=.92;
  vec3 c=clamp((light*(2.51*light+.03))/(light*(2.43*light+.59)+.14),0.,1.);
 
  // Split-tone film grade: deep velvet cool shadows, subtly warm highlights.
  float luma=dot(c,vec3(.2126,.7152,.0722));
- c+=vec3(.004,.009,.018)*pow(1.-c,vec3(3.2));
- c*=mix(vec3(.97,.99,1.02),vec3(1.035,1.005,.965),smoothstep(.25,.85,luma));
+ c+=vec3(.005,.005,.0045)*pow(1.-c,vec3(3.2));
+ c=mix(vec3(luma),c,.91);
+ c*=mix(vec3(.99,1.,1.01),vec3(1.025,1.005,.985),smoothstep(.25,.85,luma));
 
  // Fading desaturation + subtle crimson-plum pulse at screen periphery.
  if(uFading>.001){
@@ -132,7 +137,7 @@ void main(){
  // Ultra-fine dynamic 35mm film grain (off in reduced motion).
  if(uReduced<.5){
   float n=hash(floor(gl_FragCoord.xy)+fract(uTime*17.3)*127.)-.5;
-  c+=n*(.015+uFading*.016);
+  c+=n*(.003+uFading*.005);
  }
 
  gl_FragColor=vec4(clamp(c,0.,1.),1.);
@@ -147,9 +152,13 @@ export class Lens{
  scene=new T.WebGLRenderTarget(8,8,{type:T.HalfFloatType,samples:2,depthTexture:new T.DepthTexture(8,8)})
  glowA=new T.WebGLRenderTarget(8,8,{type:T.HalfFloatType,depthBuffer:false})
  glowB=new T.WebGLRenderTarget(8,8,{type:T.HalfFloatType,depthBuffer:false})
+ wideA=new T.WebGLRenderTarget(8,8,{type:T.HalfFloatType,depthBuffer:false})
+ wideB=new T.WebGLRenderTarget(8,8,{type:T.HalfFloatType,depthBuffer:false})
  pixel=new T.Vector2()
  stepH=new T.Vector2()
  stepV=new T.Vector2()
+ wideH=new T.Vector2()
+ wideV=new T.Vector2()
  focus={value:1}
  uTime={value:0}
  uLock={value:0}
@@ -161,18 +170,21 @@ export class Lens{
  high=pass(highFrag,{image:{value:this.scene.texture},pixel:{value:this.pixel}})
  blurH=pass(blurFrag,{src:{value:this.glowA.texture},stepDir:{value:this.stepH}})
  blurV=pass(blurFrag,{src:{value:this.glowB.texture},stepDir:{value:this.stepV}})
+ wideBlurH=pass(blurFrag,{src:{value:this.glowA.texture},stepDir:{value:this.wideH}})
+ wideBlurV=pass(blurFrag,{src:{value:this.wideB.texture},stepDir:{value:this.wideV}})
  tone=pass(frag,{
   image:{value:this.scene.texture},pixel:{value:this.pixel},depth:{value:this.scene.depthTexture},
-  bloom:{value:this.glowA.texture},focus:this.focus,
+  bloom:{value:this.glowA.texture},bloomWide:{value:this.wideA.texture},focus:this.focus,
   uTime:this.uTime,uLock:this.uLock,uFlash:this.uFlash,uBank:this.uBank,
   uFading:this.uFading,uSafe:this.uSafe,uReduced:this.uReduced
  })
  render(gl:T.WebGLRenderer,scene:T.Scene,camera:T.PerspectiveCamera,state:LensState=neutral){
   const {width:w,height:h}=gl.domElement
   const bw=Math.max(8,Math.ceil(w/4)),bh=Math.max(8,Math.ceil(h/4))
+  const ww=Math.max(8,Math.ceil(w/10)),wh=Math.max(8,Math.ceil(h/10))
   this.pixel.set(1/w,1/h)
-  this.stepH.set(1.2/bw,0)
-  this.stepV.set(0,1.2/bh)
+  this.stepH.set(1.25/bw,0);this.stepV.set(0,1.25/bh)
+  this.wideH.set(1.85/ww,0);this.wideV.set(0,1.55/wh)
   this.focus.value=2*Math.tan(camera.fov*Math.PI/360)
   this.uTime.value=state.time
   this.uLock.value=state.lock
@@ -182,10 +194,13 @@ export class Lens{
   this.uSafe.value=state.safe
   this.uReduced.value=state.reduced?1:0
   this.scene.setSize(w,h);this.glowA.setSize(bw,bh);this.glowB.setSize(bw,bh)
+  this.wideA.setSize(ww,wh);this.wideB.setSize(ww,wh)
   gl.setRenderTarget(this.scene);gl.render(scene,camera)
   gl.setRenderTarget(this.glowA);this.high.render(gl)
   gl.setRenderTarget(this.glowB);this.blurH.render(gl)
   gl.setRenderTarget(this.glowA);this.blurV.render(gl)
+  gl.setRenderTarget(this.wideB);this.wideBlurH.render(gl)
+  gl.setRenderTarget(this.wideA);this.wideBlurV.render(gl)
   gl.setRenderTarget(null);this.tone.render(gl)
  }
 }

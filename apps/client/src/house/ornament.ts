@@ -79,3 +79,41 @@ export function arc(w:number){
  const pts=Array.from({length:37},(_,i)=>new T.Vector3(cos(i*PI/36)*w,.82*sin(i*PI/36),0))
  return new T.TubeGeometry(new T.CatmullRomCurve3(pts),42,.062,8,false)
 }
+
+// Sweep a moulding around four mitred corners. Independent faces preserve
+// sharp arrises and give even a very narrow fillet its own grazing highlight.
+const mouldings=new Map<string,T.BufferGeometry>()
+export function bolection(w:number,h:number,profile:number[][]){
+ const key=[w,h,...profile.flat()].join(':')
+ const saved=mouldings.get(key)
+ if(saved)return saved
+ const pts:number[]=[],g=new T.BufferGeometry()
+ const at=(i:number,j:number)=>{
+  const [d,z]=profile[i]
+  return [(j%4===0||j%4===3?-1:1)*(w/2-d),(j%4<2?-1:1)*(h/2-d),z]
+ }
+ for(let i=1;i<profile.length;i++)for(let j=0;j<4;j++){
+  const a=at(i-1,j),b=at(i-1,j+1),c=at(i,j+1),d=at(i,j)
+  pts.push(...a,...b,...c,...a,...c,...d)
+ }
+ g.setAttribute('position',new T.Float32BufferAttribute(pts,3));g.computeVertexNormals()
+ mouldings.set(key,g)
+ return g
+}
+export const ogee=[[0,0],[.015,.019],[.032,.022],[.044,.012],[.056,.013],[.085,.037],[.105,.039],[.123,.014]]
+export const bead=[[0,0],[.005,.008],[.014,.009],[.021,.002]]
+export const gilt=[[0,0],[.015,.035],[.038,.046],[.064,.018],[.079,.016],[.11,.042],[.134,.044],[.154,.01]]
+export const arm=new T.TubeGeometry(new T.CatmullRomCurve3([[0,0,.14],[0,-.083,.23],[0,-.09,.33],[0,-.04,.405],[0,.05,.436]].map(([x,y,z])=>new T.Vector3(x,y,z))),14,.029,8)
+export const frond=(()=>{
+ const g=new T.PlaneGeometry(1,1,6,12),p=g.attributes.position
+ for(let j=0;j<p.count;j++){
+  const t=p.getY(j)+.5,u=p.getX(j)*2
+  const w=Math.pow(sin(PI*t),.76)*(.69+.29*t)*(.91+.09*cos(t*6*PI))
+  p.setXYZ(j,u*w,2*t-1,.36*sin(t*PI)+w*(1-Math.abs(u))*.52+.24*t*t)
+ }
+ g.computeVertexNormals()
+ return g
+})()
+export const volute=new T.TubeGeometry(new T.CatmullRomCurve3([
+ [-.72,-.22],[-.44,-.16],[-.12,.18],[.23,.37],[.51,.34],[.62,.13],[.53,-.05],[.33,-.035],[.32,.09]
+].map(([x,y])=>new T.Vector3(x,y,0))),26,.052,6)

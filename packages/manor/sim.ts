@@ -1,3 +1,4 @@
+import {houseLook,type Look} from './recipe.ts'
 // The browser and room server share a fixed 30 Hz simulation. All coordinates
 // are metres at the feet. Positive yaw turns from north (-Z) towards east (+X).
 import { HEIGHT, mirrors, solids, spawns, stairs, pieces, mattresses, roomId } from './plan.ts'
@@ -23,13 +24,13 @@ export const SHARD_APERTURE_DEG=[7.5,10.8,12.5,12.5] as const
 const STATURE=1.74
 export type Input={forward:number,strafe:number,yaw:number,sprint:boolean,raise:boolean,use?:boolean,jump?:boolean,useHeld?:boolean}
 export type Person={
-  id:number,name:string,x:number,y:number,z:number,yaw:number,
+  id:number,name:string,look:Look,directs:number,framed:number,x:number,y:number,z:number,yaw:number,
   fade:number,fades:number,banks:number,bot:boolean,safe:number,cool:number,
   seat:number,lift:number,vy:number,bounced:boolean,reach:number,
   moving:boolean,raised:boolean,score:number,immune:number,lock:number,target:number,via:number,
   hasCenter:boolean,fitted:number,carrying:number,fit:number,light:number
 }
-export type Catch={who:number,subject:number,via:number}
+export type Catch={who:number,subject:number,via:number,portrait?:Pick<Person,"name"|"bot"|"look">}
 export type Point={x:number,y:number,z:number,lift?:number,seat?:number}
 function eyes(p:Point){return p.y+EYE+(p.lift||0)+(p.seat?.132:0)}
 export type Aim={target:number,via:number}
@@ -37,7 +38,7 @@ type Bounds={bed:boolean,l:number,r:number,n:number,s:number,low:number,high:num
 
 export function make(id:number,name:string):Person {
   const {x,y,z,yaw}=spawns[(id-1)%spawns.length]
-  return {id,name,x,y,z,yaw,fade:FADE,fades:0,banks:0,bot:false,safe:0,cool:0,
+  return {id,name,look:houseLook(id),directs:0,framed:0,x,y,z,yaw,fade:FADE,fades:0,banks:0,bot:false,safe:0,cool:0,
     seat:0,lift:0,vy:0,bounced:false,reach:0,moving:false,raised:false,score:0,immune:0,lock:0,target:0,via:-1,
     hasCenter:false,fitted:0,carrying:0,fit:0,light:0}
 }
@@ -363,9 +364,9 @@ export function step(players:Person[],inputs:Map<number,Input>,opts?:{shardMode?
 
 
 export function restart(p:Person,slot=p.id,slots:readonly Spawn[]=spawns){
-  const {id,name,bot}=p
+  const {id,name,bot,look}=p
   const pos=slots[(slot-1)%slots.length]
-  Object.assign(p,make(slot,name),pos,{id,bot})
+  Object.assign(p,make(slot,name),pos,{id,bot,look})
   brains.delete(p)
 }
 

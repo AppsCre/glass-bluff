@@ -2,8 +2,9 @@ import { type Person } from './sim.ts'
 import { type Round } from './round.ts'
 import { type Shard, type ShardRoundState, type ShardState } from './shards.ts'
 
-export const VERSION = 4, HEADER = 18, STRIDE = 44, SHARD_META = 8, SHARD_STRIDE = 20
-const phases = ['playing', 'results', 'waiting', 'explore'] as const
+import {look,supported} from './recipe.ts'
+export const VERSION = 5, HEADER = 20, STRIDE = 48, SHARD_META = 8, SHARD_STRIDE = 20
+const phases = ['playing', 'results', 'waiting', 'explore','lobby','countdown','paused'] as const
 const shardStates: ShardState[] = ['pedestal', 'carried', 'dropped']
 
 export function snapshot(tick: number, r: Round, people: Person[], ack: (id: number) => number) {
@@ -14,7 +15,9 @@ export function snapshot(tick: number, r: Round, people: Person[], ack: (id: num
   const d = new DataView(bytes.buffer)
   d.setUint32(0, tick, true)
   d.setUint8(4, people.length)
-  let flags = phases.indexOf(r.phase) & 3
+  d.setUint8(18,phases.indexOf(r.phase))
+  d.setUint8(19,r.endReason==='early'?1:r.endReason==='not_enough_players'?2:0)
+  let flags = 0
   if (isShard) {
     const sr = r.shard!
     flags |= 4
@@ -53,7 +56,9 @@ export function snapshot(tick: number, r: Round, people: Person[], ack: (id: num
     d.setUint8(i + 40, (p.fitted & 3) | ((Math.min(31, p.fit) & 31) << 2) | (p.hasCenter ? 128 : 0))
     d.setUint8(i + 41, p.carrying & 255)
     d.setUint8(i + 42, Math.min(255, p.light))
-    d.setUint8(i + 43, 0)
+    d.setUint8(i + 43,supported.indexOf(look(p.look)))
+    d.setUint16(i+44,p.directs,true)
+    d.setUint16(i+46,p.framed,true)
     i += STRIDE
   }
   if (isShard) {
@@ -88,7 +93,7 @@ export function decode(buf: ArrayBuffer, names: Map<number, string>, me: number)
   const d = new DataView(buf)
   const size = d.getUint8(4)
   const flags = d.getUint8(5)
-  const phase = phases[flags & 3]
+  const phase = phases[d.getUint8(18)]
   const isShard = !!(flags & 4)
   const baseLen = HEADER + size * STRIDE
   if (!phase || size > 32) throw Error('Unexpected manor frame')
@@ -101,7 +106,7 @@ export function decode(buf: ArrayBuffer, names: Map<number, string>, me: number)
     const id = d.getUint16(i, true), bits = d.getUint8(i + 10)
     const shardBits = d.getUint8(i + 40)
     people.push({
-      id,
+      id,look:look(supported[d.getUint8(i+43)]),directs:d.getUint16(i+44,true),framed:d.getUint16(i+46,true),
       name: names.get(id) || 'Guest ' + id,
       x: d.getInt16(i + 2, true) / 1000,
       y: d.getInt16(i + 4, true) / 1000,
@@ -135,7 +140,7 @@ export function decode(buf: ArrayBuffer, names: Map<number, string>, me: number)
   }
 
   const round: Omit<Round, 'board'> = {
-    phase,
+    phase,endReason:d.getUint8(19)===1?'early':d.getUint8(19)===2?'not_enough_players':'completed',
     left: d.getUint16(6, true),
     number: d.getUint16(8, true),
     open: d.getUint32(10, true),
@@ -193,6 +198,6 @@ export function decode(buf: ArrayBuffer, names: Map<number, string>, me: number)
     round.shard = shardState
   }
 
-  if (!people.some(p => p.id === me)) throw Error('Missing local guest')
+  // A lobby member or late joiner has no active body until the host starts.
   return { people, ack, round }
 }

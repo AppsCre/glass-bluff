@@ -1,13 +1,13 @@
 // Live 4-player browser E2E verification + screenshots for 3-Act Shard Race:
 // Act 1 (Opening): Empty brass frame -> Start your mirror (center stops highlighting once seated)
-// Act 2 (Middle): Fit 1st outer piece -> Upstairs lights come on! + Wall-mirror fitted break
+// Act 2 (Middle): Fit 1st outer piece -> Upstairs lights come on!
 // Act 3 (Showdown): Fit 3/3 -> Light mirror in upstairs Ballroom -> Winning Mirror + One-click Rematch!
 // Plus unchanged Points Soirée regression check.
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
 const { spawn } = require('node:child_process')
-const { chromium } = require('playwright-core')
+const { chromium } = require('playwright')
 
 const PORT = Number(process.env.ACT3_PORT || 8798)
 const URL = `http://127.0.0.1:${PORT}/`
@@ -102,29 +102,37 @@ async function climbGrandStairToBallroom(page) {
     async function join(name, code, w = 1280, h = 720) {
       const p = await browser.newPage({ viewport: { width: w, height: h } })
       p.on('pageerror', e => { errors.push(`${name}: ${e.message}`); console.error('PAGEERROR:', name, e.message) })
+      p.on('console',m=>{if(m.type()==='error'){errors.push(m.text().slice(0,200));console.error(m.text().slice(0,200))}})
       await p.goto(code ? `${URL}?manor=${code}` : URL)
+      await p.waitForFunction(()=>!!window.manorState)
       if (!code) {
         await click(p, 'shards')
         await click(p, 'shardsOnline')
         await p.locator('#fillSeats').uncheck()
       }
+      await p.selectOption('#tailor',({Lark:'cobalt',Fox:'amber',Marlow:'plum',Iris:'cobalt'})[name]+'.v1')
       await p.locator('#username').fill(name)
       await click(p, 'connect')
-      await waitFn(p, () => window.manorState().status === 'live' && window.manorState().frames > 5)
+      await waitFn(p, () => window.manorState().status === 'live' && window.manorState().round.phase==='lobby')
+      console.log('Joined',name)
       return p
     }
 
-    // 4 real browsers in one Shard Race room!
+    // 4 Chrome sessions in one Shard Race room!
     const lark = await join('Lark', '', 1280, 720)
     const code = (await state(lark)).code
     const fox = await join('Fox', code, 640, 400)
     const marlow = await join('Marlow', code, 640, 400)
     const iris = await join('Iris', code, 640, 400)
+    await waitFn(lark,()=>window.manorState().house.members.length===4)
+    await lark.screenshot({path: path.join(OUT,'00-lobby.jpg')})
+    await click(lark,'host-start')
     await waitFn(lark, () => window.manorState().people === 4 && window.manorState().round.phase === 'playing')
 
     // ACT 1: Zero-reading opening! Empty brass frame facing straight at a gleaming
     // starter shard already in view, with zero intro sentences or walls of text.
     const init = await state(lark)
+    assert.deepEqual(init.looks.map(a=>a[1]),['cobalt.v1','amber.v1','plum.v1','cobalt.v1'])
     assert.equal(init.p.hasCenter, false)
     assert.equal(init.round.shard.apertureGrowth, false, 'apertureGrowth must default OFF for playtest')
     assert.equal(init.round.shard.damageRule, 'wall-breaks-fitted')
@@ -205,26 +213,35 @@ async function climbGrandStairToBallroom(page) {
     // Verify winning golden mirror + one-click Rematch button works immediately for all 4 clients!
     const winUI = await lark.evaluate(() => ({
       winMirrorVisible: !document.getElementById('winMirror').hidden,
-      rematchVisible: !document.getElementById('rematchBtn').hidden,
+      rematchVisible: !!document.querySelector('#resultActions [data-house=host-start]'),
     }))
     assert.equal(winUI.winMirrorVisible, true)
     assert.equal(winUI.rematchVisible, true)
-    await click(lark, 'rematch')
+    await lark.click('#resultActions [data-house=host-start]')
     await waitFn(lark, () => window.manorState().round.number === 2 && window.manorState().round.phase === 'playing', null, 5000)
     await waitFn(fox, () => window.manorState().round.number === 2 && window.manorState().round.phase === 'playing', null, 5000)
     assert.equal((await state(lark)).p.hasCenter, false, 'rematch resets cleanly to empty brass frame')
 
     // Regression check: unchanged Points Soirée still runs cleanly with 12 guests & Fading dial!
+    for(const page of [lark,fox,marlow,iris])await page.close()
     const soiree = await browser.newPage({ viewport: { width: 1024, height: 640 } })
-    soiree.on('pageerror', e => { errors.push(`Soiree: ${e.message}`) })
+    soiree.on('pageerror', e => { console.error(e);errors.push(`Soiree: ${e.message}`) })
     await soiree.goto(URL)
+    await soiree.waitForFunction(()=>!!window.manorState)
     await click(soiree, 'enter')
     await waitFn(soiree, () => window.manorState().active && window.manorState().people === 12 && window.manorState().frames > 5)
     assert.equal((await state(soiree)).gameMode, 'soiree')
     assert.equal(await soiree.evaluate(() => document.getElementById('fadeDial').hidden), false)
 
+    await soiree.screenshot({path:path.join(OUT,'06-points.jpg')})
     assert.deepEqual(errors, [])
     console.log('ALL 4-PLAYER 3-ACT SHARD RACE + BALLROOM SHOWDOWN + REMATCH + SOIREE REGRESSION CHECKS PASSED!')
+  } catch(error){
+    for(const page of browser?.contexts()[0]?.pages()??[]){
+      await page.screenshot({path:path.join(OUT,'debug.jpg')}).catch(()=>{})
+      console.log(await page.evaluate(()=>[window.manorState?.().round.phase,window.manorState?.().p,document.querySelector('dialog[open]')?.innerText?.slice(0,100)]))
+    }
+    throw error
   } finally {
     if (browser) await browser.close()
     server.kill('SIGTERM')

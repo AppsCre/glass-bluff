@@ -86,6 +86,48 @@ export function prop(kind:string,room=-1):T.Group{
       [r,h*.66],[r*.75,h*.78],[r,h*.9],[r,h]],8)
     for(const f of [.13,.8])disc(gold,x,h*f,z,r*.84,.028)
   }
+  const welt=(points:P[],thick:number,c:number,closed=false)=>{
+    const path=new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p)),closed)
+    return mesh(new T.TubeGeometry(path,Math.max(14,points.length*2),thick,5,closed),c)
+  }
+  const seam=(fn:(u:number)=>P,c:number,r=.008,n=26)=>
+    welt(Array.from({length:n+1},(_,i)=>fn(i/n)),r,c)
+  function cloth(g:T.BufferGeometry,c:number,w:number,h:number,factor:(u:number,v:number)=>number=()=>1){
+    const a=g.attributes.uv,shade=new Float32Array(a.count)
+    for(let i=0;i<a.count;i++){
+      const u=a.getX(i),v=a.getY(i)
+      shade[i]=factor(u,v)
+      a.setXY(i,u*w,v*h)
+    }
+    g.setAttribute('shade',new T.BufferAttribute(shade,1))
+    const m=mesh(g,c)
+    m.userData.woven=w>0
+    return m
+  }
+  // Two stuffed panels share a piped perimeter. The medial crease changes
+  // with tension and the seams pull into folds at each end.
+  function cushion(x:number,y:number,z:number,w:number,h:number,d:number,c:number,
+    pitch:number,roll:number,pattern=false,flat=false){
+    const e=new T.Euler(pitch,0,roll,'YXZ')
+    const point=(u:number,v:number,sign:number):P=>{
+      const a=2*u-1,b=2*v-1,A=1-a*a,B=1-b*b
+      const swell=pow(Math.max(0,A*B),flat?.176:.365)
+      const wrinkle=flat?0:.018*(sin(31*a+3*b)+.55*cos(43*b+4*a))*pow(Math.max(abs(a),abs(b)),5)
+      const edge=flat?-.045:.064
+      const xx=a*w*.5*(1-edge*B*B),yy=b*h*.5*(1-edge*A*A)
+      const zz=sign*(d*.5*swell+wrinkle*swell-.013*pow(A*B,6))
+      const pt=new T.Vector3(xx,yy,zz).applyEuler(e)
+      return [pt.x+x,pt.y+y,pt.z+z]
+    }
+    for(const side of signs)cloth(surface(24,16,(u,v)=>point(side===1?u:1-u,v,side)),
+      c,pattern?1:0,1,(u,v)=>.7+.43*pow(16*u*v*(1-u)*(1-v),.28))
+    const pts:P[]=[]
+    for(let i=0;i<8;i++)pts.push(point(i/8,0,0))
+    for(let i=0;i<8;i++)pts.push(point(1,i/8,0))
+    for(let i=0;i<8;i++)pts.push(point(1-i/8,1,0))
+    for(let i=0;i<8;i++)pts.push(point(0,1-i/8,0))
+    welt(pts,flat?.008:.006,pattern?0xd6ad6b:c===ivory?paper:deep,true)
+  }
   const drawer=(x:number,y:number,z:number,w:number,h:number,c=wood)=>{
     const first=root.children.length
     box(bark,x,y,z,w,h,.052)
@@ -93,8 +135,12 @@ export function prop(kind:string,room=-1):T.Group{
     box(brass,x,y,z+.049,w-.095,h-.081,.008)
     box(c,x,y,z+.054,w-.12,h-.106,.009)
     for(const a of w>.91?signs:[0]){
-      ball(brass,x+w*.28*a,y,z+.063,.06,.048,.014)
-      ball(gold,x+w*.28*a,y,z+.092,.035,.035,.034)
+      const X=x+w*.28*a
+      ball(brass,X,y+.01,z+.064,.068,.052,.012)
+      ring(gold,X,y+.01,z+.074,.053,.038,.005)
+      ball(gold,X,y+.023,z+.088,.021,.021,.025)
+      ring(brass,X,y-.014,z+.106,.045,.041,.009)
+      ball(gold,X,y-.056,z+.107,.021,.013,.012)
     }
     if((kind==='desk'&&x===0)||(kind==='cabinet'&&x>0&&y>1.2)){
       // The tray is short enough to stop inside the body's wall clearance.
@@ -180,65 +226,120 @@ export function prop(kind:string,room=-1):T.Group{
     break
   }
   case 'sofa':{
-    sides((s,t)=>leg(s*1.22,t*.374,.235,bark,.083))
-    box(wood,0,.243,0,2.89,.157,1.028,true)
-    box(gold,0,.27,.51,2.67,.027,.024)
-    box(deep,0,.691,-.4,2.77,.817,.289,true)
-    // Stitched diamonds taper inward around each button.
-    const back=(u:number,v:number):P=>{
-      const a=10*u,b=v*3
-      const dart=pow(abs(cos(PI*a)*cos(PI*b)),6)
-      const seam=pow(Math.max(abs(cos(PI*(a+b))),abs(cos(PI*(a-b)))),16)
-      return [(u-.5)*2.56,.41+v*.74+.049*v*cos(u*tau*2),
-        -.125-v*.043-.062*dart-.021*seam]
+    sides((s,t)=>leg(s*1.22,t*.374,.236,bark,.087))
+    box(bark,0,.24,0,2.86,.155,1.016,true)
+    box(wood,0,.24,.5,2.76,.102,.061,true)
+    for(const y of [.20,.287])box(brass,0,y,.532,2.66,.012,.015)
+    for(let i=-18;i<=18;i++)ball(gold,i*.071,.244,.536,.009,.009,.006)
+    // Buttoned camelback. The peaks of each diamond sit proud of the
+    // folds. A separate carved rail follows the same changing silhouette.
+    const crown=(u:number)=>1.112+.104*cos((u-.5)*Math.PI*2)**6-.039*sin(PI*u*2)**2
+    const tuck=(u:number,v:number)=>{
+      const a=PI*(9*u+1.65*v),b=PI*(9*u-1.65*v)
+      return pow(abs(cos(a)),10)+pow(abs(cos(b)),10)
     }
-    mesh(surface(60,24,back),sea)
-    mesh(surface(30,1,(u,v)=>{
-      const [x,y,z]=back(u,1)
-      return [x,y-v*.112,z-v*.282]
-    }),deep)
-    for(let j=0;j<20;j++)rod(gold,back(j/20,1),back((j+1)/20,1),.021)
-    for(let i=0;i<=10;i++)for(const j of [1,2]){
-      const [x,y,z]=back(i/10,j/3)
-      ball(brass,x,y,z+.011,.025,.025,.018)
+    const back=(u:number,v:number):P=>[(u-.5)*2.65,
+      .405+(crown(u)-.405)*v,-.099-.123*v-.034*tuck(u,v)-.051*(2*u-1)**4+.028*sin(PI*v)]
+    cloth(surface(108,32,back),sea,0,0,(u,v)=>1.02-.145*tuck(u,v))
+    const rail=(u:number):P=>[(u-.5)*2.69,crown(u)+.004,-.324]
+    cloth(surface(48,6,(u,v)=>[(u-.5)*2.69,crown(u)-v*.023,-.21-.301*v]),deep,0,0)
+    mesh(surface(48,1,(u,v)=>[(.5-u)*2.69,.25+v*(crown(u)-.268),-.506]),deep)
+    seam(rail,wood,.055,40)
+    seam(u=>[(u-.5)*2.69,crown(u)+.03,-.275],brass,.012,40)
+    seam(u=>[(u-.5)*2.65,crown(u)-.014,-.202],gold,.006,40)
+    for(let i=0;i<43;i++)ball(brass,(i/42-.5)*2.61,crown(i/42)-.034,-.213,.009)
+    for(let j=1;j<=3;j++)for(let i=0;i<10-j%2;i++){
+      const [x,y,z]=back((i+.5*(j%2))/9,j/3.3)
+      ball(deep,x,y,z+.021,.025,.025,.017)
+      ball(brass,x,y,z+.038,.012,.012,.009)
     }
     for(const s of signs){
-      box(sea,s*.584,.429,.143,1.158,.254,.808,true)
-      box(gold,s*.584,.423,.546,1.058,.012,.007)
-      box(deep,s*1.318,.464,.04,.31,.48,.922,true)
-      const x=1.318*s
-      disc(sea,x,.734,.006,.181,.989).rotation.x=PI/2
-      ring(gold,x,.734,.506,.131,.131,.015)
-      ball(brass,x,.734,.511,.061,.061,.022)
-      box(s===1?ruby:deep,s*.935,.75,.051,.425,.441,.215,true).rotation.set(-.19,.09,-s*.29)
-      ball(gold,s*.935,.75,.164,.02)
+      box(deep,s*.577,.371,.14,1.10,.149,.731,true)
+      cushion(s*.575,.443,.14,1.092,.789,.256,sea,-PI/2,0,false,true)
+      const x=1.308*s
+      box(deep,x,.482,0,.313,.474,.954,true)
+      const roll=(u:number,v:number):P=>{
+        const t=u*tau,r=.165+.019*Math.sin(PI*v)+.008*cos(12*t)*v**8
+        return [x+r*cos(t),.745+.207*v**3+r*sin(t),.5-v*.966]
+      }
+      cloth(surface(36,12,(u,v)=>roll(1-u,v)),sea,0,0)
+      ball(wood,x,.745,.49,.177,.177,.038)
+      ring(brass,x,.745,.526,.14,.14,.011)
+      ball(deep,x,.745,.532,.126,.126,.023)
+      for(let j=0;j<12;j++){
+       const a=j*PI/6
+       ball(gold,x+.103*cos(a),.745+.103*sin(a),.551,.008)
+      }
+      ring(gold,x,.745,.557,.046,.046,.008)
+      ball(brass,x,.745,.559,.031,.031,.015)
+      seam(v=>[x-s*.105,.596+.208*v**3,.486-v*.94],brass,.009,12)
+      cushion(.895*s,.786,.065,.565,.527,.348,s===1?0xe7c686:sea,-.33,-s*.215,true)
     }
-    box(sea,0,1.054,-.292,2.55,.168,.25,true)
     break
   }
   case 'bed':{
-    box(bark,0,.334,0,3.09,.418,3.738)
-    box(gold,0,.407,0,3.134,.045,3.744)
+    box(bark,0,.334,0,2.984,.418,3.614)
+    box(gold,0,.407,0,3.005,.045,3.634)
     const bedding=root.children.length
-    box(ivory,0,.623,0,3.019,.333,3.659,true)
-    box(ruby,0,.646,.481,3.106,.377,2.76,true)
-    box(wine,0,.806,1.174,3.125,.102,.692,true)
-    for(const z of [.916,1.438])box(gold,0,.862,z,3.052,.012,.044)
+    box(ivory,0,.614,0,2.977,.326,room===15?3.44:3.636,true)
+    // Each cloth rolls past the top edge, then falls in gathered folds.
+    // Keep the loaded mattress near the physical landing height (0.86 m).
+    function bedspread(u:number,v:number,layer=0):P{
+      const a=2*u-1,b=1-v
+      const edge=Math.max(0,(abs(a)-.856)/.144),foot=Math.max(0,(b-.86)/.14)
+      const drop=Math.max(edge,foot)
+      const x=a*1.704-Math.sign(a)*.14*edge**1.42
+      const z=-.883+3.13*b-.354*foot**1.39-(room===15?.273*b**4:0)
+      const fold=sin(18*z+.54*sin(7*z)+a)+.41*sin(31*z+3*a)
+      const scallop=sin(29*x+2*z)+.43*sin(45*x+5*z)
+      const puff=.012*sin((x+z)*8.5)**2*sin((x-z)*8.5)**2
+      const billow=.006*cos(6*z+sin(x*5))+.007*sin(x*10+cos(z*7))
+      const hem=.035*sin(x*4.9+z)+.029*cos(14*z)
+      return [x+Math.sign(a)*(.024*fold*edge+layer*edge),
+        .834+puff+billow+layer-(.453+hem)*drop**1.72+.028*fold*edge+.023*scallop*foot,
+        z+.022*scallop*foot+.016*cos(x*6)*b+layer*foot]
+    }
+    const quiltShade=(u:number,v:number)=>{
+      const a=(u-.5)*12,b=v*10
+      const seam=pow(abs(cos(PI*(a+b))),10)+pow(abs(cos(PI*(a-b))),10)
+      return 1.12-.12*seam-.38*pow(v,7)
+    }
+    const cover=cloth(surface(96,80,bedspread),ruby,6,5,quiltShade)
+    cover.userData.quilt=true
+    seam(u=>bedspread(u,.008,.006),brass,.008,80)
+    seam(u=>bedspread(u,.027,.006),wine,.01,80)
+    // Reverse the silk over a standing ivory fold and lay a jacquard
+    // runner across the foot. Borders trace the fabric, including its drop.
+    const fold=(u:number,v:number)=>bedspread(u,.655+.132*v+.008*sin(u*11),.017+.041*sin(PI*v))
+    cloth(surface(88,10,fold),ivory,0,0)
+    const runner=(u:number,v:number)=>bedspread(u,.185+.197*v+.006*sin(7*u),.014+.006*cos(10*u))
+    const accent=room===9?0x83a3c9:room===14?0xf3bf89:0x9ab69b
+    cloth(surface(96,16,runner),accent,6,1)
+    for(const y of [.018,.063,.935,.982])seam(u=>runner(u,y),y<.03||y>.97?wine:gold,.007,60)
+    for(const y of [.068,.117])seam(u=>fold(u,y),accent,.005,64)
+    for(const s of signs){
+      const t=s>0?1:0
+      seam(v=>bedspread(t,v,.009),brass,.009,60)
+      for(let i=0;i<22;i++){
+       const [x,y,z]=runner(t,i/21)
+       rod(paper,[x,y,z],[x+s*.006,y-.074-.012*sin(i),z+.011*sin(i)],.005)
+      }
+      cushion(.668*s,.883,-1.268,1.29,.774,.357,ivory,-1.39,-.03*s)
+      cushion(.634*s,1.103,-1.267,1.175,.71,.41,ivory,-.47,.036*s)
+      cushion(.565*s,1.035,-.946,.927,.508,.31,ruby,-.36,.052*s,true)
+    }
+    cushion(.028,1.007,-.747,.581,.435,.235,accent,-.42,-.043,true)
     for(const part of root.children.slice(bedding))part.userData.bedding=true
     box(wood,0,1.028,-1.774,3.061,1.75,.195,true)
     box(brass,0,1.293,-1.658,2.86,1.002,.075,true)
     box(wine,0,1.303,-1.623,2.77,.914,.117,true)
-    sun(0,1.43,-1.55,.253)
-    for(const s of signs){
-      box(ivory,.665*s,.916,-1.257,1.261,.314,.741,true).rotation.x=.16
-      box(wine,.596*s,1.058,-.931,.847,.433,.341,true).rotation.x=-.236
-    }
+    sun(0,1.628,-1.55,.179)
     if(room===15){
       // Lower travelling bed with a rolled footboard and cane inlay.
       for(const s of signs){
         box(grain,0,s<0?1.42:.648,1.78*s,3.099,s<0?.98:.696,.152,true)
         rod(brass,[-1.546,s<0?1.967:1.04,1.782*s],[1.546,s<0?1.967:1.04,1.782*s],.057)
-        for(let j=-10;j<=10;j++)box(gold,j*.131,.626,1.874,.028,.486,.034).rotation.z=.22
+        if(s>0)for(let j=-10;j<=10;j++)box(gold,j*.131,.626,1.861,.028,.486,.034).rotation.z=.22
       }
       sides((s,t)=>{
         leg(s*1.472,t*1.766,1.072,wood,.114)
@@ -271,7 +372,12 @@ export function prop(kind:string,room=-1):T.Group{
         return [x-s*.062+cos(a)*.136*pleat,.231+v*2.906,
           z-t*b*.94-sin(a)*b*pleat]
       }
-      mesh(surface(40,9,drape),t<0?wine:ruby)
+      cloth(surface(60,18,drape),t<0?wine:ruby,0,0,(u,v)=>.78+.26*cos(10*tau*u)+.06*sin(4*v))
+      for(const h of [1.316,1.412])disc(brass,x-s*.062,h,z-t*.082,.166,.015,.129)
+      const X=x-s*.223,Z=z-t*.077
+      seam(u=>[X+s*.046*sin(PI*u),1.372-.32*u,Z-.018*sin(u*PI)],gold,.01,10)
+      ball(brass,X,1.052,Z,.033)
+      spun(gold,X,.914,Z,[[.051,0],[.046,.059],[.029,.111],[.015,.117]],14)
       disc(gold,x-s*.062,1.366,z-t*.082,.164,.089,.128)
     })
     box(bark,0,3.212,0,3.245,.089,3.877)
@@ -285,7 +391,7 @@ export function prop(kind:string,room=-1):T.Group{
           const p=side?1.566:1.879,q=p+.034*cos(10*a)
           return [side?s*q:pos,3.192-(1-v)*drop,side?pos:s*q]
         }
-        mesh(surface(60,3,swag),ruby)
+        cloth(surface(84,8,swag),ruby,7,1,(u,v)=>.83+.16*cos(30*PI*u))
         for(let j=0;j<30;j++)rod(gold,swag(j/30,0),swag((j+1)/30,0),.016)
       }
     }

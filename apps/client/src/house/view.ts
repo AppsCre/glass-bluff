@@ -1,17 +1,22 @@
+import {porcelain} from '../cast/pear'
+import {type Look} from '../../../../packages/manor/recipe'
+import {ManorFX} from './fx'
+import {Trophy} from './trophy'
+import {shardGlass} from '../cast/shard-glass'
+import {ShardsView} from './shards-view'
+import {FIT_TICKS,LIGHT_TICKS,type Shard,type ShardEvent} from '../../../../packages/manor/shards'
 import * as T from 'three'
 import {Reflector} from 'three/examples/jsm/objects/Reflector.js'
 import {estate,slabs} from './architecture'
 import {roomsInView} from './portals'
 import {CameraClearance} from './clearance'
 import {Lens} from './lens'
-import {Parquet,setLightTime} from './light'
+import {Parquet,setLightTime,captureBrass} from './light'
 import {Hand} from './hand'
-import {ShardsView} from './shards-view'
 import {createActor} from '../cast'
 import {paint,glow} from '../materials'
 import {solids,walls,mirrors,stairs,HEIGHT,roomId,center,type Box} from '../../../../packages/manor/plan'
 import {candidate,visible,contact,sofas,underfoot,interaction,HOLD,HZ,type Person} from '../../../../packages/manor/sim'
-import {FIT_TICKS,LIGHT_TICKS,type Shard,type ShardEvent} from '../../../../packages/manor/shards'
 
 const {sin,cos,PI}=Math
 const vec=()=>new T.Vector3()
@@ -43,17 +48,18 @@ const roomFog:[number,number][]=[
  [0x2a242c,.020],[0x1c3044,.019],[0x2e1d2e,.021],
  [0x193135,.020],[0x292129,.020],[0x183942,.019],
 ]
-type TraceFX={
- age:number
- duration:number
- group:T.Group
- ring?:T.Mesh
- halo?:T.Mesh
- lines:T.Mesh[]
- dispose:()=>void
-}
 const palettes=[0,0,.14,-.09,.32,.43,.51,.74]
-function puppet(id:number){
+function puppet(id:number,style:Look){
+ const hero=porcelain(style)
+ const state={style,yaw:0,placed:false,lastX:0,lastZ:0,vx:0,vz:0}
+ if(hero){
+  const glass=shardGlass(hero.root)
+  return {...hero,...state,dispose:glass.dispose,mirrorWorldPos:(out:T.Vector3)=>hero.mirror.getWorldPosition(out),
+   update:(yaw:number,open:number,speed:number,time:number,dt:number,sit:boolean,vy:number,reach:number,turn:number,offset:number,race:boolean,center:boolean,count:number,holding:boolean,starter:boolean,fit:number,lighting:number)=>{
+    hero.update(yaw,open,speed,time,dt,sit,vy,reach,turn,offset,fit,lighting,holding)
+    glass.display(race,center,count,holding,starter,fit)
+   }}
+ }
  const a=createActor(id%2?0:1)
  // Preserve skin, hair and gold while varying each coat and hat.
  if(id>2)a.root.traverse(obj=>{
@@ -70,7 +76,26 @@ function puppet(id:number){
  const dispose=()=>{
   a.root.traverse(m=>{if(m instanceof T.Mesh){m.geometry.dispose();m.material.dispose()}})
  }
- return {...a,dispose,yaw:0,placed:false}
+ return {...a,...state,dispose,update:(yaw:number,open:number,speed:number,time:number,dt:number,sit:boolean,vy:number,reach:number,turn:number,offset:number,...args:[boolean,boolean,number,boolean,boolean,number,number])=>a.update(yaw,open,speed,time,dt,sit,vy,reach,...args)}
+}
+// Build a lightweight procedural manor environment map so PBR porcelain glaze
+// and ormolu gold reflect warm chandeliers and cool moonlit windows.
+function buildManorEnv(gl:T.WebGLRenderer){
+ const pmrem=new T.PMREMGenerator(gl)
+ const envScene=new T.Scene()
+ envScene.background=new T.Color(0x16222c)
+ const panel=(w:number,h:number,col:number,x:number,y:number,z:number,rx=0,ry=0)=>{
+  const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({color:col,side:T.DoubleSide}))
+  m.position.set(x,y,z);m.rotation.set(rx,ry,0);envScene.add(m)
+ }
+ panel(8,8,0xffe0a8,0,6,0,PI/2,0)       // Warm overhead chandelier glow
+ panel(6,3,0xffbd70,7,2.5,0,0,-PI/2)    // Warm sconce right wall
+ panel(6,3,0xffc67d,-7,2.5,0,0,PI/2)    // Warm sconce left wall
+ panel(5,4,0x6eb6e8,0,2.5,-7,0,0)       // Cool moonlit window backdrop
+ panel(10,10,0x3d2219,0,-4,0,-PI/2,0)   // Warm dark walnut floor bounce
+ const rt=pmrem.fromScene(envScene,.04)
+ pmrem.dispose()
+ return rt.texture
 }
 export class View {
  scene=new T.Scene()
@@ -86,6 +111,8 @@ export class View {
  rim=new T.PointLight(0x87dfff,3.1,7,1.7)
  near=new T.PointLight(0xffb464,4.2,8,1.7)
  shade:T.InstancedMesh
+
+ firstPerson=false
  lean=0;arm=3.35;zoom=3.35;pitch=.18;time=0
  width=1;height=1
  tier=1
@@ -93,7 +120,6 @@ export class View {
  hand=new Hand()
  lens=new Lens()
  floor=new Parquet()
- shardsView:ShardsView
  private fogTarget=new T.Color(0x213349)
  private stride=0
  private prevX=0
@@ -105,18 +131,19 @@ export class View {
  private flash=0
  private bankFlash=0
  private fovKick=0
- private traces:TraceFX[]=[]
+ fx:ManorFX
+ trophy:Trophy
+ shardsView:ShardsView
  constructor(public canvas:HTMLCanvasElement){
   const gl=this.gl=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'})
   gl.info.autoReset=false
   gl.setClearColor(0x292030)
   this.world=estate(this.scene)
-  this.shardsView=new ShardsView(this.scene)
   this.clearance=new CameraClearance(this.scene)
   this.blockers=[...solids,...slabs]
   for(const a of stairs)for(let j=0;j<30;j++)this.blockers.push({x:a.x,z:a.foot-(j+.5)*8/30,y:0,w:a.w,d:8/30,h:(j+1)*HEIGHT/30})
   this.scene.fog=new T.FogExp2(0x213349,.022)
-  this.scene.add(new T.HemisphereLight(0xe1efff,0xd29a88,.69),this.light,this.rim,this.near)
+  this.scene.add(new T.HemisphereLight(0xe1efff,0xd29a88,.56),this.light,this.rim,this.near)
   const sun=this.key
   sun.castShadow=true
   sun.shadow.mapSize.set(1536,1536)
@@ -125,12 +152,18 @@ export class View {
   sun.shadow.bias=-.0005;sun.shadow.normalBias=.033;sun.shadow.radius=3.65
   this.scene.add(sun,sun.target)
   gl.shadowMap.enabled=true;gl.shadowMap.type=T.PCFShadowMap
-  const blue=new T.DirectionalLight(0x9cdfff,1.12);blue.position.set(-3,4,-5);this.scene.add(blue)
+  const blue=new T.DirectionalLight(0xc3d6eb,.79);blue.position.set(-3,4,-5);this.scene.add(blue)
   // Main geometry is layer 0, glass is 1, reflected rooms are 2 and 3.
   this.scene.traverse(obj=>obj.layers.mask=obj instanceof T.Light?61:45)
+  captureBrass(gl,this.scene)
+  this.scene.environment=buildManorEnv(gl)
+  this.fx=new ManorFX(this.scene)
+  this.trophy=new Trophy(this.scene)
+  this.shardsView=new ShardsView(this.scene)
+  this.shardsView.update(false,[],false,false,false,false,0,0,true)
   this.camera.layers.enable(1)
   for(let i=0;i<2;i++){
-   const m=new Reflector(new T.PlaneGeometry(1,2.94),{color:0x82a8ae,textureWidth:1024,textureHeight:640,clipBias:.001,multisample:0})
+   const m=new Reflector(new T.PlaneGeometry(1,2.94),{color:0xb7adaa,textureWidth:1024,textureHeight:640,clipBias:.001,multisample:0})
    m.layers.set(1);m.getReflectionCamera(this.camera).layers.set(2+i)
    m.visible=false;this.mirrors.push(m);this.scene.add(m)
   }
@@ -147,51 +180,11 @@ export class View {
  }
  celebrate(who:Person,subject:Person,via:number,mine:boolean,reduced=false){
   const isBank=via>=0
-  const startPt=new T.Vector3(subject.x,subject.y+1.38+subject.lift,subject.z)
-  const endPt=new T.Vector3(who.x,who.y+1.38+who.lift,who.z)
-  const hit=isBank?contact(who,subject,via):null
-  const pts=hit?[startPt,new T.Vector3(hit.x,hit.y,hit.z),endPt]:[startPt,endPt]
-  const group=new T.Group()
-  const lines:T.Mesh[]=[]
-  const disposables:(T.BufferGeometry|T.Material)[]=[]
-  const beamCol=isBank?new T.Color(2.4,1.88,.82):new T.Color(1.05,2.25,2.1)
-  for(let i=0;i<pts.length-1;i++){
-   const a=pts[i],b=pts[i+1]
-   const len=a.distanceTo(b)
-   if(len<.05)continue
-   const curve=new T.LineCurve3(a,b)
-   const geo=new T.TubeGeometry(curve,1,isBank?.032:.024,6,false)
-   const mat=new T.MeshBasicMaterial({color:beamCol,transparent:true,opacity:.95,depthWrite:false,blending:T.AdditiveBlending})
-   const mesh=new T.Mesh(geo,mat)
-   mesh.layers.mask=13
-   group.add(mesh);lines.push(mesh);disposables.push(geo,mat)
-  }
-  let ring:T.Mesh|undefined
-  if(hit&&mirrors[via]){
-   const m=mirrors[via]
-   const geo=new T.RingGeometry(.14,.26,32)
-   const mat=new T.MeshBasicMaterial({color:new T.Color(2.8,2.2,.95),transparent:true,opacity:1,side:T.DoubleSide,depthWrite:false,blending:T.AdditiveBlending})
-   ring=new T.Mesh(geo,mat)
-   ring.position.set(hit.x+m.nx*.03,hit.y,hit.z+m.nz*.03)
-   ring.rotation.y=Math.atan2(m.nx,m.nz)
-   ring.layers.mask=13
-   group.add(ring);disposables.push(geo,mat)
-  }
-  const haloGeo=new T.RingGeometry(.38,.50,32).rotateX(-PI/2)
-  const haloMat=new T.MeshBasicMaterial({color:beamCol,transparent:true,opacity:.92,side:T.DoubleSide,depthWrite:false,blending:T.AdditiveBlending})
-  const halo=new T.Mesh(haloGeo,haloMat)
-  halo.position.set(subject.x,subject.y+.95+subject.lift,subject.z)
-  halo.layers.mask=13
-  group.add(halo);disposables.push(haloGeo,haloMat)
-  this.scene.add(group)
-  this.traces.push({
-   age:0,duration:isBank?1.55:1.2,group,ring,halo,lines,
-   dispose:()=>{this.scene.remove(group);for(const d of disposables)d.dispose()}
-  })
+  this.fx.celebrate(who,subject,via,reduced)
   if(mine){
+   this.hand.triggerCatch(this.time,isBank)
    this.flash=isBank?1:.72
    this.bankFlash=isBank?1:0
-   this.hand.triggerCatch(this.time,isBank)
    if(!reduced)this.fovKick=isBank?-4.2:-2.4
   }
  }
@@ -221,18 +214,65 @@ export class View {
   for(const [id,a] of this.actors)if(!people.some(p=>p.id===id)){scene.remove(a.root);a.dispose();this.actors.delete(id)}
   let n=0
   const ease=1-Math.exp(-dt*26)
+  const velEase=1-Math.exp(-dt*18)
   for(const v of people){
    let a=this.actors.get(v.id)
-   if(!a){a=puppet(v.id);this.actors.set(v.id,a);scene.add(a.root)}
+   const style=v.look
+   if(a&&a.style!==style){scene.remove(a.root);a.dispose();a=undefined}
+   if(!a){
+    a=puppet(v.id,style);a.lastX=v.x;a.lastZ=v.z
+    this.actors.set(v.id,a);scene.add(a.root)
+   }
    const own=v.id===p.id
    const dest=q.set(v.x,v.y+v.lift+.022,v.z)
-   const teleport=a.root.position.distanceToSquared(dest)>16
-   a.root.position.lerp(dest,a.placed&&!teleport?ease:1)
-   const facing=v.seat?PI-sofas[v.seat-1].turn*PI/2:own?yaw:v.yaw
-   a.yaw+=wrap(facing-a.yaw)*(a.placed&&!own?ease:1)
+   const teleport=!a.placed||a.root.position.distanceToSquared(dest)>16
+   a.root.position.lerp(dest,teleport?1:ease)
+
+   // Measure smoothed horizontal velocity in world space so the character turns
+   // cleanly to face the direction it walks (never moonwalking backward or sideways).
+   const stepX=teleport?0:v.x-a.lastX,stepZ=teleport?0:v.z-a.lastZ
+   a.lastX=v.x;a.lastZ=v.z
+   const invDt=1/Math.max(dt,.01)
+   const instVx=stepX*invDt,instVz=stepZ*invDt
+   if(teleport){a.vx=0;a.vz=0}
+   else if(v.moving){
+    // Only refresh velocity on ticks where sim advanced, avoiding 60Hz zero-dip flicker.
+    if(Math.hypot(stepX,stepZ)>1e-4){a.vx+=(instVx-a.vx)*velEase;a.vz+=(instVz-a.vz)*velEase}
+   }else{
+    a.vx*=1-velEase;a.vz*=1-velEase
+   }
+   const velMag=Math.hypot(a.vx,a.vz)
+   const aimYaw=own?yaw:v.yaw
+   let desiredYaw=a.yaw
+   let turnSpeed=14.5
+   if(v.seat){
+    desiredYaw=PI-sofas[v.seat-1].turn*PI/2
+    turnSpeed=16
+   }else if(v.raised){
+    desiredYaw=aimYaw
+    turnSpeed=28
+   }else if(v.reach>0){
+    desiredYaw=aimYaw
+    turnSpeed=18
+   }else if(v.moving&&velMag>.25){
+    // Turn toward actual travel direction (pressing S turns around toward the camera!).
+    desiredYaw=Math.atan2(a.vx,-a.vz)
+    turnSpeed=14.5
+   }else if(teleport){
+    desiredYaw=aimYaw
+   }
+   const turnDelta=wrap(desiredYaw-a.yaw)
+   if(teleport)a.yaw=desiredYaw
+   else a.yaw+=turnDelta*(1-Math.exp(-dt*turnSpeed))
    a.placed=true
-   const carried=v.carrying>0?shards.find(s=>s.id===v.carrying):undefined
-   a.update(a.yaw-PI/2,v.raised?10:0,v.moving&&!v.vy?(own&&running?1.25:1):0,this.time,dt,!!v.seat,v.vy,v.reach,shardMode,v.hasCenter,v.fitted,v.carrying>0,carried?.kind==='center',v.fit/FIT_TICKS,v.light/LIGHT_TICKS)
+
+   // Expressive idle head glance toward camera direction when standing still,
+   // plus natural corner-banking hint when turning while running.
+   const rawLook=own&&!v.raised&&!v.seat?wrap(a.yaw-yaw):0
+   const lookOffset=Math.abs(rawLook)<1.2?rawLook:0
+   const turnHint=v.moving&&!v.raised&&!v.seat?turnDelta:0
+   const carried=v.carrying?shards.find(s=>s.id===v.carrying):undefined
+   a.update(a.yaw-PI/2,v.raised?10:0,v.moving&&!v.vy?(own&&running?1.25:1):0,this.time,dt,!!v.seat,v.vy,v.reach,turnHint,lookOffset,shardMode,v.hasCenter,v.fitted,v.carrying>0,carried?.kind==='center',v.fit/FIT_TICKS,v.light/LIGHT_TICKS)
    const t=a.root.position
    const support=underfoot(v)
    this.shade.setMatrixAt(n++,mat.makeTranslation(t.x,v.y+support+.014,t.z))
@@ -256,12 +296,12 @@ export class View {
   this.fovKick=T.MathUtils.damp(this.fovKick,0,8.5,dt)
   this.prevX=p.x;this.prevZ=p.z;this.prevVy=p.vy;this.hasPrev=true
 
-  const searching=!shardMode&&!p.raised&&(p.reach>0||interaction(p)?.kind==='draw')
+  const searching=!p.raised&&(p.reach>0||interaction(p)?.kind==='draw')
   this.lean=T.MathUtils.damp(this.lean,searching?.62:0,11,dt)
   const pitch=bound(this.pitch+this.lean*.33,-.58,.92)
   const run=running&&p.moving&&!reduced
-  const distance=p.raised?Math.min(this.zoom,2.24):this.zoom+(run?.34:0)
-  const shoulder=p.raised?.61:.53+this.lean
+  const distance=this.firstPerson?0:p.raised?Math.min(this.zoom,2.24):this.zoom+(run?.34:0)
+  const shoulder=this.firstPerson?0:p.raised?.61:.53+this.lean
   const bob=!reduced&&!p.raised&&p.moving&&!p.vy?sin(this.stride*2)*(run?.024:.011):0
   // Follow only part of the vertical travel. The lens can pass under a
   // canopy while the guest's feet bounce and their eyes still gain height.
@@ -309,24 +349,6 @@ export class View {
   this.rim.position.set(pos.x+f*2+1,pos.y+2.7,pos.z-g*2)
   this.near.position.set(pos.x-f*1.4-1.1,pos.y+2.35,pos.z+g*1.4)
   this.world.motes.visible=!reduced
-  for(let i=this.traces.length-1;i>=0;i--){
-   const tr=this.traces[i]
-   tr.age+=dt
-   if(tr.age>=tr.duration){tr.dispose();this.traces.splice(i,1);continue}
-   const k=tr.age/tr.duration
-   const fade=Math.pow(1-k,1.65)
-   for(const m of tr.lines)(m.material as T.MeshBasicMaterial).opacity=fade*.92
-   if(tr.ring){
-    const s=1+k*3.2
-    tr.ring.scale.setScalar(s)
-    ;(tr.ring.material as T.MeshBasicMaterial).opacity=fade
-   }
-   if(tr.halo){
-    tr.halo.scale.setScalar(1+k*2.1)
-    tr.halo.position.y+=dt*.42
-    ;(tr.halo.material as T.MeshBasicMaterial).opacity=fade*.85
-   }
-  }
   const target=candidate({...p,yaw},people,shardMode,apertureGrowth)
   frustum.setFromProjectionMatrix(mat.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse))
   const choices:{i:number,value:number}[]=[]
@@ -334,8 +356,14 @@ export class View {
    const v=cam.position
    sphere.center.set(m.x,m.y+1.85,m.z)
    if(!frustum.intersectsSphere(sphere)||(v.x-m.x)*m.nx+(v.z-m.z)*m.nz<=0)continue
+   // A sphere can straddle the screen while all of the glass is offscreen.
+   // Reserve the two reflection renders for visible rectangles.
+   if(i!==target?.via&&frustum.planes.some(plane=>{
+    const n=plane.normal
+    return plane.distanceToPoint(sphere.center)<-1.47*Math.abs(n.y)-.5*m.w*Math.abs(n.x*m.nz-n.z*m.nx)
+   }))continue
    const d=v.distanceTo(sphere.center)
-   if(i!==target?.via&&(d>19||clear(v,sphere.center,walls,0)<d-.01))continue
+   if(i!==target?.via&&(d>25||clear(v,sphere.center,walls,0)<d-.01))continue
    choices.push({i,value:i===target?.via?-1:d})
   }
   choices.sort((a,b)=>a.value-b.value)
@@ -343,9 +371,13 @@ export class View {
    m.visible=!!choices[j]
    if(!m.visible)return
    const s=mirrors[choices[j].i]
+   const finish=(m.material as T.ShaderMaterial).uniforms.color.value as T.Color
+   finish.setHex(choices[j].i===target?.via?0xb5e8eb:0xb9b9b3)
    m.position.set(s.x,s.y+1.85,s.z);m.scale.x=s.w;m.rotation.y=Math.atan2(s.nx,s.nz)
   })
-  const masks=roomsInView(cam,choices.slice(0,2).map(c=>c.i))
+  const activeGlass=choices.slice(0,2).map(c=>c.i)
+  const masks=roomsInView(cam,activeGlass)
+  this.fx.update(p,people,activeGlass,target,masks,looted,dt,t,reduced,playing&&!shardMode)
   for(const [id,a] of this.world.groups.entries()){
    // Layer 5 is reserved for the soft floor image. Distant rooms and small
    // carved accents cannot be resolved at its reduced resolution.

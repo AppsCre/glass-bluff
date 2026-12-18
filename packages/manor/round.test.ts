@@ -2,7 +2,7 @@ import {pieces,roomId,solids} from './plan.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {make,HOLD,HZ,FADE,BANK_TIME,IMMUNITY,move,GUEST_GAP,drawers,front,interaction,sofas,candidate} from './sim.ts'
-import {advance,newRound,DURATION,INTERMISSION} from './round.ts'
+import {advance,newRound,standings,validateName,labelDuplicates,DURATION,INTERMISSION,COUNTDOWN} from './round.ts'
 import {decode,snapshot} from './wire.ts'
 const still=(yaw=0)=>({yaw,forward:0,strafe:0,raise:false,sprint:false})
 const pair=()=>[Object.assign(make(1,'Lark'),{z:12}),Object.assign(make(2,'Fox'),{x:0,z:10})]
@@ -14,6 +14,7 @@ test('last instant saves a reflection, bank scores three and replenishes 40s',()
   const aim=new Map([[1,{...still(bank?Math.atan2(7.77,1):0),raise:true}]])
   for(let i=0;i<HOLD;i++)advance(r,p,aim)
   assert.equal(p[0].score,bank?3:1);assert.equal(p[0].banks,Number(bank))
+  assert.equal(p[0].directs,Number(!bank));assert.equal(p[1].framed,1)
   assert.equal(p[0].fade,bank?BANK_TIME:FADE);assert.equal(p[0].fades,0)
   assert.equal(p[1].immune,IMMUNITY)
  }
@@ -55,10 +56,10 @@ test('a solo visitor can explore or wait for friends without fading',()=>{
 test('the server packet carries the full round, guest and house state',()=>{
  const r=newRound(),p=pair()
  Object.assign(r,{open:6,looted:3,left:81,number:4})
- Object.assign(p[0],{score:10,banks:2,fades:1,fade:300,bot:true,safe:129,cool:846,reach:3,seat:5,lift:.5,vy:-1.2,bounced:true})
+ Object.assign(p[0],{score:10,directs:4,banks:2,framed:3,fades:1,fade:300,bot:true,safe:129,cool:846,reach:3,seat:5,lift:.5,vy:-1.2,bounced:true})
  const buf=snapshot(38,r,p,()=>44),got=decode(buf.buffer,new Map([[1,'Lark']]),1)
  assert.deepEqual(got.people[0],p[0]);assert.equal(got.ack,44)
- assert.deepEqual({...got.round,board:[]},r)
+ assert.deepEqual({...got.round,board:[],endReason:'completed'},r)
 })
 
 const use=()=>new Map([[1,{...still(),use:true}]])
@@ -121,4 +122,42 @@ test('sanctuary blocks both directions, restores four seconds and has a cooldown
  advance(r,p,use())
  assert.equal(p[0].safe,0);assert(p[0].cool>0)
  assert(candidate(p[0],p))
+})
+
+test('shared placing, tiebreakers, and independent stat counters',()=>{
+ const a=Object.assign(make(1,'Lark'),{score:4,directs:1,banks:1,framed:2,fades:0})
+ const b=Object.assign(make(2,'Fox'),{score:4,directs:1,banks:1,framed:0,fades:0})
+ const c=Object.assign(make(3,'Iris'),{score:4,directs:4,banks:0,framed:1,fades:0})
+ const d=Object.assign(make(4,'Sage'),{score:4,directs:1,banks:1,framed:0,fades:1})
+ const board=standings([d,c,b,a])
+ assert.deepEqual(board.map(r=>[r.name,r.place,r.tied]),[
+  ['Lark',1,true],
+  ['Fox',1,true],
+  ['Sage',3,false],
+  ['Iris',4,false],
+ ])
+})
+
+test('name validation and duplicate seat markers',()=>{
+ assert.equal(validateName('').ok,false)
+ assert.equal(validateName('   ').ok,false)
+ assert.equal(validateName('!!!').ok,false)
+ assert.equal(validateName('a'.repeat(21)).ok,false)
+ assert.deepEqual(validateName('  Lady  V_2  '),{ok:true,name:'Lady V_2'})
+ const labels=labelDuplicates([{id:1,name:'Lark'},{id:3,name:'lark'},{id:2,name:'Fox'}])
+ assert.equal(labels.get(1),'Lark (#1)')
+ assert.equal(labels.get(3),'lark (#3)')
+ assert.equal(labels.get(2),'Fox')
+})
+
+test('manual round countdown freezes fade and results stay open',()=>{
+ const r=newRound(false,'countdown'),p=pair()
+ for(let i=0;i<COUNTDOWN-1;i++){
+  advance(r,p,new Map([[1,{...still(),forward:1,raise:true}]]),{manual:true})
+  assert.equal(r.phase,'countdown')
+  assert.equal(p[0].fade,FADE)
+ }
+ advance(r,p,new Map(),{manual:true})
+ assert.equal(r.phase,'playing')
+ assert.equal(r.left,DURATION)
 })

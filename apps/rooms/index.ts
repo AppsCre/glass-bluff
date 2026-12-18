@@ -23,9 +23,9 @@ function roomCode() {
   return Array.from({length:6},()=>alphabet[randomInt(alphabet.length)]).join('')
 }
 
-export function serve(){
+export function serve(opts?:{graceMs?:number}){
   const rooms=new Map<string,Room>()
-  const manors=new ManorRegistry(roomCode)
+  const manors=new ManorRegistry(roomCode,opts?.graceMs)
   const origins=(process.env.ROOM_ORIGINS||'').split(',').map(x=>x.trim()).filter(Boolean)
   const lan=Object.entries(networkInterfaces())
     .sort(([a],[b])=>Number(!/^(en\d|eth|wl)/.test(a))-Number(!/^(en\d|eth|wl)/.test(b)))

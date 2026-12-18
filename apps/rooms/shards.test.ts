@@ -63,14 +63,16 @@ test('online 3-act Shard Race: starter center, outer steal, Ballroom showdown wi
     for (const reset of restore) reset()
   })
 
-  const a = new ManorLink('Lark', '', false, { mode: 'shard-race', damageRule: 'wall-breaks-fitted', apertureGrowth: false })
+  const a = new ManorLink('Lark', '', false, { mode: 'shard-race', look:'amber.v1', damageRule: 'wall-breaks-fitted', apertureGrowth: false })
   clients.push(a)
   await until(() => a.status === 'live' && !!a.code, 'host creates Shard Race room')
   assert.equal(a.round.mode, 'shard-race')
 
-  const b = new ManorLink('Fox', a.code, false)
+  const b = new ManorLink('Fox', a.code, false,{look:'cobalt.v1'})
   const c = new ManorLink('Marlow', a.code, false)
   clients.push(b, c)
+  await until(()=>a.connectedHumans===3,'three participants in host lobby')
+  a.command('start')
   await until(() => [a, b, c].every(x => x.status === 'live' && x.players.length === 3 && x.round.phase === 'playing'), '3 live clients in Shard Race')
   const self = (x: ManorLink) => x.players.find(p => p.id === x.me)!
 
@@ -153,5 +155,6 @@ test('online 3-act Shard Race: starter center, outer steal, Ballroom showdown wi
 
   // ACT 4: One-click Rematch starts Round 2 immediately with the same 3 clients!
   a.rematch()
-  await until(() => [a, b, c].every(x => x.round.number === 2 && x.round.phase === 'playing' && !self(x).hasCenter), 'one-click rematch starts round 2 immediately')
+  await until(() => [a, b, c].every(x => x.round.number === 2 && x.round.phase === 'playing' && !self(x).hasCenter), 'host rematch starts round 2 after countdown')
+  for(const peer of clients)assert.deepEqual(peer.players.map(p=>p.look),['amber.v1','cobalt.v1','plum.v1'])
 })

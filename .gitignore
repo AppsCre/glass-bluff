@@ -5,3 +5,6 @@ dist/
 *.log
 !*.example
 .opengame/
+
+*.blend1
+__pycache__/

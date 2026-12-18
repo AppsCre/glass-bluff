@@ -1,3 +1,4 @@
+import {lumber} from './joinery'
 import * as T from 'three'
 import {random} from '../materials'
 import {Reflector} from 'three/examples/jsm/objects/Reflector.js'
@@ -29,6 +30,9 @@ varying vec3 vWorld;
 varying float vKind;
 uniform sampler2D uSites;
 uniform sampler2D uNoise;
+uniform sampler2D uOak;
+uniform sampler2D uWalnut;
+uniform samplerCube uRoom;
 uniform sampler2D uFloor;
 uniform mat4 uProjection;
 uniform float uLevel;
@@ -51,47 +55,55 @@ float wood=1.-step(.45,abs(vKind-2.));
 float velvet=1.-step(.45,abs(vKind-3.));
 float roc=1.-step(.45,abs(vKind-4.));
 float crystal=1.-step(.45,abs(vKind-5.));
-float albedo=1.;
-float spec=.014;
-vec3 base=diffuseColor.rgb;
+ float rough=.61;
+ float spec=.012;
+ vec3 base=diffuseColor.rgb;
+ float grazing=pow(clamp(1.-nv,0.,1.),3.);
 #ifdef SLAB
- float marble=step(.5,vKind-5.0);
+ float marble=step(5.5,vKind);
  float rowIdForFloor=floor((vWorld.x+24.)/16.)+3.*floor((vWorld.z+21.)/14.)+9.*step(4.,vWorld.y);
  vec2 uvDist=abs(vMapUv-.5);
- float rug=step(uvDist.x,.262)*step(uvDist.y,.259);
- if(rowIdForFloor==4.||rowIdForFloor==7.)rug=step(uvDist.x,.1295);
- if(rowIdForFloor==11.)rug=step(uvDist.x,.100)*step(uvDist.y,.26);
- if(rowIdForFloor==1.||rowIdForFloor==2.||rowIdForFloor==13.||rowIdForFloor>=16.)rug=0.;
- rug=clamp(rug,0.,1.);
- float geode=fbm(st*1.65);
- float vein=1.-smoothstep(.0,.036+fwidth(geode),abs(geode-.46));
- albedo*=.68;
- albedo+=marble*(1.-rug)*(.32*tooth+vein*.25);
- spec=mix(.076,.26,marble)*(1.-.96*rug);
- if(rowIdForFloor==16.)spec=.184;
- base=mix(base,base*vec3(.8,.87,.95),marble);
+ float rug=step(uvDist.x,.265)*step(uvDist.y,.261);
+ if(rowIdForFloor==11.)rug=step(uvDist.x,.1)*step(uvDist.y,.261);
+ if(rowIdForFloor==1.||rowIdForFloor==2.||rowIdForFloor==4.||rowIdForFloor==7.||rowIdForFloor==13.||rowIdForFloor>=16.)rug=0.;
+ if(marble<.5 && rug<.5){
+  // A diagonal panel spans 1.6 metres. Rotate its slopes back to world axes.
+  vec2 uv=vec2(st.x+st.y,st.y-st.x)*.70710678/4.8;
+  vec4 board=texture2D(uOak,uv);
+  vec2 slope=board.rg-.502;
+  N=normalize(N+vec3(slope.x-slope.y,0.,slope.x+slope.y)*.48);
+  float value=board.b/.62;
+  base*=vec3(.195,.076,.032)*pow(value,2.18)*(.87+.26*tooth);
+  rough=board.a*.91;
+  spec=.074*(1.5-rough*1.55)*smoothstep(.13,.54,board.b);
+ }else{
+  float geode=fbm(st*1.65);
+  float vein=1.-smoothstep(.0,.036+fwidth(geode),abs(geode-.46));
+  base*=.64+marble*(1.-rug)*(.28*tooth+vein*.19);
+  rough=mix(.27,.85,rug);
+  spec=mix(.145,.002,rug);
+ }
  velvet=rug;
 #else
  if(wood>.5){
-  vec2 w=st.yx;
-  if(abs(N.y)>.59||abs(N.y)<.01&&mod(st.y,1.)<.22) w=w.yx;
-  float k=fbm(w*vec2(2.4,13.5));
-  albedo*=.59+.7*k+.094*cos(210.*w.y+k*27.+tooth*2.);
-  spec=.064;
+  bool vertical=vKind>2.1&&abs(N.y)<.59;
+  vec4 board=texture2D(uWalnut,(vertical?st.yx:st)*vec2(.57,1.14));
+  vec2 slope=(vertical?board.gr:board.rg)-.502;
+  vec3 tangent=abs(N.x)>.66?vec3(0,0,1):vec3(1,0,0);
+  N=normalize(N+.38*(slope.x*tangent+slope.y*(abs(N.y)>.59?vec3(0,0,1):vec3(0,1,0))));
+  base*=pow(board.b/.62,1.65)*(.93+tooth*.23);
+  rough=board.a+.06;spec=.025;
  }
  if(brass>.5){
-  base*=vec3(1.1,1.14,1.1);spec=.36;
-  albedo*=1.+tooth*.46;
+  rough=.33+tooth*.21;spec=.42;
+  base*=.62+tooth*.41;
  }
- if(roc>.5)albedo+=.33*tooth;
- if(crystal>.5)spec=.94;
+ if(crystal>.5){spec=.8;rough=.23;}
 #endif
- albedo+=fleck.x*(.11+velvet*.23)+tooth*.155;
- base*=max(.1,albedo);
- float grazing=pow(1.-nv,3.);
- N=normalize(N+fleck*(.019+.025*wood+.023*velvet));
+ base*=1.+fleck.x*(.07+velvet*.23)+tooth*.12;
+ N=normalize(N+fleck*(.011+.023*velvet+.011*brass));
  vec3 R=reflect(-V,N);
- vec3 specCol=mix(vec3(1.),base,brass*.85);
+ vec3 specCol=mix(vec3(1.),vec3(1.,.65,.3),brass);
  vec3 pools=vec3(0.),shine=vec3(0.);
  vec3 anchor=floor((vWorld+vec3(8.,.0,7.))/vec3(16.,4.8,14.));
  float row=clamp(anchor.x+1.,0.,2.)+3.*clamp(anchor.z+1.,0.,2.)+9.*clamp(anchor.y,0.,1.);
@@ -99,6 +111,7 @@ vec3 base=diffuseColor.rgb;
  row=rowIdForFloor;
  #endif
  if(abs(vWorld.x)<8.&&abs(vWorld.z)<7.&&vWorld.y>4.58&&vWorld.y<4.797)row=4.;
+ float a2=pow(rough,4.);
  for(int i=0;i<18;i++){
   vec4 lamp=texelFetch(uSites,ivec2(i,int(row)),0);
   if(abs(lamp.w)<.001)break;
@@ -106,37 +119,52 @@ vec3 base=diffuseColor.rgb;
   float d=dot(delta,delta);
   vec3 L=delta*inversesqrt(.00001+d);
   float moon=step(lamp.w,0.);
-  float light=abs(lamp.w)/(d+.4+1.5*moon);
+  float light=abs(lamp.w)/(d+.43+1.5*moon);
   if(uTime>0.&&moon<.5){
-   float flick=1.+.048*sin(uTime*4.7+lamp.x*2.3+lamp.z*1.9)+.028*sin(uTime*8.9+lamp.y*5.1)+.016*cos(uTime*13.7+lamp.x*4.1);
-   light*=flick;
+   light*=1.+.033*sin(uTime*4.7+lamp.x*2.3+lamp.z*1.9)+.012*sin(uTime*8.9+lamp.y*5.1);
+  }
+  bool sconce=abs(lamp.w-3.55)<.01;
+  if(sconce){
+   // White glass through the centre with larger pools above and below.
+   float aperture=smoothstep(.27,.94,abs(L.y));
+   light*=.52+1.08*aperture;
   }
   if(i==0&&(isLamp>.5||crystal>.5))light*=.013;
   if(i==0&&vWorld.y>4.55&&vWorld.y<4.797)light*=.23;
   light*=1.-smoothstep(28.,105.,d);
-  vec3 paint=mix(vec3(1.,.496,.187),vec3(.241,.68,1.),moon)*light;
+  vec3 paint=mix(vec3(1.,.627,.354),vec3(.48,.72,1.),moon)*light;
   float ndl=max(dot(N,L),.0);
-  pools+=paint*(ndl*.74+.15);
-  float power=mix(41.,105.,brass)+crystal*55.;
-  float hotspot=pow(max(.0,dot(R,L)),power*.36);
-  shine+=paint*hotspot*(1.6+brass*3.0+crystal*3.);
+  pools+=paint*(ndl*.68+.096);
+  // GGX with a finite emitter radius to bound near-field highlights.
+  float nh=max(0.,dot(N,normalize(V+L)));
+  float alpha=min(1.,a2+.036/(1.+d));
+  float den=nh*nh*(alpha-1.)+1.;
+  float D=alpha/(3.14159*den*den);
+  float k=.125*(rough+1.)*(rough+1.);
+  float G=ndl/(mix(ndl,1.,k)*mix(nv,1.,k));
+  shine+=paint*min(5.,.155*D*G);
  }
  float ceiling=mod(max(vWorld.y,.0)+.002,4.8);
  float seam=1.-smoothstep(0.,.58,ceiling);
-
- float occlusion=(1.-seam*.44*(1.-abs(N.y)))*(1.-smoothstep(4.07,4.8,ceiling)*.36);
+ float occlusion=(1.-seam*.51*(1.-abs(N.y)))*(1.-smoothstep(4.07,4.8,ceiling)*.44);
  float form=clamp(.56+dot(N,vec3(.22,.39,-.23)),.12,1.);
- vec3 fill=vec3(.087,.185,.268)*form+vec3(.07,.045,.03);
+ vec3 fill=vec3(.097,.151,.185)*form+vec3(.058,.041,.029);
  vec3 surface=base*(pools+fill)*occlusion;
- float gleam=pow(max(0.,dot(R,normalize(vec3(.22,.38,-.75)))),12.);
- float band=smoothstep(.36,.42,R.y)*(1.-smoothstep(.56,.62,R.y));
- vec3 env=vec3(.117,.193,.27)*(.27+.73*max(R.y,0.))+vec3(.98,.69,.42)*(band+.04)+vec3(.29,.52,.85)*gleam;
- surface+=specCol*spec*(shine+env*(brass+crystal+grazing));
- surface+=base*velvet*(.5+tooth)*grazing;
- surface+=crystal*(env*1.8+vec3(.06,.17,.2));
+ vec3 env=textureLod(uRoom,R,rough*5.2).rgb;
+ #ifdef SLAB
+ // The elongated image of a wall light breaks up on the worn finish.
+ if(marble<.5&&rug<.5)shine*=vec3(2.65,2.15,1.72);
+ #endif
+ surface+=specCol*spec*(shine+env*(brass*1.65+crystal+grazing*.6))*occlusion;
+ surface+=base*velvet*(.32+tooth*.3)*grazing;
+ surface+=crystal*(env*1.65+vec3(.05,.085,.12));
  if(vKind>7.5)surface=surface*.74+base*(env+.14)*1.4;
  if(vKind>6.5&&vKind<7.5)surface=surface*.36+vec3(.7,.418,.23);
- outgoingLight=surface+outgoingLight*(.195+.087*brass);
+ #ifdef SLAB
+ outgoingLight=surface+outgoingLight*mix(vec3(.082,.057,.042),vec3(.112),max(marble,rug));
+ #else
+ outgoingLight=surface+outgoingLight*(.112+.03*brass);
+ #endif
  #if NUM_DIR_LIGHT_SHADOWS > 0
  if(receiveShadow){
   DirectionalLightShadow s=directionalLightShadows[0];
@@ -147,20 +175,32 @@ vec3 base=diffuseColor.rgb;
 #ifdef SLAB
  if(abs(vWorld.y-uLevel)<.03 && spec>.02){
   vec4 uvp=uProjection*vec4(vWorld,1.);
-  vec2 uvf=uvp.xy/uvp.w+fleck.xy*.004+tooth*.003;
-  float spread=.002+.007*nv;
+  vec2 uvf=uvp.xy/uvp.w+fleck.xy*.002+tooth*.008+N.xz*.11;
+  float spread=.002+rough*rough*(.032+.078*nv);
   vec3 sum=texture2D(uFloor,uvf).rgb*2.;
   for(int i=0;i<6;i++){
    float a=float(i)*2.4;sum+=texture2D(uFloor,uvf+vec2(cos(a),sin(a)*2.)*spread).rgb;
   }
-  outgoingLight+=min(sum/8.,vec3(2.1))*spec*(.49+1.9*grazing);
+  outgoingLight+=min(sum/8.,vec3(2.1))*spec*(.34+1.7*grazing);
  }
 #endif
 `
+// Capture the actual entrance, stair and chandelier once, before guests
+// arrive. No reflective cameras are on the architecture layer during capture.
+const probe={value:null as T.CubeTexture|null}
+export function captureBrass(gl:T.WebGLRenderer,scene:T.Scene){
+ const target=new T.WebGLCubeRenderTarget(128,{type:T.HalfFloatType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
+ const camera=new T.CubeCamera(.08,23,target)
+ camera.position.set(0,1.95,12)
+ probe.value=null
+ camera.update(gl,scene)
+ probe.value=target.texture
+}
 export function material(map?:T.Texture,slab=false){
  const m=new T.MeshPhongMaterial({map:map||null,vertexColors:true,specular:0x16191a,shininess:40})
  m.onBeforeCompile=s=>{
-  Object.assign(s.uniforms,{uNoise:{value:grain},uSites:{value:lights},uProjection:reflected,uLevel:ground,uFloor:polish,uTime:lightClock})
+  const {parquet,timber}=lumber()
+  Object.assign(s.uniforms,{uOak:{value:parquet},uWalnut:{value:timber},uRoom:probe,uNoise:{value:grain},uSites:{value:lights},uProjection:reflected,uLevel:ground,uFloor:polish,uTime:lightClock})
   s.vertexShader='attribute float kind; varying float vKind; varying vec3 vWorld; varying vec3 vRoom;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvRoom=position;vWorld=(modelMatrix*vec4(position,1.)).xyz;vKind=kind;')
   s.fragmentShader=(slab?'#define SLAB 1\n':'')+header+s.fragmentShader.replace('#include <opaque_fragment>',finish+'\n#include <opaque_fragment>')
  }
