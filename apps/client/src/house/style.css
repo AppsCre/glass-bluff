@@ -84,13 +84,13 @@ body.reduced #place.arrive,body.reduced #scorePop.pop,body.reduced #catchFeed>di
 /* Shard Race HUD: mirror silhouette, stationary fit progress, subtle shard cue */
 #mirrorHud{display:flex;align-items:center;gap:.45em;margin-right:.15em}
 #mirrorHud svg{width:2.75em;height:3.15em;overflow:visible;filter:drop-shadow(0 2px 6px #030910cc)}
-#mirrorHud .frame{fill:#141720;stroke:#d5a357;stroke-width:2.6}
+#mirrorHud .frame{fill:#241a17;stroke:#d5a357;stroke-width:2.8}
 #mirrorHud .handle{fill:#7a4e2f;stroke:#d5a357;stroke-width:1.4}
-#mirrorHud .center{fill:#9df7ee;stroke:#ecfffa;stroke-width:1}
-#mirrorHud .slot{fill:#0c1118;stroke:#7b6647;stroke-width:1.3;stroke-dasharray:2.5 2;transition:fill .18s ease,stroke .18s ease}
-#mirrorHud .slot.on{fill:#8ceef0;stroke:#eafffb;stroke-dasharray:none;filter:drop-shadow(0 0 4px #7cf5ee88)}
-#mirrorHud .slot.next{stroke:#ffd97c;stroke-width:1.9;stroke-dasharray:none;fill:#2c3638}
-#mirrorHud .slot.final-ready{stroke:#ffe28a;stroke-width:2.1}
+#mirrorHud .center{fill:#c7f1f6;stroke:#f7ffff;stroke-width:1.1}
+#mirrorHud .slot{fill:#241a17;stroke:#4c3932;stroke-width:.9;transition:fill .18s ease,stroke .18s ease}
+#mirrorHud .slot.on{fill:#b2e7ee;stroke:#241a17;stroke-width:.85;filter:drop-shadow(0 0 3px #8cf5ee55)}
+#mirrorHud .slot.next{stroke:#ffd97c;stroke-width:1.8;fill:#3b2e28}
+#mirrorHud .slot.final-ready{stroke:#ffe28a;stroke-width:1.6;stroke-dasharray:2.4 2}
 #mirrorHud .loose{fill:#ffe598;stroke:#fff9df;stroke-width:1.1;opacity:0;transform-origin:center;transition:opacity .15s ease,transform .15s ease}
 #mirrorHud.carrying .loose{opacity:1;animation:shardFloat 1.5s ease-in-out infinite}
 #mirrorHud.fitting .loose{opacity:1;animation:none;transform:translate(-9px,2px) scale(.92)}

@@ -195,7 +195,12 @@ export class View {
    if(!reduced)this.fovKick=isBank?-4.2:-2.4
   }
  }
- burstShard(ev:ShardEvent,actor?:Person){
+ burstShard(ev:ShardEvent,actor?:Person,isLocalVictim=false){
+  if(ev.kind==='drop'&&ev.fromFitted&&actor){
+   const slotIndex=Math.max(0,Math.min(2,actor.fitted))
+   this.actors.get(actor.id)?.triggerBreakaway(slotIndex)
+   if(isLocalVictim)this.hand.triggerBreakaway(this.time,slotIndex,actor.id)
+  }
   if(ev.kind==='fit_done'&&actor){
    this.shardsView.burst({...ev,x:actor.x,y:actor.y,z:actor.z} as ShardEvent)
    return

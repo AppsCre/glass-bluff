@@ -1,5 +1,6 @@
 import './style.css'
 import { View } from './view'
+import { CENTER_PIECE, SLOT_PIECES, toSvgPath } from './mirror-shape'
 import { ManorLink } from '../online/manor'
 import type { Sound } from '../audio'
 import { ManorAudioDirector } from '../manor-audio'
@@ -35,10 +36,10 @@ const mirrorSvg =
   '<svg viewBox="0 0 64 78" aria-label="Hand mirror progress">' +
   '<rect class="handle" x="28.5" y="54" width="7" height="20" rx="3.5"/>' +
   '<ellipse class="frame" cx="32" cy="30" rx="22" ry="26"/>' +
-  '<path id="mhSlot1" class="slot" d="M23 19 L14 15 C11 22 11 36 15 45 L23 42 Z"/>' +
-  '<path id="mhSlot2" class="slot" d="M41 19 L50 15 C53 22 53 36 49 45 L41 42 Z"/>' +
-  '<path id="mhSlot3" class="slot" d="M16 14 C21 7 43 7 48 14 L39 19 L25 19 Z"/>' +
-  '<polygon class="center" points="32,18 39,23 39,41 32,49 25,41 25,23"/>' +
+  '<path id="mhSlot1" class="slot" d="' + toSvgPath(SLOT_PIECES[0].points, 32, 30, 20.5, 24.5) + '"/>' +
+  '<path id="mhSlot2" class="slot" d="' + toSvgPath(SLOT_PIECES[1].points, 32, 30, 20.5, 24.5) + '"/>' +
+  '<path id="mhSlot3" class="slot" d="' + toSvgPath(SLOT_PIECES[2].points, 32, 30, 20.5, 24.5) + '"/>' +
+  '<path class="center" d="' + toSvgPath(CENTER_PIECE.points, 32, 30, 20.5, 24.5) + '"/>' +
   '<polygon class="loose" points="56,6 62,15 56,24 50,15"/>' +
   '</svg>'
 
@@ -365,9 +366,9 @@ export function installHouse(sound: Sound, opts: Options, apply: () => void, leg
         telemetry.catchDrops++
         if (ev.fromFitted) telemetry.fittedBreaks++
         if (ev.by > 0) droppedByCatch.set(ev.shardId, ev.victim)
-        view?.burstShard(ev)
         const victim = agents.find(a => a.id === ev.victim)
         const catcher = agents.find(a => a.id === ev.by)
+        view?.burstShard(ev, victim, ev.victim === me)
         const { pan, scale } = spatialAudio(p, ev.x, ev.y, ev.z)
         if (ev.victim === me || ev.by === me) {
           sound.playShard(ev.fromFitted ? 'break' : 'drop', 0, 1)

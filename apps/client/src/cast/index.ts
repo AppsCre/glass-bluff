@@ -1,6 +1,7 @@
 // Original procedural portraits. Local forward is +Z. Each rigid part is one
 // indexed mesh, including all its trim. No external asset request or skin solver.
 import * as T from 'three'
+import { CENTER_PIECE, SLOT_PIECES, type MirrorPiece } from '../house/mirror-shape'
 
 type P = [number, number, number]
 type Row = [number,number,number,string,number?,number?]
@@ -267,58 +268,63 @@ export function createActor(seat:0|1) {
   handle.medal(0,-.04,R,.095,fox,deep,PI)
   for(const i of [-1,0,1])handle.oval([i*.052,.006,.541-Math.abs(i)*.021],[.023,.022,i===0?.046:.03],gleam,[0,.35*i,0],6,4)
   const grip=handle.build('Hand glass',metal,arms[0].hand)
-  // Recessed dark backing inside the fixed brass frame so empty slots look genuinely hollow.
+  // Deep dark matte recessed backing inside the original brass frame so missing
+  // areas read unmistakably hollow with high contrast against the silver glass.
   const recess=new Detail()
-  recess.form([[.018,.154,.170,'#14151e'],[.020,0,0,'#0c0d14']],24)
-  const cavity=recess.build('mirror_recess',new T.MeshStandardMaterial({vertexColors:true,roughness:.85,metalness:.1}),grip)
+  recess.form([[.021,.157,.173,'#241a17'],[.022,0,0,'#1b1311']],28)
+  const cavity=recess.build('mirror_recess',new T.MeshStandardMaterial({vertexColors:true,roughness:.96,metalness:0}),grip)
   cavity.castShadow=false
   cavity.position.z=R
-  // Brass divider ribs marking the permanent center strip and 3 modular outer slots.
-  const ribs=new Detail()
-  ribs.stroke([-.056,.024,R-.138],[-.056,.024,R+.112],.006,bronze)
-  ribs.stroke([.056,.024,R-.138],[.056,.024,R+.112],.006,bronze)
-  ribs.stroke([-.095,.024,R+.078],[.095,.024,R+.078],.006,bronze)
-  const ribMesh=ribs.build('mirror_ribs',metal,grip)
-  ribMesh.castShadow=false
 
-  // Single agreed glass plane (y = .030): 1 permanent center glass + 3 modular outer segments.
+  // Single agreed glass plane (y = .030): 1 broad permanent center + 3 exact-edge
+  // interlocking outer pieces from mirror-shape.ts (zero extra seams).
+  const RX=.156, RZ=.172
   const silver=new T.MeshBasicMaterial({vertexColors:true})
   const paneMat=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})
-  function flatPane(name:string,pts:[number,number][],colA:string,colB:string){
-    const cA=new T.Color(colA),cB=new T.Color(colB)
-    const pos:number[]=[],col:number[]=[],idx:number[]=[]
-    let cx=0,cz=0
-    for(const [x,z] of pts){cx+=x;cz+=z}
-    cx/=pts.length;cz/=pts.length
-    pos.push(cx,.031,cz);col.push(cB.r,cB.g,cB.b)
-    for(const [x,z] of pts){pos.push(x,.030,z);col.push(cA.r,cA.g,cA.b)}
-    for(let k=0;k<pts.length;k++)idx.push(0,1+k,1+(k+1)%pts.length)
+  const edgeMat=new T.LineBasicMaterial({color:0xf4ffff,transparent:true,opacity:.92})
+  function buildMirrorPiece(piece:MirrorPiece, colEdge:string, colCenter:string){
+    const cE=new T.Color(colEdge), cC=new T.Color(colCenter)
+    const pos:number[]=[], col:number[]=[], idx:number[]=[]
+    const edgePos:number[]=[]
+    for(const [u,v] of piece.points){
+      const x=u*RX, z=v*RZ
+      const rad=Math.min(1,Math.hypot(u,v))
+      // Gentle diagonal window-light sheen gradient across the single plane.
+      const sheen=Math.max(0,Math.min(1,.5+.38*(v*.7-u*.5)))
+      const c=cE.clone().lerp(cC,sheen*(1-.22*rad))
+      pos.push(x,.030,z)
+      col.push(c.r,c.g,c.b)
+      edgePos.push(x,.032,z)
+    }
+    for(const [a,b,c] of piece.triangles)idx.push(a,b,c)
     const g=new T.BufferGeometry()
     g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
     g.setAttribute('color',new T.Float32BufferAttribute(col,3))
     g.setIndex(idx);g.computeVertexNormals()
     const m=new T.Mesh(g,paneMat)
-    m.name=name;m.castShadow=false;m.position.z=R
+    m.name='mirror_'+piece.id;m.castShadow=false;m.position.z=R
+    const eg=new T.BufferGeometry()
+    eg.setAttribute('position',new T.Float32BufferAttribute(edgePos,3))
+    const outline=new T.LineLoop(eg,edgeMat)
+    m.add(outline)
     grip.add(m)
     return m
   }
-  // Permanent reflective center diamond/lozenge (always fitted).
-  const centerPane=flatPane('mirror_center',[
-    [0,.082],[.054,.048],[.056,-.095],[0,-.155],[-.056,-.095],[-.054,.048]
-  ],'#8fd9eb','#f5fffb')
-  // Slot 1: Left outer crescent wing.
-  const slotLeft=flatPane('mirror_slot_1',[
-    [-.060,.072],[-.116,.092],[-.148,.020],[-.146,-.064],[-.108,-.132],[-.060,-.112]
-  ],'#7ec8dd','#dffcff')
-  // Slot 2: Right outer crescent wing.
-  const slotRight=flatPane('mirror_slot_2',[
-    [.060,-.112],[.108,-.132],[.146,-.064],[.148,.020],[.116,.092],[.060,.072]
-  ],'#7ec8dd','#dffcff')
-  // Slot 3: Top crown arch (completes the full oval mirror).
-  const slotCrown=flatPane('mirror_slot_3',[
-    [-.102,.088],[-.056,.148],[0,.168],[.056,.148],[.102,.088],[.052,.072],[-.052,.072]
-  ],'#9ce7f5','#ffffff')
-  const slotPanes=[slotLeft,slotRight,slotCrown]
+  const centerPane=buildMirrorPiece(CENTER_PIECE,'#9cbcc4','#f6ffff')
+  const slotPanes=SLOT_PIECES.map(piece=>buildMirrorPiece(piece,'#8db2bc','#effcff'))
+  // Exact-shape breakaway clone per removable slot: detaches straight out of its exact gap!
+  const breakPanes=SLOT_PIECES.map(piece=>{
+    const m=buildMirrorPiece(piece,'#b4dce6','#ffffff')
+    m.name='mirror_breakaway_'+piece.id
+    m.visible=false
+    return m
+  })
+  let breakSlot=-1, breakAge=0
+  const BREAK_DUR=.85
+  function triggerBreakaway(slotIndex:number){
+    if(slotIndex<0||slotIndex>=3)return
+    breakSlot=slotIndex;breakAge=0
+  }
 
   // Keep original mirror_socket reference for classic Soirée compatibility (hidden in Shard Race).
   const lens=new Detail()
@@ -362,13 +368,30 @@ export function createActor(seat:0|1) {
     fitBlend=T.MathUtils.damp(fitBlend,fitProgress>0?1:0,16,elapsed||.016)
     const activeGlow=open||fitProgress>0
     silver.color.set(activeGlow?'#ffffff':'#47454c')
-    paneMat.color.set(activeGlow?'#ffffff':'#7b9ca8')
+    paneMat.color.set(activeGlow?'#ffffff':'#c4d8de')
     // Toggle classic full lens vs modular Shard Race slots on the same brass frame.
     mirror.visible=!shardMode
     cavity.visible=shardMode
-    ribMesh.visible=shardMode
     centerPane.visible=shardMode
     for(let k=0;k<3;k++)slotPanes[k].visible=shardMode&&fitted>k
+    // Animate exact-shape one-piece breakaway detaching straight out of its gap.
+    if(breakSlot>=0){
+      breakAge+=elapsed
+      if(!shardMode||breakAge>=BREAK_DUR){
+        breakPanes[breakSlot].visible=false
+        breakSlot=-1
+      }else{
+        const k=breakAge/BREAK_DUR
+        const ease=1-Math.pow(1-k,2.4)
+        const piece=SLOT_PIECES[breakSlot]
+        const bm=breakPanes[breakSlot]
+        bm.visible=true
+        bm.position.set(piece.outward[0]*.24*ease, .095*Math.sin(k*PI*.85)+.04*ease, R+piece.outward[1]*.22*ease)
+        bm.rotation.set(.28*ease, -.32*ease, -.48*ease*Math.sign(piece.outward[0]||1))
+        bm.scale.setScalar(1-.14*k*k)
+      }
+    }
+    for(let k=0;k<3;k++)if(k!==breakSlot)breakPanes[k].visible=false
     carriedShard.visible=shardMode&&carrying
     if(carriedShard.visible){
       carriedShard.rotation.y=.25+sin(time*3.2)*.18
@@ -434,5 +457,5 @@ export function createActor(seat:0|1) {
     grip.rotation.x=T.MathUtils.lerp(1.966-2.37*lift,.32,fitBlend)
   }
   update(0,0,0,0,0)
-  return {root,mirror,update}
+  return {root,mirror,update,triggerBreakaway}
 }
