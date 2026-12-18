@@ -24,6 +24,8 @@ export class Hand {
   private breakMeshes: T.Mesh[] = []
   private centerOutline: T.Mesh
   private froze = 0
+  private selfStart = -10
+  private selfUntil = 0
   private breakStart = -10
   private breakSlot = -1
   private last = 0
@@ -31,7 +33,9 @@ export class Hand {
   private scalePop = 0
   private bankHit = false
   private ink = new T.Color(0x153343)
+  private selfInk = new T.Color(0x1b3644)
   private old = new T.Color()
+  private fwd = new T.Vector3()
   private ready = false
   constructor() {
     this.camera.position.z = 2
@@ -171,6 +175,13 @@ export class Hand {
     this.bankHit = isBank
     this.froze = now + 1.45
   }
+  triggerSelfReflection(now: number, playerId: number) {
+    this.last = playerId
+    this.selfStart = now
+    this.selfUntil = now + 2.45
+    this.scalePop = Math.max(this.scalePop, .25)
+    this.ready = true
+  }
   triggerBreakaway(now: number, slotIndex: number, playerId: number) {
     if (slotIndex < 0 || slotIndex >= 3) return
     this.last = playerId
@@ -193,8 +204,10 @@ export class Hand {
     const breakAge = now - this.breakStart
     const breaking = shardMode && this.breakSlot >= 0 && breakAge >= 0 && breakAge < 1.15
     const held = now < this.froze
-    const want = p.raised || held || breaking ? 1 : 0
-    this.scalePop += (want - this.scalePop) * (breaking ? .42 : .28)
+    const selfAge = now - this.selfStart
+    const selfReflecting = shardMode && !p.raised && !held && !breaking && now < this.selfUntil && p.hasCenter
+    const want = p.raised || held || breaking || selfReflecting ? 1 : 0
+    this.scalePop += (want - this.scalePop) * (breaking ? .42 : selfReflecting ? .24 : .28)
     if (this.scalePop < .02 && !want) { this.scalePop = 0; return }
     // In Shard Race, even if a rival drifts past the fitted glass into the dark backing
     // (dropping lock), still preview any visible rival within the outer brass oval so the
@@ -242,6 +255,28 @@ export class Hand {
         }
       }
       gl.setRenderTarget(null); gl.setClearColor(this.old); this.ready = true
+    } else if (selfReflecting) {
+      // First click of the starter center glass: reveal the player's own live
+      // 3D porcelain face looking back through the newly seated center shard.
+      gl.getClearColor(this.old); gl.setClearColor(this.selfInk); gl.setRenderTarget(this.target); gl.clear()
+      const selfRoot = rigs.get(p.id)?.root
+      if (selfRoot) {
+        const v = selfRoot.position
+        this.fwd.set(0, 0, 1).applyQuaternion(selfRoot.quaternion).normalize()
+        this.eye.zoom = 1.24
+        this.eye.updateProjectionMatrix()
+        this.eye.position.set(v.x + this.fwd.x * 2.5, v.y + 1.48, v.z + this.fwd.z * 2.5)
+        this.eye.lookAt(v.x, v.y + 1.18, v.z)
+        const wasVis = selfRoot.visible
+        selfRoot.visible = true
+        selfRoot.traverse(obj => obj.layers.enable(4))
+        gl.render(scene, this.eye)
+        selfRoot.traverse(obj => obj.layers.disable(4))
+        selfRoot.visible = wasVis
+        this.eye.zoom = 1
+        this.eye.updateProjectionMatrix()
+      }
+      gl.setRenderTarget(null); gl.setClearColor(this.old); this.ready = true
     } else if (breaking) {
       // Render an empty scene so the MSAA target resolves to bright reflective silver glass,
       // making the newly exposed dark matte gap pop unmistakably under the flying piece!
@@ -270,14 +305,16 @@ export class Hand {
     }
 
     const rem = held ? Math.max(0, (this.froze - now) / 1.45) : 0
-    const pulse = held ? 1 + .08 * Math.pow(rem, 2.4) : 1
-    const r = Math.min(h * .112, w * .096) * this.scalePop * pulse
+    const selfFlash = selfReflecting && selfAge >= 0 && selfAge < .45 ? Math.pow(1 - selfAge / .45, 2.2) : 0
+    const pulse = held ? 1 + .08 * Math.pow(rem, 2.4) : selfReflecting ? 1 + .05 * selfFlash : 1
+    const baseR = selfReflecting ? Math.min(h * .138, w * .118) : Math.min(h * .112, w * .096)
+    const r = baseR * this.scalePop * pulse
     this.circle.position.set(w - r * 1.52, r * 1.48 + Math.min(h * .15, 110), 0); this.circle.scale.set(r, r, 1)
-    this.rimMat.color.setHex(breaking ? 0xffb366 : held ? (this.bankHit ? 0xffdf80 : 0x9affea) : (p.via >= 0 ? 0xffdc7a : 0x8affeb))
-    this.flashMat.opacity = held ? Math.pow(rem, 5.5) * .62 : (breaking && breakAge < .2 ? (1 - breakAge / .2) * .35 : 0)
-    this.rim.setDrawRange(0, held ? 576 : breaking ? 0 : Math.ceil(96 * p.lock / HOLD) * 6)
+    this.rimMat.color.setHex(breaking ? 0xffb366 : selfReflecting ? 0xffe494 : held ? (this.bankHit ? 0xffdf80 : 0x9affea) : (p.via >= 0 ? 0xffdc7a : 0x8affeb))
+    this.flashMat.opacity = held ? Math.pow(rem, 5.5) * .62 : selfReflecting ? selfFlash * .55 : (breaking && breakAge < .2 ? (1 - breakAge / .2) * .35 : 0)
+    this.rim.setDrawRange(0, (held || selfReflecting) ? 576 : breaking ? 0 : Math.ceil(96 * p.lock / HOLD) * 6)
     this.camera.right = w; this.camera.top = h; this.camera.updateProjectionMatrix()
     gl.autoClear = false; gl.clearDepth(); gl.render(this.stage, this.camera); gl.autoClear = true
   }
-  reset(p: Person) { this.last = p.id; this.earned = p.score; this.ready = false; this.froze = 0; this.breakSlot = -1; this.scalePop = 0; this.bankHit = false }
+  reset(p: Person) { this.last = p.id; this.earned = p.score; this.ready = false; this.froze = 0; this.selfUntil = 0; this.breakSlot = -1; this.scalePop = 0; this.bankHit = false }
 }

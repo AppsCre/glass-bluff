@@ -122,25 +122,47 @@ async function climbGrandStairToBallroom(page) {
     const iris = await join('Iris', code, 640, 400)
     await waitFn(lark, () => window.manorState().people === 4 && window.manorState().round.phase === 'playing')
 
-    // ACT 1: Empty frame in Entrance Hall!
+    // ACT 1: Zero-reading opening! Empty brass frame facing straight at a gleaming
+    // starter shard already in view, with zero intro sentences or walls of text.
     const init = await state(lark)
     assert.equal(init.p.hasCenter, false)
     assert.equal(init.round.shard.apertureGrowth, false, 'apertureGrowth must default OFF for playtest')
     assert.equal(init.round.shard.damageRule, 'wall-breaks-fitted')
     await lark.waitForTimeout(250)
+    const openingText = await lark.evaluate(() => ({
+      prompt: document.getElementById('prompt').textContent.trim(),
+      notices: document.getElementById('notices').textContent.trim(),
+      instruction: document.getElementById('instruction').textContent.trim(),
+      portraitCount: document.getElementById('portraitCount').textContent.trim(),
+    }))
+    assert.equal(openingText.prompt, '', `Expected zero opening prose prompt, got: ${openingText.prompt}`)
+    assert.equal(openingText.notices, '', `Expected zero opening notice, got: ${openingText.notices}`)
+    assert.equal(openingText.instruction, '', `Expected zero opening instruction wall, got: ${openingText.instruction}`)
+    assert.equal(openingText.portraitCount, '', `Expected clean empty silhouette with no label, got: ${openingText.portraitCount}`)
     await lark.screenshot({ path: path.join(OUT, '01-opening-empty-frame.jpg'), quality: 91 })
 
-    // Lark runs to Study North starter center (13.0, 10.6), verifies "Start your mirror", grabs & fits!
-    await walkGround(lark, 13.0, 10.6)
-    const startHint = await lark.evaluate(() => document.getElementById('prompt').textContent)
-    assert.match(startHint, /Start your mirror/, `Expected Start your mirror hint, got: ${startHint}`)
+    // Walk straight ahead to the starter shard already in view (-9.8, 14.0):
+    // One prompt: "E · Pick up", then "Hold E · Fit", then first self-reflection!
+    await steerTo(lark, -9.8, 14.0, 1.15)
+    await lark.waitForTimeout(140)
+    const pickHint = await lark.evaluate(() => document.getElementById('prompt').textContent.trim())
+    assert.equal(pickHint, 'E · Pick up', `Expected "E · Pick up", got: ${pickHint}`)
+    await lark.screenshot({ path: path.join(OUT, '01b-prompt-pickup.jpg'), quality: 91 })
+
     await lark.keyboard.press('KeyE')
     await waitFn(lark, () => window.manorState().p.carrying > 0, null, 4000)
-    await lark.waitForTimeout(100)
+    await lark.waitForTimeout(140)
+    const fitHint = await lark.evaluate(() => document.getElementById('prompt').textContent.trim())
+    assert.equal(fitHint, 'Hold E · Fit', `Expected "Hold E · Fit", got: ${fitHint}`)
+    await lark.screenshot({ path: path.join(OUT, '01c-prompt-fit.jpg'), quality: 91 })
+
     await lark.keyboard.down('KeyE')
     await waitFn(lark, () => window.manorState().p.hasCenter === true, null, 4000)
     await lark.keyboard.up('KeyE')
-    await lark.waitForTimeout(220)
+    // Capture right as the mirror blooms open showing Lark's own porcelain face looking back!
+    await lark.waitForTimeout(420)
+    const awakeNotices = await lark.evaluate(() => document.getElementById('notices').textContent.trim())
+    assert.equal(awakeNotices, '', `Expected zero lore banner on first reflection, got: ${awakeNotices}`)
     await lark.screenshot({ path: path.join(OUT, '02-mirror-alive.jpg'), quality: 91 })
     assert.equal((await state(lark)).p.fitted, 0, 'starter center does not count toward outer 3')
 
@@ -169,8 +191,8 @@ async function climbGrandStairToBallroom(page) {
     // ACT 3: Climb Grand Stair into the upstairs Ballroom skylight and light the whole mirror!
     await climbGrandStairToBallroom(lark)
     await lark.waitForTimeout(160)
-    const lightHint = await lark.evaluate(() => document.getElementById('prompt').textContent)
-    assert.match(lightHint, /Light your mirror in the Ballroom/, `Expected Ballroom prompt, got: ${lightHint}`)
+    const lightHint = await lark.evaluate(() => document.getElementById('prompt').textContent.trim())
+    assert.equal(lightHint, 'Hold E · Light', `Expected "Hold E · Light", got: ${lightHint}`)
     await lark.keyboard.down('KeyE')
     await waitFn(lark, () => window.manorState().p.light >= 20, null, 4000)
     await lark.screenshot({ path: path.join(OUT, '04-ballroom-lighting.jpg'), quality: 91 })

@@ -205,6 +205,9 @@ export class View {
    return
   }
   if((ev.kind==='fit_done'||ev.kind==='win')&&actor){
+   if(ev.kind==='fit_done'&&ev.isCenter&&isLocalVictim){
+    this.hand.triggerSelfReflection(this.time,actor.id)
+   }
    this.shardsView.burst(ev,{x:actor.x,y:actor.y,z:actor.z})
    return
   }

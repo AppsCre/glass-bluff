@@ -362,13 +362,9 @@ export function installHouse(sound: Sound, opts: Options, apply: () => void, leg
         }
         if (ev.who === me) {
           sound.playShard('pickup', 0, 1)
-          if (ev.shardKind === 'center') {
-            announce('Starter center  ·  Stop & hold E to start your mirror', 2.2)
-            popScore('STARTER GLASS', true)
-          } else {
+          if (ev.shardKind !== 'center') {
             const stole = !!(prevVictim && prevVictim !== me)
-            announce(stole ? 'Stole outer shard  ·  Hold E to fit' : 'Outer shard  ·  Hold E to fit', 2.0)
-            popScore(stole ? 'STOLEN SHARD' : 'OUTER SHARD', stole)
+            if (stole) popScore('STOLEN SHARD', true)
           }
         } else if (who && ev.shardKind === 'outer') {
           const { pan, scale } = spatialAudio(p, ev.x, ev.y, ev.z)
@@ -379,15 +375,13 @@ export function installHouse(sound: Sound, opts: Options, apply: () => void, leg
         if (ev.who === me) sound.playShard('fit_start', 0, 1)
       } else if (ev.kind === 'fit_done') {
         const who = agents.find(a => a.id === ev.who)
-        view?.burstShard(ev, who)
+        view?.burstShard(ev, who, ev.who === me)
         if (ev.isCenter) {
           if (telemetry.firstCenterSec === null && round.shard) {
             telemetry.firstCenterSec = +(round.shard.shardTick / HZ).toFixed(2)
           }
           if (ev.who === me) {
             sound.playShard('center_awake', 0, 1)
-            announce('Mirror alive!  ·  Fit 3 outer shards, then light it in the Ballroom', 3.0)
-            popScore('MIRROR ALIVE', true)
           } else if (who) {
             const { pan, scale } = spatialAudio(p, who.x, who.y, who.z)
             sound.playShard('center_awake', pan, scale * 0.55)
@@ -513,7 +507,8 @@ export function installHouse(sound: Sound, opts: Options, apply: () => void, leg
         yaw = p.yaw; latched = mouse = false
         droppedByCatch.clear()
         if (view) { view.pitch = .18; for (const a of view.actors.values()) a.placed = false }
-        announce(faded ? 'You faded  ·  Up to 2 points lost' : shard ? 'New Shard Race  ·  Start your mirror' : 'A new soirée begins')
+        if (!shard) announce(faded ? 'You faded  ·  Up to 2 points lost' : 'A new soirée begins')
+        else { message = ''; portraitTimer = 0 }
         sound.play(faded ? 'break' : 'ready')
         if (active && !panel.open) { canvas.focus(); lock() }
       }
@@ -602,12 +597,10 @@ export function installHouse(sound: Sound, opts: Options, apply: () => void, leg
     bar.classList.toggle('lighting', p.light > 0)
     if (p.light > 0) {
       bar.style.setProperty('--fit', Math.round((p.light / LIGHT_TICKS) * 100) + '%')
-      $('fitLabel').textContent = 'LIGHTING MIRROR IN BALLROOM'
+      $('fitLabel').textContent = 'LIGHTING'
     } else if (p.fit > 0) {
-      const carried = round.shard ? carryingShardOf(p, round.shard.shards) : undefined
       bar.style.setProperty('--fit', Math.round((p.fit / FIT_TICKS) * 100) + '%')
-      $('fitLabel').textContent = carried?.kind === 'center' ? 'STARTING YOUR MIRROR'
-        : p.fitted === SHARD_SLOTS - 1 ? 'SEATING FINAL OUTER SHARD' : 'FITTING OUTER SHARD'
+      $('fitLabel').textContent = 'FITTING'
     }
   }
 
@@ -646,6 +639,8 @@ export function installHouse(sound: Sound, opts: Options, apply: () => void, leg
     }
     if (!best || bestDist < 2.1) { comp.hidden = true; return }
     const bearing = Math.atan2(best.x - p.x, p.z - best.z) - yaw
+    const diff = Math.atan2(Math.sin(bearing), Math.cos(bearing))
+    if (wantKind === 'center' && Math.abs(diff) < 0.55) { comp.hidden = true; return }
     comp.hidden = false
     if (wantKind === 'center') comp.classList.add('center')
     else if (best.ground) comp.classList.add('ground')
@@ -669,19 +664,16 @@ export function installHouse(sound: Sound, opts: Options, apply: () => void, leg
       updateShardCompass(p)
       const sr = round.shard!
       const h = shardHint(p, sr.shards)
-      const intro = playing && round.left > SHARD_DURATION - 7 * HZ && !(now < portraitTimer && message)
       const hintText =
-        h === 'pickup_center' ? 'E   Start your mirror'
-          : h === 'pickup_outer' ? 'E   Pick up outer shard'
-            : h === 'need_center' ? 'Start your mirror with a starter center first'
-              : h === 'fit_center' ? 'Hold E   Fit starter center'
-                : h === 'fit_outer' ? (p.fitted === SHARD_SLOTS - 1 ? 'Hold E   Fit final outer shard' : 'Hold E   Fit outer shard')
-                  : h === 'stop_to_fit' ? 'Stop + Hold E   Fit shard'
-                    : h === 'light_ballroom' ? 'Hold E   Light your mirror in the Ballroom'
-                      : h === 'stop_to_light' ? 'Stop + Hold E   Light your mirror'
-                        : h === 'go_ballroom' ? 'Complete mirror!   ·   Light it in the upstairs Ballroom'
-                          : (h === 'fitting' || h === 'lighting') ? ''
-                            : (intro ? 'Complete your mirror. Light it in the Ballroom.   ·   Start your mirror first' : '')
+        h === 'pickup_center' ? 'E · Pick up'
+          : h === 'pickup_outer' ? 'E · Pick up'
+            : h === 'fit_center' ? 'Hold E · Fit'
+              : h === 'fit_outer' ? 'Hold E · Fit'
+                : h === 'stop_to_fit' ? 'Stop · Hold E'
+                  : h === 'light_ballroom' ? 'Hold E · Light'
+                    : h === 'stop_to_light' ? 'Stop · Hold E'
+                      : h === 'go_ballroom' ? 'Upstairs · Ballroom'
+                        : ''
       prompt.textContent = hintText
       prompt.hidden = ended || !prompt.textContent || p.raised || mapOpen
     } else {
@@ -839,7 +831,11 @@ export function installHouse(sound: Sound, opts: Options, apply: () => void, leg
       if (netStatus === 'live') {
         const meNow = link.players.find(a => a.id === link!.me)
         if (meNow) yaw = meNow.yaw
-        if (!netReady) { history.replaceState(null, '', location.pathname + '?manor=' + link.code); netReady = true; announce('House ' + link.code + '  ·  Press P to invite friends', 6) }
+        if (!netReady) {
+          history.replaceState(null, '', location.pathname + '?manor=' + link.code)
+          netReady = true
+          if (!isShardMode()) announce('House ' + link.code + '  ·  Press P to invite friends', 6)
+        }
       } else { $('arrival').hidden = false; $('arrival').textContent = netStatus === 'connecting' ? 'Joining the house…' : 'Reconnecting…'; arrival = true }
     }
     yaw += dt * (Number(keys.has('ArrowRight')) - Number(keys.has('ArrowLeft'))) * (pos?.raised ? 1.26 : 2.22)
@@ -876,11 +872,11 @@ export function installHouse(sound: Sound, opts: Options, apply: () => void, leg
           : agents.length === 1 ? 'Free exploration' : 'You + ' + (agents.length - 1) + ' bots'
         if (shard) {
           if (!p.hasCenter) {
-            $('portraitCount').textContent = p.carrying > 0 ? 'Starter center  ·  Hold E' : 'Empty frame  ·  Start mirror'
+            $('portraitCount').textContent = ''
           } else if (p.fitted >= SHARD_SLOTS) {
-            $('portraitCount').textContent = 'Whole mirror  ·  Ballroom'
+            $('portraitCount').textContent = '3 / ' + SHARD_SLOTS + '  ·  Ballroom'
           } else {
-            $('portraitCount').textContent = p.fitted + ' / ' + SHARD_SLOTS + ' outer' + (p.carrying > 0 ? '  ·  1 loose' : '')
+            $('portraitCount').textContent = p.fitted + ' / ' + SHARD_SLOTS + (p.carrying > 0 ? '  +1' : '')
           }
         } else {
           $('portraitCount').textContent = touring() ? 'Bellweather Manor' : p.score + (p.score === 1 ? ' point' : ' points')
@@ -893,11 +889,11 @@ export function installHouse(sound: Sound, opts: Options, apply: () => void, leg
         $('warning').textContent = danger ? 'In their mirror  ·  Move!' : p.immune ? 'Protected  ·  ' + Math.ceil(p.immune / HZ) + 's' : ''
         holder.classList.toggle('danger', danger)
         if (shard) {
-          $('instruction').textContent = p.light > 0 ? 'Hold E steady in the Ballroom light  ·  Move to cancel'
-            : p.fit > 0 ? 'Hold E steady  ·  Move or Space to cancel'
+          $('instruction').textContent = p.light > 0 ? 'Hold E  ·  Move to cancel'
+            : p.fit > 0 ? 'Hold E  ·  Move to cancel'
               : p.raised ? 'Hold steady  ·  Move to cancel'
-                : !p.hasCenter ? 'WASD  Move     Shift  Run     E  Start your mirror     M  Map     P  Menu'
-                  : 'WASD  Move     Shift  Run     E  Pick up / Hold E  Fit or Light     Space  Frame     M  Map     P  Menu'
+                : !p.hasCenter ? ''
+                  : 'WASD  Move     Shift  Run     E  Pick up / Fit     Space  Frame     M  Map     P  Menu'
         } else {
           $('instruction').textContent = p.raised ? 'Hold steady  ·  Move to cancel' : now - started < 9000 ?
             'WASD  Move     Shift  Run     ' + (lock ? 'Mouse' : 'Right drag') + '  Look     ' + (agents.length > 1 ? 'Space  Frame     E  Use     J  Jump     ' : ' E  Use    J  Jump    [  ]  Visit rooms     ') + 'M  Map     P  Menu' :

@@ -26,17 +26,17 @@ export const BALLROOM_LIGHT = { x: 0, y: HEIGHT, z: 14.0, radius: 2.75 } as cons
 export type Pedestal = { name: string, x: number, y: number, z: number, phase: 1 | 2 }
 export type CenterPedestal = { name: string, x: number, y: number, z: number }
 
-// Starter Center pedestals along distinct, less-exposed routes radiating from the Entrance Hall (11–17m, ~4–8s opening).
-// Enough centers light up for the entire lobby so the last guest always has a fair, uncontested route.
+// Starter Center pedestals framed directly in each Entrance Hall spawn's opening sightline (~5.5–8m ahead).
+// Every guest spawns holding empty brass with a gleaming starter shard already in view!
 export const CENTER_PEDESTALS: readonly CenterPedestal[] = [
-  { name: 'Drawing Room North', x: -13.0, y: 0, z: 10.6 },
-  { name: 'Study North',        x:  13.0, y: 0, z: 10.6 },
-  { name: 'Grand Stair West',   x:  -5.2, y: 0, z:  3.4 },
-  { name: 'Grand Stair East',   x:   5.2, y: 0, z:  3.4 },
-  { name: 'Drawing Room South', x: -14.5, y: 0, z: 17.4 },
-  { name: 'Study South',        x:  14.5, y: 0, z: 17.4 },
-  { name: 'Music Room South',   x: -12.8, y: 0, z:  4.0 },
-  { name: 'Dining Room South',  x:  13.8, y: 0, z:  4.5 },
+  { name: 'Drawing Entry',      x: -9.8, y: 0, z: 14.0 },
+  { name: 'Study Entry',        x:  9.8, y: 0, z: 14.0 },
+  { name: 'Grand Stair West',   x: -2.2, y: 0, z:  5.4 },
+  { name: 'Grand Stair East',   x:  2.2, y: 0, z:  5.4 },
+  { name: 'Entrance SW Alcove', x: -5.8, y: 0, z: 15.4 },
+  { name: 'Entrance SE Alcove', x:  5.8, y: 0, z: 15.4 },
+  { name: 'Drawing North',      x: -9.8, y: 0, z: 12.2 },
+  { name: 'Study North',        x:  9.8, y: 0, z: 12.2 },
 ]
 
 // Outer Glass pedestals:
@@ -58,16 +58,16 @@ export const PEDESTALS: readonly Pedestal[] = [
   { name: 'Rose Suite',           x:  14.2, y: HEIGHT, z:   3.0, phase: 2 },
 ]
 
-// Everyone starts in the Entrance Hall in a symmetric ring facing outward toward different starter routes.
+// Everyone starts in the Entrance Hall facing directly toward a visible starter center shard.
 export const SHARD_SPAWNS: readonly Spawn[] = [
-  { x: -2.6, y: 0, z: 12.6, yaw: -Math.PI * 0.35 },
-  { x:  2.6, y: 0, z: 12.6, yaw:  Math.PI * 0.35 },
-  { x: -2.6, y: 0, z: 15.4, yaw: -Math.PI * 0.65 },
-  { x:  2.6, y: 0, z: 15.4, yaw:  Math.PI * 0.65 },
-  { x:  0.0, y: 0, z: 10.4, yaw:  0 },
-  { x:  0.0, y: 0, z: 17.2, yaw:  Math.PI },
-  { x: -4.4, y: 0, z: 14.0, yaw: -Math.PI / 2 },
-  { x:  4.4, y: 0, z: 14.0, yaw:  Math.PI / 2 },
+  { x: -2.2, y: 0, z: 14.0, yaw: -Math.PI / 2 }, // faces Drawing Entry (-9.8, 14.0)
+  { x:  2.2, y: 0, z: 14.0, yaw:  Math.PI / 2 }, // faces Study Entry (9.8, 14.0)
+  { x: -1.8, y: 0, z: 11.0, yaw: -0.071 },       // faces Grand Stair West (-2.2, 5.4)
+  { x:  1.8, y: 0, z: 11.0, yaw:  0.071 },       // faces Grand Stair East (2.2, 5.4)
+  { x: -2.6, y: 0, z: 16.4, yaw: -1.268 },       // faces Entrance SW Alcove (-5.8, 15.4)
+  { x:  2.6, y: 0, z: 16.4, yaw:  1.268 },       // faces Entrance SE Alcove (5.8, 15.4)
+  { x: -1.4, y: 0, z: 12.6, yaw: -1.523 },       // faces Drawing North (-9.8, 12.2)
+  { x:  1.4, y: 0, z: 12.6, yaw:  1.523 },       // faces Study North (9.8, 12.2)
   { x: -9.8, y: 0, z:  0.5, yaw:  Math.PI * 0.72 },
   { x:  9.8, y: 0, z:  0.5, yaw: -Math.PI * 0.72 },
   { x: -5.2, y: 0, z: -3.8, yaw:  Math.PI },
