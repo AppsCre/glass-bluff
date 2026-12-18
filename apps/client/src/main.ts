@@ -87,7 +87,8 @@ function pause(){
  if(menu)return
  settings()
 }
-const standalone=location.protocol==='file:'||document.documentElement.hasAttribute('data-offline')
+const roomServerMissing=location.hostname.endsWith('opengame.gg')&&!(import.meta as unknown as {env?:Record<string,string>}).env?.VITE_ROOM_URL
+const standalone=location.protocol==='file:'||document.documentElement.hasAttribute('data-offline')||roomServerMissing
 function friendsBack(){if(menu==='local'&&!standalone)friends();else dismiss()}
 function friends(){
  dialog('friend','Duel a friend','<p>Share a keyboard or send an invitation to a second browser on this network.</p>'+

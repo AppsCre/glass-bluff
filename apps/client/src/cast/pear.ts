@@ -56,6 +56,12 @@ export function porcelain(style:Look){
  const previous=v(),direction=v(0,0,1)
  let stepping=0,progress=0,next=1,startYaw=0,startStance=0
  let phase=0,move=0,raise=0,sit=0,first=true,pelvis=0,pivot=0,bank=0,headYaw=0,landDip=0,lastVy=0
+ // A small bow to one's own reflection: the torso dips, the head follows a beat later, both ease back.
+ // Feet and pelvis stay planted. cancel() fades it out quickly from wherever it is.
+ let bowT=-1,bowFade=0
+ const ease=(a:number,b:number,t:number)=>{const k=Math.min(1,Math.max(0,(t-a)/(b-a)));return k*k*(3-2*k)}
+ const dip=(t:number)=>ease(0,.45,t)*(1-ease(.95,1.55,t))
+ const bowing={play(){if(bowT<0){bowT=0;bowFade=1}},cancel(){if(bowT>=0)bowFade=Math.min(bowFade,.999)}}
  function update(facing:number,open:number,speed:number,time:number,dt:number,seated=false,vy=0,reach=0,turnHint=0,lookOffset=0,fit=0,lighting=0,carrying=false){
   const yaw=PI/2-facing,delta=Math.min(.08,dt)
   const travel=root.position.clone().sub(previous);travel.y=0
@@ -99,6 +105,13 @@ export function porcelain(style:Look){
   chest.position.y=.595+bob-landDip-.024*raise+.132*sit+.005*sin(2*time)
   chest.rotation.set(.082*move+.21*pull-.08*sit,.26*local,.025*move*cos(phase)+bank)
   head.rotation.set(-.08-.10*raise-.018*sin(2*time),.08+.08*raise+headYaw,-.055*raise+bank*.45)
+  if(bowT>=0){
+   bowT+=delta
+   if(bowFade<1)bowFade=Math.max(0,bowFade-delta*5)
+   chest.rotation.x+=.3*dip(bowT)*bowFade
+   head.rotation.x+=.34*dip(bowT-.16)*bowFade
+   if(bowT>1.75||bowFade<=0)bowT=-1
+  }
   // In a stationary turn keep each hip, knee and shoe in its own world
   // heading. Only transfer weight to a new heading while that shoe lifts.
   const planted=!speed&&move<.02&&jump<.01&&sit<.01
@@ -162,7 +175,7 @@ export function porcelain(style:Look){
   }
  }
  update(0,0,0,0,0);first=true
- return {root,mirror,update}
+ return {root,mirror,update,bowing}
 }
 
 // One readback per catalogue entry. No live HUD renderer or extra WebGL context.

@@ -8,3 +8,4 @@ dist/
 
 *.blend1
 __pycache__/
+.opengame/

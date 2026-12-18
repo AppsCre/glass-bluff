@@ -91,13 +91,17 @@ export class Sound{
   v(2349,.055,.74,.08,false,p,.008,2360)
   v(3520,.032,.55,.11,false,p,.01,3535)
  }
- playFoley(kind:'jump'|'land'|'bounce'|'tick'){
+ playFoley(kind:'jump'|'land'|'bounce'|'tick'|'clink'|'rattle'|'hover'){
   if(!this.ctx||this.muted||document.hidden)return
   const v=this.voice.bind(this)
   if(kind==='jump'){v(340,.065,.11,0,true,0,.008,760,1.4);v(145,.045,.09,0,false,0,.004,225)}
   else if(kind==='land'){v(120,.075,.09,0,false,0,.003,64);v(520,.065,.08,0,true,0,.004,260,1.2)}
   else if(kind==='bounce'){v(110,.11,.19,0,false,0,.005,215);v(280,.07,.16,.02,true,0,.01,620,1.6)}
   else if(kind==='tick'){v(1680,.038,.045,0,false,0,.002,1520);v(92,.06,.11,0,false,0,.004,58)}
+  // Porcelain: one dry china tap for a bump, a short nervous rattle for a hard landing.
+  else if(kind==='clink'){v(2630,.028,.05,0,false,0,.001,2480);v(3950,.012,.035,.003,false,0,.001,3860)}
+  else if(kind==='hover'){v(3150,.011,.022,0,false,0,.001,3020)}
+  else if(kind==='rattle'){v(2240,.02,.04,0,false,0,.001,2150);v(2810,.016,.035,.05,false,0,.001,2700);v(2460,.012,.03,.095,false,0,.001,2390)}
  }
  playShard(kind:'pickup'|'fit_start'|'fit_cancel'|'fit_done'|'mirror_whole'|'fit_final'|'center_awake'|'upstairs'|'light_start'|'light_interrupt'|'drop'|'break'|'return',pan=0,scale=1){
   if(!this.ctx||this.muted||document.hidden||scale<=.04)return
@@ -116,13 +120,13 @@ export class Sound{
    if(now-this.lastDropAt<.09&&s<.85)return
    this.lastDropAt=now
    v(1600,.04*s,.03,0,true,p,.002,900,2.2,true)
-   v(3280,.105*s,.095,.075,false,p,.001,3190)
-   v(4640,.07*s,.075,.075,false,p,.001,4520)
-   v(1180,.095*s,.03,.075,true,p,.001,780,2.6)
-   v(3040,.065*s,.072,.185,false,p,.001,2960)
-   v(4310,.042*s,.055,.185,false,p,.001,4210)
-   v(1080,.05*s,.022,.185,true,p,.001,740,2.8)
-   v(3420,.032*s,.045,.275,false,p,.001,3360)
+   v(3280,.105*s,.095,.58,false,p,.001,3190)
+   v(4640,.07*s,.075,.58,false,p,.001,4520)
+   v(1180,.095*s,.03,.58,true,p,.001,780,2.6)
+   v(3040,.065*s,.072,.69,false,p,.001,2960)
+   v(4310,.042*s,.055,.69,false,p,.001,4210)
+   v(1080,.05*s,.022,.69,true,p,.001,740,2.8)
+   v(3420,.032*s,.045,.78,false,p,.001,3360)
    return
   }
   if(kind==='pickup'){
@@ -187,16 +191,16 @@ export class Sound{
    v(2349.32,.038*s,1.45,.30,false,p,.01,2354)
   }else if(kind==='break'){
    // Fitted outer piece dislodged -> Stage 1: sharp bone-dry brittle snap at the mirror (0ms),
-   // Stage 2: distinct floor clink + bounce where it lands (+230ms / +340ms).
+   // Stage 2: distinct floor clink + bounce where it lands (+580ms / +690ms, when the arc lands).
    v(5400,.27*s,.030,0,true,p,.001,2100,1.6,true)
    v(6300,.145*s,.022,0,false,p,.001,3100,.75,true)
    v(2700,.14*s,.028,.006,true,p,.001,1250,2.2,true)
    v(360,.115*s,.030,0,false,p,.001,145,.75,true)
-   v(3160,.095*s,.085,.23,false,p,.001,3060)
-   v(4480,.065*s,.065,.23,false,p,.001,4360)
-   v(1200,.095*s,.030,.23,true,p,.001,780,2.6)
-   v(2920,.052*s,.06,.34,false,p,.001,2840)
-   v(4120,.032*s,.045,.34,false,p,.001,4010)
+   v(3160,.095*s,.085,.58,false,p,.001,3060)
+   v(4480,.065*s,.065,.58,false,p,.001,4360)
+   v(1200,.095*s,.030,.58,true,p,.001,780,2.6)
+   v(2920,.052*s,.06,.69,false,p,.001,2840)
+   v(4120,.032*s,.045,.69,false,p,.001,4010)
   }else if(kind==='return'){
    v(1174.66,.038*s,.22,0,false,p,.008,1396.9)
    v(1760,.024*s,.26,.04,false,p,.01,1764)

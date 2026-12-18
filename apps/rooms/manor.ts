@@ -2,7 +2,7 @@ import {look} from '../../packages/manor/recipe.ts'
 import {newShardRound} from '../../packages/manor/round.ts'
 import {clearShardBrain,releasePlayerShards,SHARD_SPAWNS} from '../../packages/manor/shards.ts'
 import {snapshot,VERSION} from '../../packages/manor/wire.ts'
-import {advance,COUNTDOWN,labelDuplicates,newRound,standings,validateName,type EndReason,type Result,type StandingInput} from '../../packages/manor/round.ts'
+import {advance,COUNTDOWN,labelDuplicates,newRound,soleWinner,standings,validateName,type EndReason,type Result,type StandingInput} from '../../packages/manor/round.ts'
 // The room owns the match, bots and house state. No browser owns the room or submits a result.
 import {randomBytes} from 'node:crypto'
 import {WebSocket} from 'ws'
@@ -23,7 +23,7 @@ export type HouseNotice={seq:number, text:string}
 export type HouseState={
   code:string, hostId:number, fill:boolean, capacity:number, botTarget:number,
   phase:ReturnType<typeof newRound>['phase'], number:number, endReason:EndReason,
-  holdSeconds:number, notice:HouseNotice|null, members:HouseMemberView[], bots:number
+  holdSeconds:number, notice:HouseNotice|null, members:HouseMemberView[], bots:number, lastWinner:string
 }
 
 function refuse(ws:WebSocket,error:string,field?:string) {
@@ -60,6 +60,7 @@ class Manor {
   private lastHoldSec=0
   private noticeSeq=0
   private notice:HouseNotice|null=null
+  private lastWinner=''
 
   private race?:Parameters<typeof newShardRound>[0]
   constructor(code:string,fill:boolean,grace=DEFAULT_GRACE,race?:Parameters<typeof newShardRound>[0]){
@@ -171,6 +172,7 @@ class Manor {
     this.round.endReason=reason
     this.round.left=0
     this.round.board=standings(rows,this.round.mode,this.round.shard?.winnerId)
+    if(reason==='completed')this.lastWinner=soleWinner(this.round.board,this.round.mode,this.round.shard?.winnerId,this.round.shard?.draw)||this.lastWinner
     this.lowHold=false
     this.lowHoldUntil=0
     this.lastHoldSec=0
@@ -184,7 +186,7 @@ class Manor {
     if(secret!==undefined){
       member=[...this.members.values()].find(m=>m.token===secret)
       if(!member||(!member.socket&&member.expires<performance.now())){
-        refuse(ws,'The return window has closed. Enter your name to rejoin the house.','expired')
+        refuse(ws,'Too late to reclaim your seat. Enter your name to join again.','expired')
         return
       }
       // Only the original socket's holder has this private per-seat return token.
@@ -259,7 +261,7 @@ class Manor {
       const connected=[...this.members.values()].filter(m=>m.socket).sort((a,b)=>a.person.id-b.person.id)
       if(!connected.length)return
       if(!this.fill&&connected.length<2){
-        warn(ws,'Need at least 2 connected humans to start without bots.')
+        warn(ws,'Needs at least 2 players, or bots.')
         return
       }
       this.departed.clear()
@@ -308,20 +310,20 @@ class Manor {
       if(this.round.phase!=='playing')return
       this.round.phase='paused'
       this.clearInputs()
-      this.postNotice(`Paused by host (${member.person.name})`)
+      this.postNotice(`${member.person.name} paused the game`)
       return
     }
     if(cmd==='resume'){
       if(this.round.phase!=='paused')return
       this.clearInputs()
       this.round.phase='playing'
-      this.postNotice(`Resumed by host (${member.person.name})`)
+      this.postNotice(`${member.person.name} resumed the game`)
       return
     }
     if(cmd==='end'){
       if(!this.inActiveRound())return
       this.finishRound('early')
-      this.postNotice(`Ended early by host (${member.person.name})`)
+      this.postNotice(`${member.person.name} ended the round`)
       return
     }
   }
@@ -349,12 +351,14 @@ class Manor {
           waiting:!m.inRound&&this.inActiveRound(),
           inRound:m.inRound
         })),
-      bots:this.guests.size
+      bots:this.guests.size,
+      lastWinner:this.lastWinner
     }
     const names=new Map<number,string>()
     for(const p of people)names.set(p.id,p.name)
     for(const m of this.members.values())names.set(m.person.id,m.person.name)
-    return JSON.stringify({house,roster:[...names.entries()],board:this.round.board as Result[]})
+    const spoiler=this.round.shard?.spoilerId?names.get(this.round.shard.spoilerId)||'':''
+    return JSON.stringify({house,roster:[...names.entries()],board:this.round.board as Result[],spoiler})
   }
 
   private sendHouseTo(member:Member,now:number){
@@ -495,7 +499,7 @@ export class ManorRegistry{
   }
   connect(ws:WebSocket){
     let room:Manor|undefined, member:Member|undefined, since=performance.now(), count=0
-    const deadline=setTimeout(()=>refuse(ws,'The manor invitation timed out.'),6000)
+    const deadline=setTimeout(()=>refuse(ws,'The invite expired.'),6000)
     ws.on('close',()=>{
       clearTimeout(deadline)
       if(member?.socket===ws)room?.leave(member,false)
@@ -504,9 +508,9 @@ export class ManorRegistry{
       if(ws.readyState!==WebSocket.OPEN)return
       const now=performance.now()
       if(now-since>=1000){since=now;count=0}
-      if(binary||++count>64)return refuse(ws,'The connection could not keep up.')
+      if(binary||++count>64)return refuse(ws,'Your connection is too slow.')
       let msg
-      try{msg=JSON.parse(raw.toString())}catch{return refuse(ws,'Invalid manor message.')}
+      try{msg=JSON.parse(raw.toString())}catch{return refuse(ws,'Connection error.')}
       if(!member){
         if(msg?.v!==VERSION||typeof msg.name!=='string'||typeof msg.code!=='string')return refuse(ws,'Refresh to update Glass Bluff.')
         let code:string=msg.code.trim().toUpperCase()
@@ -515,7 +519,7 @@ export class ManorRegistry{
           if(!check.ok)return refuse(ws,check.error,'name')
         }
         if(!code&&!msg.token){
-          if(this.rooms.size>=32)return refuse(ws,'The manor server is busy. Try again later.')
+          if(this.rooms.size>=32)return refuse(ws,'The server is full. Try again later.')
           do{code=this.code()}while(this.rooms.has(code))
           this.rooms.set(code,new Manor(code,msg.fill===true,this.grace,msg.mode==='shard-race'?{
             damageRule:msg.damageRule==='loose-only'?'loose-only':'wall-breaks-fitted',
@@ -523,7 +527,7 @@ export class ManorRegistry{
           }:undefined))
         }
         room=this.rooms.get(code)
-        if(!room)return refuse(ws,'This manor has closed or the code was not found.','code')
+        if(!room)return refuse(ws,'No house with that code.','code')
         clearTimeout(deadline)
         member=room.enter(ws,code,msg.name,msg.token,msg.look)
         return
@@ -532,7 +536,7 @@ export class ManorRegistry{
       if(msg?.leave===true){room!.leave(member,true);ws.close();return}
       if(typeof msg?.cmd==='string'){room!.command(member,msg.cmd);return}
       const next=parse(msg)
-      if(!next)return refuse(ws,'Invalid player input.')
+      if(!next)return refuse(ws,'Connection error.')
       if(next.n<=member.latest)return
       member.latest=next.n
       // Process at most one movement per tick, and bound backlogs during jitter.

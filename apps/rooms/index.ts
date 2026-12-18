@@ -16,7 +16,7 @@ const mime:Record<string,string>={
   '.html':'text/html; charset=utf-8', '.js':'text/javascript', '.css':'text/css',
   '.json':'application/json', '.svg':'image/svg+xml', '.png':'image/png', '.webp':'image/webp',
   '.woff2':'font/woff2', '.wasm':'application/wasm', '.glb':'model/gltf-binary', '.jpg':'image/jpeg',
-  '.wav':'audio/wav', '.mp3':'audio/mpeg', '.ogg':'audio/ogg', '.m4a':'audio/mp4', '.woff':'font/woff'
+  '.wav':'audio/wav', '.mp3':'audio/mpeg', '.ogg':'audio/ogg', '.m4a':'audio/mp4', '.mp4':'video/mp4', '.woff':'font/woff'
 }
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 function roomCode() {

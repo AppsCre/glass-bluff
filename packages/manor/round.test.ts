@@ -2,7 +2,7 @@ import {pieces,roomId,solids} from './plan.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {make,HOLD,HZ,FADE,BANK_TIME,IMMUNITY,move,GUEST_GAP,drawers,front,interaction,sofas,candidate} from './sim.ts'
-import {advance,newRound,standings,validateName,labelDuplicates,DURATION,INTERMISSION,COUNTDOWN} from './round.ts'
+import {advance,newRound,soleWinner,standings,validateName,labelDuplicates,DURATION,INTERMISSION,COUNTDOWN} from './round.ts'
 import {decode,snapshot} from './wire.ts'
 const still=(yaw=0)=>({yaw,forward:0,strafe:0,raise:false,sprint:false})
 const pair=()=>[Object.assign(make(1,'Lark'),{z:12}),Object.assign(make(2,'Fox'),{x:0,z:10})]
@@ -160,4 +160,14 @@ test('manual round countdown freezes fade and results stay open',()=>{
  advance(r,p,new Map(),{manual:true})
  assert.equal(r.phase,'playing')
  assert.equal(r.left,DURATION)
+})
+
+test('soleWinner names one outright winner and nobody on a draw or tie', () => {
+  const row = (id: number, name: string, score: number, place: number) =>
+    ({id, name, score, place, tied: false, directs: 0, banks: 0, framed: 0, fades: 0, hasCenter: true, fitted: 0, carrying: 0, bot: false, left: false})
+  assert.equal(soleWinner([row(1, 'Lark', 5, 1), row(2, 'Fox', 3, 2)], 'soiree'), 'Lark')
+  assert.equal(soleWinner([row(1, 'Lark', 5, 1), row(2, 'Fox', 5, 1)], 'soiree'), '')
+  assert.equal(soleWinner([row(1, 'Lark', 0, 1)], 'soiree'), '')
+  assert.equal(soleWinner([row(1, 'Lark', 0, 1), row(2, 'Fox', 0, 2)], 'shard-race', 2), 'Fox')
+  assert.equal(soleWinner([row(1, 'Lark', 0, 1)], 'shard-race', 1, true), '')
 })

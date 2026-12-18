@@ -1,16 +1,18 @@
 # Glass Bluff · Bellweather Manor
 
-[Play offline](Glass%20Bluff.html) · [Online setup](#private-houses) · [Race guide](SHARD-RACE.md) · [Gameplay captures](evidence/glass/live/)
+[Play offline](Glass%20Bluff.html) · [Online setup](#private-houses) · [Upload sheet](UPLOAD.md) · [Title loop](evidence/title-loop.mp4) · [Gameplay captures](evidence/glass/live/)
 
-**Shard Race** is the first title option on `integration/shard-manor`. Open **Glass Bluff.html** in a desktop WebGL 2 browser, choose Plum, Cobalt or Amber, then pick four guests or a duel. The standalone edition includes bots and the recorded score. Private houses require the server.
+Porcelain guests race to rebuild their hand mirrors in a candlelit manor. Grab glass, fit it, then light your whole mirror in the upstairs Ballroom, while rivals frame you directly or through wall mirrors to knock pieces loose.
+
+Open **Glass Bluff.html** in a desktop browser with WebGL 2. Choose **Shard Race**, pick Plum, Cobalt or Amber, then **Race 3 bots** or **Duel 1 bot**. The standalone file includes bots, music and art. Playing with friends needs the room server.
 
 ![Starter mirror glass at the Drawing Room entrance](evidence/glass/live/01-opening-empty-frame.jpg)
 
 ## Win a Shard Race
 
-1. **Find your reflection.** Look for the broad silver center on a low brass cradle. Press **E** to pick it up, then stand still and hold **E** for 0.8 seconds to fit it. Your face appears in the glass. The center stays in place for the round.
-2. **Fit three outer pieces.** Use the same controls for each piece. Upstairs rooms light up after the first outer fit or 25 seconds. A direct catch can dislodge a carried piece. A wall catch can also break a fitted outer piece loose. Pick up dropped glass before another guest does.
-3. **Light the mirror.** With all three pieces fitted, reach the upstairs Ballroom and hold **E** in the golden light for 1.5 seconds. Moving or getting caught interrupts the attempt. At 3 minutes 30 seconds, the most fitted outer pieces win. A tie for first is a draw.
+1. **Find your reflection.** Press **E** at the glowing starter glass, then stand still and hold **E** to fit it. Your face appears in the glass.
+2. **Fit three pieces.** Use the same controls for each. Upstairs opens after the first piece or 25 seconds. A rival who frames you knocks loose the glass you carry; a wall-mirror catch also breaks a fitted piece off. Pick up dropped glass before someone else does.
+3. **Light the mirror.** With three pieces fitted, stand in the golden light in the upstairs Ballroom and hold **E** for 1.5 seconds. At 3:30 the most pieces fitted wins.
 
 | Action | Control |
 | --- | --- |
@@ -21,11 +23,20 @@
 | Frame a rival | Stand still and hold Space or left click for 0.6 seconds. Move to cancel |
 | Jump, map, standings, menu | J, M, hold Tab, P or Escape |
 
-**Points Soirée** keeps the original three-minute scoring game and eleven offline bots. Direct catches earn one point and wall catches earn three. Fading, protection and the HUD portrait are specific to this mode. **More ways to play** includes the guest selector, free exploration, a full bot house and the Silver Salon.
+**Points Soirée** keeps the original three-minute scoring game: +1 for a direct catch, +3 through a wall mirror. **More ways to play** has Explore alone, a full house of 31 bots and the Silver Salon duel. Bots walk to glass and pause after each piece, so a solo race lasts about a minute and a half.
+
+## Details in the house
+
+- **Names.** Other guests show a small name label within about 8 m. Walls hide it and mirrors never show it. Your own guest has none.
+- **Guest book.** The lobby roster is a page from the manor's guest book. The newest arrival is softly highlighted.
+- **Last winner.** An oil of three guests toasting a restored mirror hangs left of the grand stair, over a brass plate: LAST WINNER · name. Online, each house keeps its own name until it closes. Solo, it lasts the session.
+- **Spoiled the lighting.** If a wall-mirror catch knocked a fitted piece off someone lighting in the Ballroom, the results add one line naming the most recent spoiler.
+- **Small things.** Guests clink like china when they bump. A hard landing rattles. Stand facing a wall mirror for three seconds in Explore alone or a lobby and your guest bows to its reflection. The kitchen tea set has a suspicious cup.
+- **Title.** The title plays a short loop filmed from real play, over the illustrated cover. Choosing a guest shows that figurine floating beside the menu. Buttons give a faint tick on hover.
 
 ## Private houses
 
-Use Node.js 22.23.1 or compatible and npm from this folder. A fresh checkout needs `npm ci`. The original workspace already shares installed dependencies.
+Use Node.js 22.23.1 or compatible and npm from this folder. A fresh checkout needs `npm ci`.
 
 ```sh
 npm ci
@@ -33,9 +44,13 @@ npm run offline
 npm start
 ```
 
-Open [the local game](http://localhost:8787/). Choose **Play together** or **Shard Race → Host or Join Online**. Enter a name and leave the house code blank to host. Select the mode and optional bot fill, then share the invite or six-character code. The host starts the round, pauses or resumes the house, ends early and starts a rematch. Without bots, two connected humans are needed. Late joiners wait for the next round. A disconnected guest has 15 seconds to reclaim their seat.
+Open [the local game](http://localhost:8787/). Choose **Play together** or **Shard Race → Play with friends**. Enter a name and leave the house code blank to host. Pick the game and optional bots, then share the invite or six-character code. The host starts, pauses, resumes or ends rounds. Without bots, two players are needed. Late joiners wait for the next round. A disconnected guest has 15 seconds to reclaim their seat.
 
-Bot fill brings a small race to four total players or Points to twelve. The server accepts up to 32 human seats. Use a trusted LAN or set `HOST=127.0.0.1` for local-only tests. Use matching client and server builds. Protocol v5 carries private-house phases, shard state, standings and guest identity together.
+Bots fill a race to four players or Points to twelve. The server accepts up to 32 people. Use a trusted network, or `HOST=127.0.0.1` for tests on one computer. Use matching client and server builds.
+
+**Moderation is minimal.** The host can start, pause, resume and end rounds only. There is no way yet to remove, rename or block a guest, or to lock a house. Names are checked for length and characters, not words. Anyone with the code can join, so share links privately when streaming.
+
+**On OpenGame.** OpenGame hosts static files and runs no game server. On an `opengame.gg` address with no room server configured, the game hides its online menus and plays offline. To enable online play there, run this server on a public host behind TLS, set `ROOM_ORIGINS` to the game's exact origin, and build with `VITE_MANOR_WS_URL=wss://<host>/manor` (and `VITE_ROOM_URL=wss://<host>/rooms` for the Silver Salon). See [UPLOAD.md](UPLOAD.md).
 
 ## Art and audio
 
@@ -45,12 +60,20 @@ The [editable Blender mirror](atelier/MirrorGlass.blend) and [five GLB exports](
 
 Run `sh atelier/glass.sh` with Node 22 and Blender 5.2 on PATH to regenerate the editable scene and exports from the polygons. This overwrites the generated files. The [blockout](atelier/MirrorGlass-study.blend) shows the initial forms [on brass](evidence/glass/form-A.jpg) and [on parquet](evidence/glass/form-B.jpg).
 
+The title loop is filmed from the game itself with `node tools/title-loop.mjs frames` (Playwright and Chrome; a virtual clock makes every frame exact). The winner painting is [legacy.webp](apps/client/src/house/legacy.webp), generated from the figurine references. The cover is [salon.webp](apps/client/public/salon.webp).
+
 The waiting room plays `dir2-calm`. Racing uses `manor-bed`, with `manor-pressure` during sustained locks and Ballroom lighting. Points keeps its own score. Nearby footstep and third-party glass sounds check line of sight. **P** opens music, effects, ambience and mute controls. The seven recorded tracks are included in the standalone build. Only regenerating the music via `npm run music` needs the original AiStudios MP3s and FFmpeg.
+
+## Trailer pricing
+
+Run `npm run fal:check` from this folder to check the connected fal account’s estimates for five seconds of silent Kling 3.0 Standard video from an image or text. The [Node tool](tools/fal.mjs) reads `FAL_KEY` from the environment or the Git-ignored `.env` beside `package.json`. Keep it out of the browser and the standalone build.
+
+The command uses public examples and calls only the [pricing estimate API](https://fal.ai/docs/documentation/model-apis/pricing). It sends no project media, submits no generation jobs and spends no credits. Estimates can change.
 
 ## Verification
 
 - `npm run offline` checks TypeScript and rebuilds the served client and standalone HTML.
-- `npm test` runs 42 gameplay tests. `npm run test:rooms` runs four socket suites including 32 links, host handoff, reconnection, shard theft, victory and rematch.
+- `npm test` runs 43 gameplay tests. `npm run test:rooms` runs four socket suites including 32 links, host handoff, reconnection, shard theft, victory and rematch.
 - With Playwright available to Node and Chrome installed, run `GLASS_OUT=evidence/glass/live node tools/shard-3act.cjs` for the four-session race, music transitions and Points regression. Run `node tools/integrated-offline.cjs` for the offline guest, music, camera, map, mute and portrait checks.
 - `node tools/glass.mjs` uses Playwright and Chrome to stage the game camera with bloom disabled. It checks the four seats, three ejections, landing coordinates and pickup cleanup. Compare [cradle](evidence/glass/finish-A.jpg), [parquet](evidence/glass/finish-B.jpg), [7.6 m starter](evidence/glass/finish-far.jpg), [crossing guests](evidence/glass/finish-cross.jpg), [carpet](evidence/glass/finish-rug.jpg), [carry](evidence/glass/finish-held.jpg) and [fit](evidence/glass/finish-fit.jpg).
 - Captures show [the first reflection](evidence/glass/live/02-mirror-alive.jpg), [upstairs opening](evidence/glass/live/03-upstairs-lights-on.jpg), [Ballroom lighting](evidence/glass/live/04-ballroom-lighting.jpg) and [victory](evidence/glass/live/05-ballroom-win-mirror.jpg). Local socket tests measure protocol behavior. They do not establish public capacity or performance on 32 physical devices.
@@ -84,6 +107,10 @@ The game builds the manor in Three.js. The chandelier uses meshes made in Blende
 | Live hand mirror and retained portrait | [hand.ts](apps/client/src/house/hand.ts) |
 | Input, user interface, map, scores and sounds | [play.ts](apps/client/src/house/play.ts) · [audio.ts](apps/client/src/audio.ts) |
 | WebSocket authority and client prediction | [server](apps/rooms/manor.ts) · [client](apps/client/src/online/manor.ts) |
+| Winner painting and plate, kitchen teacup | [curios.ts](apps/client/src/house/curios.ts) |
+| Floating guest beside the picker | [showcase.ts](apps/client/src/house/showcase.ts) |
+| Name labels over guests | `nameTag` in [view.ts](apps/client/src/house/view.ts) |
+| Title loop capture | [title-loop.mjs](tools/title-loop.mjs) |
 
 To change a furniture model, keep the matching `prop(kind, room)` entry, use the bounds in `dimensions` in plan.ts and put the origin at floor level, centred in X and Z. Front faces point toward +Z. The static material pass takes opaque geometry with normals, UVs, a single material color and an optional emissive accent. A replacement textured or animated asset needs a separate draw path. For a new avatar retain the `createActor` return shape with its root group, mirror socket and update function. The two current rigs share the same movement radius. The illustrated title is separate from the in-game renderer. [Cover prompt](sources/Title%20illustration.md) · [Third-party notices](apps/client/public/THIRD-PARTY-LICENSES.txt).
 

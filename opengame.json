@@ -2,7 +2,7 @@
   "$schema": "https://opengame.io/schema/opengame.json",
   "title": "Glass Bluff",
   "tagline": "auto",
-  "description": "Roam an 18-room mansion in third person. Frame a rival in your hand mirror or catch their likeness in a wall mirror. Explore alone or play against up to 31 roaming guests.",
+  "description": "Porcelain guests race to rebuild their hand mirrors in a candlelit manor. Grab glass, fit it, then light your whole mirror in the upstairs Ballroom, while rivals frame you directly or through wall mirrors to knock pieces loose.",
   "genre": "auto",
   "kind": "game",
   "build": {

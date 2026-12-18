@@ -1,3 +1,4 @@
+import {curios,winnerPlate} from './curios'
 import {porcelain} from '../cast/pear'
 import {type Look} from '../../../../packages/manor/recipe'
 import {ManorFX} from './fx'
@@ -103,8 +104,31 @@ export class View {
  camera=new T.PerspectiveCamera(62,1,.05,70)
  gl:T.WebGLRenderer
  actors=new Map<number,ReturnType<typeof puppet>>()
+ // Small name labels over other guests: near only, hidden by walls (depth-tested), drawn by the
+ // main camera alone (layer 0; mirror cameras draw layers 2+) so mirrors never carry a name across the house.
+ tags=new Map<number,T.Sprite>()
  world:ReturnType<typeof estate>
  mirrors:Reflector[]=[]
+ nameTag(id:number,name:string,x:number,y:number,z:number,dist:number){
+  let tag=this.tags.get(id)
+  if(!tag||tag.userData.name!==name){
+   if(tag){this.scene.remove(tag);tag.material.map?.dispose();tag.material.dispose()}
+   const c=document.createElement('canvas');c.width=512;c.height=96
+   const g=c.getContext('2d')!
+   g.font='600 44px Alegreya Sans, sans-serif'
+   const w=Math.min(500,g.measureText(name).width+44)
+   g.fillStyle='rgba(8,24,26,.72)';g.beginPath();g.roundRect((512-w)/2,14,w,68,34);g.fill()
+   g.strokeStyle='rgba(227,189,121,.6)';g.lineWidth=3;g.stroke()
+   g.fillStyle='#f6e7c4';g.textAlign='center';g.textBaseline='middle';g.fillText(name,256,50,480)
+   const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace
+   tag=new T.Sprite(new T.SpriteMaterial({map,transparent:true,depthWrite:false}))
+   tag.scale.set(1,.1875,1);tag.layers.set(0);tag.renderOrder=2;tag.userData.name=name
+   this.tags.set(id,tag);this.scene.add(tag)
+  }
+  const fade=Math.max(0,Math.min(1,(8-dist)/2))
+  tag.material.opacity=fade;tag.visible=fade>0
+  tag.position.set(x,y,z)
+ }
  blockers:Box[]
  clearance:CameraClearance
  key=new T.DirectionalLight(0xffd7ad,1.08)
@@ -140,6 +164,8 @@ export class View {
   gl.info.autoReset=false
   gl.setClearColor(0x292030)
   this.world=estate(this.scene)
+  curios(this.scene)
+  winnerPlate(this.scene)
   this.clearance=new CameraClearance(this.scene)
   this.blockers=[...solids,...slabs]
   for(const a of stairs)for(let j=0;j<30;j++)this.blockers.push({x:a.x,z:a.foot-(j+.5)*8/30,y:0,w:a.w,d:8/30,h:(j+1)*HEIGHT/30})
@@ -225,6 +251,7 @@ export class View {
   let n=0
   const ease=1-Math.exp(-dt*26)
   const velEase=1-Math.exp(-dt*18)
+  for(const tag of this.tags.values())tag.visible=false
   for(const v of people){
    let a=this.actors.get(v.id)
    const style=v.look
@@ -287,6 +314,7 @@ export class View {
    const support=underfoot(v)
    this.shade.setMatrixAt(n++,mat.makeTranslation(t.x,v.y+support+.014,t.z))
    a.root.visible=Math.hypot(p.x-v.x,p.z-v.z)<39
+   if(!own){a.root.userData.top??=new T.Box3().setFromObject(a.root).max.y-a.root.position.y;this.nameTag(v.id,v.name,t.x,v.y+support+a.root.userData.top+.16,t.z,Math.hypot(p.x-v.x,p.z-v.z)+Math.abs(p.y-v.y)*3)}
   }
   this.shade.count=n;this.shade.instanceMatrix.needsUpdate=true
   const self=this.actors.get(p.id)!,pos=self.root.position

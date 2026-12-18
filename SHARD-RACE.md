@@ -52,8 +52,10 @@ Locked defaults for the 4-player playtest:
 ```bash
 npm run offline
 HOST=127.0.0.1 npm start
-# Open http://127.0.0.1:8787/ -> Shard Race -> Host or Join Online (or 4 Guests solo with bots)
+# Open http://127.0.0.1:8787/ -> Shard Race -> Play with friends (or Race 3 bots solo)
 ```
+
+Bots now walk to glass and pause after each fitted piece (`BOT_REST` in `packages/manor/shards.ts`). The 4-bot test averages about 90 s per race, up from 39 s. The table below predates that change.
 
 ### Original mode branch scripted 4-bot benchmark (10 rounds each — strictly separate from human playtests)
 | Variant (4 Bots) | Ballroom Finishes | Avg Round | First Center | All 4 Equipped | First Outer | Drops/Rnd | Fitted Breaks/Rnd | Steals/Rnd |

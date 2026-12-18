@@ -14,7 +14,7 @@ export type HouseNotice={seq:number,text:string}
 export type HouseState={
   code:string,hostId:number,fill:boolean,capacity:number,botTarget:number,
   phase:ReturnType<typeof newRound>['phase'],number:number,endReason:EndReason,
-  holdSeconds:number,notice:HouseNotice|null,members:HouseMemberView[],bots:number
+  holdSeconds:number,notice:HouseNotice|null,members:HouseMemberView[],bots:number,lastWinner?:string
 }
 export type InviteKind='opengame'|'lan'|'code'
 
@@ -63,6 +63,7 @@ export class ManorLink {
   private seq=0
   private pending:Pending[]=[]
   private names=new Map<number,string>()
+  spoiler=''
   private catches:Catch[]=[]
   private deadline=0
   private retry=0
@@ -115,19 +116,22 @@ export class ManorLink {
     try{
       this.ws=ws=new WebSocket(wsEndpoint())
     }catch{
-      this.finish('Start the match server to open a manor.')
+      this.finish('Online play isn’t available right now.')
       return
     }
     ws.binaryType='arraybuffer'
     this.updated=performance.now()
+    // A free host may need about a minute to wake, so the first reply gets 75 s; after that, 5 s of silence means a lost link.
+    let heard=false
     this.watchdog=window.setInterval(()=>{
-      if(performance.now()-this.updated>5000)ws.close()
+      if(performance.now()-this.updated>(heard?5000:75000))ws.close()
     },1000)
     ws.onopen=()=>{
       ws.send(JSON.stringify({...this.options,v:VERSION,fill:this.fill,name:this.name,code:this.code,token:this.secret||undefined}))
     }
     ws.onmessage=e=>{
       if(this.status==='closed')return
+      heard=true
       this.updated=performance.now()
       try{
         if(e.data instanceof ArrayBuffer){
@@ -163,6 +167,7 @@ export class ManorLink {
         }
         if(msg.board)this.round.board=msg.board
         if(msg.roster)this.names=new Map(msg.roster)
+        if(typeof msg.spoiler==='string')this.spoiler=msg.spoiler
         if(msg.shardEvents)this.shardEvents=this.shardEvents.concat(msg.shardEvents).slice(-128)
         if(msg.catches)this.catches=this.catches.concat(msg.catches).slice(-96)
         if(msg.token){
@@ -174,16 +179,16 @@ export class ManorLink {
           try{sessionStorage.setItem(storage,JSON.stringify({token:this.secret,code:this.code}))}catch{}
           void this.invite()
         }
-      }catch{this.finish('The manor sent an unreadable update.')}
+      }catch{this.finish('Connection error. Try again.')}
     }
     ws.onclose=e=>{
       window.clearInterval(this.watchdog)
       if(this.status==='closed')return
-      if(e.code===4000)return this.finish(this.error||'Your place in the manor is no longer active.')
-      if(!this.secret)return this.finish('The match server is offline. Start it or play locally.')
+      if(e.code===4000)return this.finish(this.error||'Your seat has expired. Join again.')
+      if(!this.secret)return this.finish('Can’t reach the server. Play offline or try again later.')
       const now=performance.now()
       if(!this.deadline)this.deadline=now+15000
-      if(now>this.deadline)return this.finish('Lost the connection to the manor. Reopen the invitation.')
+      if(now>this.deadline)return this.finish('Connection lost. Open the invite again.')
       this.status='reconnecting'
       this.pending=[]
       this.catches=[]

@@ -132,6 +132,7 @@ test('Ballroom Showdown: 3/3 does not auto-win, direct catch interrupts intact, 
   }
   assert.equal(p[0].light, 0, 'direct catch interrupts Ballroom lighting')
   assert.equal(p[0].fitted, 3, 'direct catch leaves 3/3 mirror intact so player can retry')
+  assert.equal(r.shard!.spoilerId, 0, 'a direct catch interrupts but does not spoil')
   assert.equal(r.phase, 'playing')
 
   // Wall-mirror catch inside Ballroom (Mirror 14 at x=-4.87, z=7.39, nz=1) breaks 1 outer piece loose!
@@ -149,6 +150,7 @@ test('Ballroom Showdown: 3/3 does not auto-win, direct catch interrupts intact, 
   }
   assert.equal(p[0].light, 0)
   assert.equal(p[0].fitted, 2, 'wall-mirror catch in Ballroom knocks 1 fitted outer piece loose!')
+  assert.equal(r.shard!.spoilerId, p[1].id, 'a wall catch that breaks glass off a lighter is recorded as spoiling the lighting')
   assert(r.shard!.shards.some(s => s.state === 'dropped' && s.y === HEIGHT), 'broken piece lands on Ballroom floor')
 
   // Restore 3/3 and let p[0] hold E in the Ballroom light uninterrupted for LIGHT_TICKS -> instant win!

@@ -193,6 +193,7 @@ export function decode(buf: ArrayBuffer, names: Map<number, string>, me: number)
       winnerId,
       draw: !!(flags & 32),
       endReason: (flags & 64) ? 'complete' : (flags & 128) ? 'timeout' : '',
+      spoilerId: 0, // online, the spoiler's name arrives with the results message instead
       shardEvents: [],
     }
     round.shard = shardState

@@ -222,3 +222,25 @@ body.reduced #mirrorHud.carrying .loose{animation:none}
 #trophy img{border:3px ridge #deaa65;border-radius:50%;box-shadow:0 .2em 1em #0008}
 #trophy figcaption{font-size:.76em;white-space:nowrap;max-width:13em;width:max-content;background:#10232ee6;color:#fff2d9;padding:.2em .5em;border-radius:.32em;overflow:hidden;text-overflow:ellipsis}
 .ended #trophy{display:none}
+
+/* Guest book: the roster dressed as a page in the manor's visitors' book. Names stay in a readable face. */
+.guest-book{background:linear-gradient(#0000 1.62em,#8a6a4426 1.62em) 0 .3em/100% 1.7em,linear-gradient(90deg,#f3e6c8,#efe0bd 50%,#e8d6ae);border:1px solid #b28a52;box-shadow:inset 0 0 0 4px #f6ecd4,inset 0 0 0 5px #b28a5280,0 6px 18px #0008;padding:.75em 1em .8em}
+.guest-book .roster-head{color:#6b4a23;border-bottom:1px solid #8a6a4466;padding-bottom:.3em}
+.guest-book .roster-list{display:block;columns:2 12em;column-gap:1.4em;max-height:30vh}
+.guest-book .roster-list li{break-inside:avoid;background:none;border:none;border-left:none;padding:.22em .35em;margin:0 0 .12em;border-radius:3px}
+.guest-book .roster-name{color:#2b1b0d;font:700 1.02em 'Alegreya Sans',sans-serif}
+.guest-book li.is-me .roster-name{text-decoration:underline #8a6a44 1px;text-underline-offset:3px}
+.guest-book li.is-dc{opacity:.55}
+.guest-book .tag-badge{background:none;border:none;border-radius:0;padding:0;color:#7a5a32;font:italic 600 .78em 'Alegreya Sans',sans-serif;letter-spacing:0;text-transform:none}
+.guest-book .tag-badge.warn{color:#9a4a1e}
+.guest-book li.is-new{animation:inked 12s ease-out forwards}
+@keyframes inked{0%,25%{background:#e7c26f8c}100%{background:#e7c26f00}}
+.reduced .guest-book li.is-new{animation:none;background:#e7c26f59}
+.guest-book,.guest-book *{text-shadow:none}
+
+/* Floating guest beside the picker: rises from under the dialog's edge, then bobs in the 3D view. */
+.guest-preview{position:fixed;inset:auto;margin:0;padding:0;border:none;background:none;width:240px;height:280px;pointer-events:none;overflow:visible;filter:drop-shadow(0 14px 18px #000a)}
+.guest-preview canvas{width:100%;height:100%;display:block}
+.guest-preview.pop{animation:guestRise .55s cubic-bezier(.2,1.4,.4,1) both}
+@keyframes guestRise{from{opacity:0;transform:translateY(46px) scale(.86)}to{opacity:1;transform:none}}
+.reduced .guest-preview.pop{animation:none}

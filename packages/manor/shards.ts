@@ -131,6 +131,7 @@ export type ShardRoundState = {
   winnerId: number
   draw: boolean
   endReason: '' | 'complete' | 'timeout'
+  spoilerId: number // the last guest whose wall catch knocked a fitted piece off someone lighting in the Ballroom
   shardEvents: ShardEvent[]
 }
 
@@ -190,6 +191,7 @@ export function initShardState(
     winnerId: 0,
     draw: false,
     endReason: '',
+    spoilerId: 0,
     shardEvents: [],
   }
 }
@@ -610,6 +612,7 @@ export function postCatchShards(
       victim.fit = 0
       r.shardEvents.push({ kind: 'fit_cancel', who: victim.id })
     }
+    const wasLighting = victim.light > 0
     if (victim.light > 0) {
       victim.light = 0
       r.shardEvents.push({ kind: 'light_cancel', who: victim.id, byCatch: true })
@@ -641,6 +644,7 @@ export function postCatchShards(
         settle: DROP_SETTLE_TICKS, idle: 0,
       }
       r.shards.push(ejected)
+      if (wasLighting) r.spoilerId = c.who
       r.shardEvents.push({
         kind: 'drop', shardId: ejected.id, victim: victim.id, by: c.who, fromFitted: true,
         x: dest.x, y: dest.y, z: dest.z
@@ -735,9 +739,24 @@ type ShardBrain = {
   stuck: number
   fleeUntil: number
   nookIndex: number
+  restUntil: number
+  seenFitted: number
+  seenCenter: boolean
 }
 const shardBrains = new WeakMap<Person, ShardBrain>()
 export function clearShardBrain(p: Person) { shardBrains.delete(p) }
+
+// Bot pacing: bots walk to glass (they only run to escape or to stop a Ballroom lighting)
+// and pause to admire each piece they fit, so a solo race lasts long enough to learn in.
+export const BOT_REST = {
+  center: [4 * HZ, 4 * HZ],   // after fitting the starter center
+  outer: [9 * HZ, 6 * HZ],    // after each outer piece
+  whole: [10 * HZ, 6 * HZ],   // after the third piece, before heading to the Ballroom
+} as const
+function restTicks(p: Person, kind: keyof typeof BOT_REST): number {
+  const [base, span] = BOT_REST[kind]
+  return base + ((p.id * 37 + p.fitted * 13) % (span + 1))
+}
 
 function seekShardTarget(p: Person, players: Person[], r: ShardRoundState, tick: number): Aim | null {
   if (!p.hasCenter) return null
@@ -794,7 +813,7 @@ function chooseFitNook(p: Person, players: Person[], b: ShardBrain): Point {
 export function shardBot(p: Person, players: Person[], r: ShardRoundState, tick: number): Input {
   let b = shardBrains.get(p)
   if (!b) {
-    b = { route: [], goal: null, aim: null, raiseAt: 0, until: 0, replan: 0, stuck: 0, fleeUntil: 0, nookIndex: p.id * 3 }
+    b = { route: [], goal: null, aim: null, raiseAt: 0, until: 0, replan: 0, stuck: 0, fleeUntil: 0, nookIndex: p.id * 3, restUntil: 0, seenFitted: p.fitted, seenCenter: p.hasCenter }
     shardBrains.set(p, b)
   }
   const inp: Input = { yaw: p.yaw, forward: 0, strafe: 0, sprint: false, raise: false, use: false, useHeld: false }
@@ -804,6 +823,13 @@ export function shardBot(p: Person, players: Person[], r: ShardRoundState, tick:
     b.fleeUntil = tick + 26
     b.aim = null
   }
+
+  // Start a pause whenever this bot fits a piece.
+  if (p.hasCenter && !b.seenCenter) b.restUntil = tick + restTicks(p, 'center')
+  else if (p.fitted > b.seenFitted) b.restUntil = tick + restTicks(p, p.fitted >= SHARD_SLOTS ? 'whole' : 'outer')
+  b.seenFitted = p.fitted
+  b.seenCenter = p.hasCenter
+  const resting = tick < b.restUntil && tick >= b.fleeUntil && p.carrying === 0
 
   // ACT 1: Empty frame -> grab a distinct starter center shard & fit it immediately (5–10s opening)!
   if (!p.hasCenter) {
@@ -834,6 +860,8 @@ export function shardBot(p: Person, players: Person[], r: ShardRoundState, tick:
     return followRoute(p, b, inp, true, tick)
   }
 
+  if (resting) return restInput(p, players, r, b, inp, tick)
+
   // ACT 3: Whole mirror (3/3) -> head to the Ballroom skylight and light it!
   if (p.fitted >= SHARD_SLOTS && p.carrying === 0) {
     const closeThreat = tick < b.fleeUntil
@@ -851,7 +879,7 @@ export function shardBot(p: Person, players: Person[], r: ShardRoundState, tick:
       b.replan = tick + 18
       b.stuck = 0
     }
-    return followRoute(p, b, inp, true, tick)
+    return followRoute(p, b, inp, closeThreat, tick)
   }
 
   // ACT 2: Carrying an outer shard -> fit when clear or sprint to a fitting nook.
@@ -874,7 +902,7 @@ export function shardBot(p: Person, players: Person[], r: ShardRoundState, tick:
       b.stuck = 0
       b.nookIndex++
     }
-    return followRoute(p, b, inp, true, tick)
+    return followRoute(p, b, inp, shouldFlee, tick)
   }
 
   // Free-handed equipped guest: grab any outer shard within range immediately!
@@ -924,7 +952,7 @@ export function shardBot(p: Person, players: Person[], r: ShardRoundState, tick:
       b.replan = tick + 20
       b.stuck = 0
     }
-    return followRoute(p, b, inp, true, tick)
+    return followRoute(p, b, inp, showdownLeader.light > 0, tick)
   }
 
   // Race for best available outer shard (pedestal or floor drop, downstairs or newly-lit upstairs).
@@ -951,7 +979,34 @@ export function shardBot(p: Person, players: Person[], r: ShardRoundState, tick:
     b.stuck = 0
   }
 
-  return followRoute(p, b, inp, true, tick)
+  return followRoute(p, b, inp, tick < b.fleeUntil, tick)
+}
+
+// A resting bot stands and looks around, and still takes a portrait if one is offered.
+function restInput(p: Person, players: Person[], r: ShardRoundState, b: ShardBrain, inp: Input, tick: number): Input {
+  if (!b.aim && (tick + p.id) % 4 === 0) {
+    const target = seekShardTarget(p, players, r, tick)
+    if (target) {
+      b.aim = target
+      b.raiseAt = tick + 6 + (p.id % 5)
+      b.until = b.raiseAt + 24
+    }
+  }
+  if (b.aim) {
+    const q = players.find(o => o.id === b.aim!.target)
+    const pt = q && q.hasCenter && !q.immune && !q.safe
+      ? (b.aim.via < 0 ? (visible(p, q) ? q : null) : contact(p, q, b.aim.via))
+      : null
+    if (pt && tick < b.until) {
+      inp.yaw += Math.max(-0.12, Math.min(0.12, look(p, pt)))
+      inp.raise = tick >= b.raiseAt
+      return inp
+    }
+    b.aim = null
+  }
+  inp.yaw += Math.sin((tick + p.id * 29) / 40) * 0.025
+  b.route = []
+  return inp
 }
 
 function followRoute(p: Person, b: ShardBrain, inp: Input, sprint: boolean, tick: number): Input {

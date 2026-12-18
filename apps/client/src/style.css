@@ -9,6 +9,11 @@ button{cursor:pointer;border:none;background:none;outline-offset:4px;touch-actio
 button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #a6ffff}
 button:disabled{cursor:default;opacity:.55}button svg{width:1.4em;height:1.4em;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linejoin:round;stroke-linecap:round}
 #title{isolation:isolate;display:flex;align-items:center;background-position:64% 47%;background-size:cover}
+#titleLoop{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:30% 50%;z-index:-1;opacity:0;transition:opacity .9s ease;pointer-events:none}
+#titleLoop.on{opacity:1}
+#title.video:before{background:linear-gradient(90deg,#001417f0,#001417c4 27%,#00141760 42%,transparent 56%),linear-gradient(0deg,#00131490,transparent 22%)}
+.reduced #titleLoop{display:none}
+@media(prefers-reduced-motion:reduce){#titleLoop{display:none}}
 #title:before,.edge{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,#00141785,#02141836 34%,transparent 48%),linear-gradient(0deg,#00131480,transparent 20%)}
 .edge{background:none;box-shadow:0 0 12vh #020c1059 inset}
 .intro{position:relative;text-align:center;width:calc(40*var(--unit));margin-left:max(0px,calc(50vw - 50 * var(--unit)));font-size:var(--unit);display:flex;flex-direction:column;align-items:center}
@@ -51,6 +56,7 @@ p{line-height:1.35;margin:.65em auto}
 dialog button{display:block;width:100%;padding:.67em .8em;margin:.55em auto 0;background:#173e3e;border:1px solid #e3bc73a6;font:700 .94em 'Cinzel',serif;color:#ffdfad}
 dialog button.primary{background:linear-gradient(120deg,#efc87e,#ffe9b3,#e3b46c);color:#19180d}
 dialog button:hover{filter:brightness(1.22)}
+dialog p.pitch{margin:.2em 0 .6em;font-style:italic;font-size:.9em;color:#f0d6a2}
 dialog button.quiet{background:none;border:none;font:500 1em 'Alegreya Sans',sans-serif}
 dialog label,.two{display:flex;align-items:center;justify-content:space-between;gap:.5em;border-block-start:1px solid #c09a6038;padding:.6em 0}
 dialog select,input{padding:.28em .6em;border:1px solid #e3bc7366;background:#082126;accent-color:var(--a)}
@@ -92,6 +98,7 @@ kbd{display:inline-block;border:1px solid #dfc28a70;color:#fff6df;line-height:1.
 @media(max-aspect-ratio:4/5){
  #title{background-position:65% top;background-size:auto 54%;background-repeat:no-repeat;align-items:end}
  #title:before{background:linear-gradient(transparent 29%,#071819 54%)}
+ #titleLoop{height:54%;object-position:62% 50%} #title.video:before{background:linear-gradient(transparent 29%,#071819 54%)}
  .intro{font-size:min(2.5vw,1.46vh);width:100%;padding-bottom:4.8em}
  .flourish,.rule{display:none}.tag{font-size:1.75em;margin-bottom:.7em}.actions{width:29em}.choice,.link{font-size:1.5em}
  #tools{left:auto;right:3vw;bottom:2vh}

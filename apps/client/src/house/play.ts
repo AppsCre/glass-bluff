@@ -2,11 +2,13 @@ import {preference,cameo} from '../cast/pear'
 import {catalogue,labels,look as finish,recipe,houseLook} from '../../../../packages/manor/recipe'
 import './style.css'
 import {View} from './view'
+import {setWinnerPlate} from './curios'
+import {showGuest,hideGuest} from './showcase'
 import {ManorLink,clearSavedSession,savedSession,type HouseState} from '../online/manor'
 import type {Sound} from '../audio'
 import {ManorAudioDirector} from '../manor-audio'
 import {getOpenGameHandle,getOpenGameInviteCode,isHostPaused,onHostPause,onOpenGameHandle} from '../opengame'
-import {advance,newRound,newShardRound,resetShardMatch,standings,validateName,DURATION,INTERMISSION,NAME_MAX,type Result} from '../../../../packages/manor/round'
+import {advance,newRound,newShardRound,resetShardMatch,soleWinner,standings,validateName,DURATION,INTERMISSION,NAME_MAX,type Result} from '../../../../packages/manor/round'
 import {sofas,drawers,interaction,contact,clear,FADE,make,SHARD_SLOTS,HOLD,HZ,type Input,type Person,type Catch} from '../../../../packages/manor/sim'
 import {visit} from '../../../../packages/manor/tour'
 import {roomId,rooms,mirrors,stairs,walls,pieces,fittings,center,HEIGHT} from '../../../../packages/manor/plan'
@@ -27,7 +29,10 @@ function onCarpet(p:Person){
  return dx<4.2&&dz<3.6
 }
 const names='Lark Fox Marlow Iris Thistle Juniper Violet Sable Merle Orson Sage Pearl Jade Kit Hazel Olive Rose Finch Goldie Noir Sylvie Onyx Ren Briar Pip Echo Pepper Moss Ivory Wren Amber Sol'.split(' ')
-const standalone=location.protocol==='file:'||document.documentElement.hasAttribute('data-offline')
+// OpenGame hosts static files only. Online play needs our room server at VITE_MANOR_WS_URL;
+// without one, the OpenGame build is offline-only and shows no online menus.
+const roomServerMissing=location.hostname.endsWith('opengame.gg')&&!(import.meta as unknown as {env?:Record<string,string>}).env?.VITE_MANOR_WS_URL
+const standalone=location.protocol==='file:'||document.documentElement.hasAttribute('data-offline')||roomServerMissing
 const button=(id:string,label:string,style='')=>'<button type="button" class="'+style+'" data-house="'+id+'">'+label+'</button>'
 const $=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id)! as T
 const back=button('close','Back','quiet')
@@ -42,8 +47,8 @@ function formatClock(ticks:number){
  return Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0')
 }
 function inviteLabel(kind:ManorLink['linkKind']){
- if(kind==='opengame')return 'OpenGame invite link'
- if(kind==='lan')return 'Local / LAN invite link'
+ if(kind==='opengame')return 'Invite link'
+ if(kind==='lan')return 'Invite link'
  return 'House code'
 }
 function copyText(text:string,btn:HTMLButtonElement,input?:HTMLInputElement|null){
@@ -97,26 +102,26 @@ export function installHouse(sound:Sound,opts:Options,apply:()=>void,legacy:()=>
     '<div id="houseTools"><button data-house="pause" id="housePause" class="tool" aria-label="Pause and controls">Ⅱ</button></div>' +
     '<div id="bead"></div><div id="dangerArc" hidden></div><div id="shardCompass" hidden><i></i></div><div id="fitBar" hidden><small id="fitLabel">FITTING SHARD</small><div><i></i></div></div><div id="scorePop"></div><div id="mark" hidden><div id="ret"></div><span id="aimlabel"></span></div>' +
     '<div id="statusBar"><div id="notices" role="status"></div><div id="warning"></div><div id="instruction"></div></div>' +
-    '<div id="floorplan" hidden><div id="fpTitle"></div><canvas width="840" height="735" id="fp"></canvas><div id="fpLegend">◆ You &nbsp; · &nbsp; Turquoise mirrors &nbsp; · &nbsp; Gold stairs &amp; watches &nbsp; · &nbsp; M to close</div></div>' +
+    '<div id="floorplan" hidden><div id="fpTitle"></div><canvas width="840" height="735" id="fp"></canvas><div id="fpLegend">◆ You &nbsp; · &nbsp; Turquoise mirrors &nbsp; · &nbsp; Gold stairs &amp; watches &nbsp; · &nbsp; M close</div></div>' +
   '<div id="ranking" hidden></div><div id="arrival" hidden></div>'+
   '<div id="roundClock" hidden></div>'+
   '<div id="fadeDial" hidden><div id="enamel"><img id="likeness" alt="Your reflection"></div><span id="charge">30</span><svg viewBox="0 0 100 100"><path d="M17 10L28 34 21 42 42 60 20 82M28 34L43 28 46 21M42 60L36 78 48 96M82 12L75 34 64 38 69 57 57 70 72 88M69 57L92 50"/></svg></div>'+
   '<div id="prompt" hidden></div>'+
   '<div id="holdBanner" hidden role="status"></div>'+
-  '<section id="countdownOverlay" hidden aria-live="assertive"><div class="countdown-card"><small id="countdownRound"></small><div id="countdownNum">3</div><p>Hold their reflection · Round starting</p></div></section>'+
-  '<section id="pauseOverlay" hidden><div class="overlay-card"><small id="pauseEyebrow"></small><h2>Paused by host</h2><p id="pauseSub"></p><p id="pauseNotice" class="notice-line" role="status"></p><div id="pauseHostActions" class="action-row"></div><div class="action-row secondary-row"><button type="button" data-house="pause">Settings &amp; controls</button><button type="button" data-house="quit" class="danger-quiet">Leave house</button></div></div></section>'+
+  '<section id="countdownOverlay" hidden aria-live="assertive"><div class="countdown-card"><small id="countdownRound"></small><div id="countdownNum">3</div><p>Get ready</p></div></section>'+
+  '<section id="pauseOverlay" hidden><div class="overlay-card"><small id="pauseEyebrow"></small><h2>Paused by host</h2><p id="pauseSub"></p><p id="pauseNotice" class="notice-line" role="status"></p><div id="pauseHostActions" class="action-row"></div><div class="action-row secondary-row"><button type="button" data-house="pause">Settings</button><button type="button" data-house="quit" class="danger-quiet">Leave house</button></div></div></section>'+
   '<section id="houseOverlay" hidden><div class="overlay-card lobby-card">'+
    '<small id="lobbyEyebrow"></small><h2 id="lobbyHeading"></h2>'+
    '<p id="lobbyMeta" class="meta-line"></p>'+
    '<p id="lobbyWaitStatus" class="wait-banner" hidden></p>'+
    '<p id="lobbyNotice" class="notice-line" role="status"></p>'+
-   '<div class="roster-section"><div class="roster-head"><span>Roster</span><span id="rosterCount"></span></div><ul id="rosterList" class="roster-list"></ul></div>'+
+   '<div class="roster-section guest-book"><div class="roster-head"><span>Guest book</span><span id="rosterCount"></span></div><ul id="rosterList" class="roster-list"></ul></div>'+
    '<div class="invite-box"><small id="lobbyInviteLabel"></small><div class="invite-row"><input id="lobbyInviteInput" aria-label="House invitation" readonly><button type="button" data-house="copy-lobby">Copy invite</button></div></div>'+
    '<div id="lobbyPrimaryActions" class="action-row"></div>'+
    '<div class="action-row secondary-row"><button type="button" data-house="pause">Settings</button><button type="button" data-house="quit" class="danger-quiet">Leave house</button></div>'+
   '</div></section>'+
   '<section id="results" hidden><div class="results-card">'+
-   '<small id="resultHeading"></small><div id="winMirror" hidden>'+winningMirrorSvg+'</div><h2 id="victor"></h2><p id="resultSub" class="result-sub"></p>'+
+   '<small id="resultHeading"></small><div id="winMirror" hidden>'+winningMirrorSvg+'</div><h2 id="victor"></h2><p id="resultSub" class="result-sub"></p><p id="resultSpoil" class="result-sub" hidden></p>'+
    '<div class="board-wrap" tabindex="0" role="region" aria-labelledby="resultHeading"><table class="board-table"><thead><tr><th scope="col">Place</th><th scope="col">Player</th><th scope="col">Points</th><th scope="col">Direct</th><th scope="col">Wall</th><th scope="col">Framed</th><th scope="col">Fades</th></tr></thead><tbody id="boardBody"></tbody></table></div>'+
    '<div id="soloNext"><button id="rematchBtn" data-house="rematch" hidden>Rematch now</button><div id="nextBar"><i></i></div><b id="nextRound"></b></div>'+
    '<div id="privateResultFooter" hidden>'+
@@ -140,7 +145,8 @@ export function installHouse(sound:Sound,opts:Options,apply:()=>void,legacy:()=>
  let agents:Person[]=[],me=1,yaw=0,latched=false,mouse=false,drag=false,danger=false
  let tLast=0,bank=0,foot=0,portraitTimer=0,started=0,lastRaise=false,netStatus='',mapOpen=false
  let message='',stamp='',netReady=false,arrival=false,sensitivity=1
- let round=newRound(),use=false,jumpBuffer=0,lastRound=0,lastFade=0,previousTime=FADE,wasSeated=false,lastDrawer=0,resultsKey='',prevVy=0,wasBounced=false,lastRoomShown='',lastUrgentSec=0
+ const nearGuests=new Map<number,number>();let clinkAt=0,localWinner='',bowStill=0,bowArmed=true,bookHouse='',bookSeen=new Set<number>(),bookNewest=0,bookAt=0
+let round=newRound(),use=false,jumpBuffer=0,lastRound=0,lastFade=0,previousTime=FADE,wasSeated=false,lastDrawer=0,resultsKey='',prevVy=0,wasBounced=false,lastRoomShown='',lastUrgentSec=0
  let viewResults=true,lastPhase='',lastNoticeSeq=0,lastWarnSeq=0,lobbyStamp='',pauseStamp='',resultFooterStamp=''
  let pendingInviteCode='',pendingNameDraft='',pendingFill=true,startPending=false
  const feedItems:{text:string,bank:boolean,until:number}[]=[]
@@ -200,9 +206,11 @@ export function installHouse(sound:Sound,opts:Options,apply:()=>void,legacy:()=>
   reset();panelMode=id;release()
   panel.innerHTML='<small>◆ &nbsp; Bellweather Manor &nbsp; ◆</small><h2 id="houseHeading">'+heading+'</h2>'+body
   if(!panel.open)panel.showModal()
+  if(panel.querySelector('#tailor'))showGuest(panel,preference());else hideGuest()
   panel.scrollTop=0
  }
  function dismiss(){
+  hideGuest()
   if(panel.open)panel.close()
   panelMode=''
   if(inPlayableRound()){canvas.focus();lock()}
@@ -218,8 +226,8 @@ export function installHouse(sound:Sound,opts:Options,apply:()=>void,legacy:()=>
  }
  function confirmEnd(){
   if(!link||!link.isHost)return
-  modal('confirm-end','End soirée early?',
-   '<p>This ends round '+round.number+' for everyone in House '+esc(link.code)+', preserves all earned stats, and records no official winner. Everyone stays together in the house.</p>'+
+  modal('confirm-end','End this round?',
+   '<p>No one wins it. Everyone stays in the house.</p>'+
    '<div class="confirm-row"><button type="button" data-house="close" autofocus>Cancel</button><button type="button" data-house="host-end-confirm" class="danger-btn">End round early</button></div>')
   panel.querySelector<HTMLButtonElement>('[autofocus]')?.focus()
  }
@@ -235,19 +243,19 @@ export function installHouse(sound:Sound,opts:Options,apply:()=>void,legacy:()=>
   const host=!!link?.isHost
   const activePhase=round.phase==='playing'||round.phase==='paused'||round.phase==='countdown'
   const hostSection=online&&host&&activePhase?
-   '<div class="host-box"><small>Host controls · affects everyone</small>'+
-    (round.phase==='playing'?button('host-pause','Pause round for everyone','primary'):
-     round.phase==='paused'?button('host-resume','Resume round for everyone','primary'):'')+
+   '<div class="host-box"><small>Host</small>'+
+    (round.phase==='playing'?button('host-pause','Pause for everyone','primary'):
+     round.phase==='paused'?button('host-resume','Resume for everyone','primary'):'')+
     button('host-end','End round early','danger-outline')+
    '</div>':''
-  modal('pause',online?'Menu & settings':'Paused',
-   (online?'<p>Opening this menu does not pause the house.</p>'+
+  modal('pause',online?'Menu':'Paused',
+   (online?'<p>The game keeps going while this is open.</p>'+
     '<div class="invite-box compact"><small>'+esc(inviteLabel(link!.linkKind))+'</small><div class="invite-row"><input id="houseURL" aria-label="Invitation" readonly>'+button('copy','Copy invite')+'</div></div>':'')+
    hostSection+
-   '<p><b>WASD</b> move · <b>Shift</b> run · Mouse or <b>← →</b> turn<br>Wheel zooms · V camera · <b>M</b> map · Hold <b>Tab</b> for standings</p>'+
+   '<p><b>WASD</b> move · <b>Shift</b> run · Mouse or <b>← →</b> turn<br>Wheel zoom · <b>V</b> camera · <b>M</b> map · Hold <b>Tab</b> for standings</p>'+
       (touring() ? '<label>Visit a room<select id="visit">' + rooms.map((v, i) => '<option value="' + i + '" ' + (roomId(pos!.x, pos!.y, pos!.z) === i ? 'selected' : '') + '>' + v + '</option>').join('') + '</select></label>' + button('visit', 'Visit selected room') :
-        shard ? '<p><b>Shard Race</b>: Start your mirror with a starter center (<b>E</b> / hold <b>E</b>), fit 3 outer shards, then light your whole mirror in the upstairs <b>Ballroom</b>. Frame rivals (<b>Space</b> / click) to interrupt or knock glass loose' + (round.shard?.damageRule === 'wall-breaks-fitted' ? '; wall-mirror catches knock fitted outer glass free.' : '.') + '</p>' :
-   '<p>Most points in 3 minutes wins. Stop and hold click or <b>Space</b> for 0.6s. Direct +1, mirror +3. Catch someone within 30s or fade, lose up to 2 points and respawn. Mirror catches restore 40s. <b>E</b> use · <b>J</b> jump.</p>')+
+        shard ? '<p><b>E</b> picks up glass. Stand still and hold <b>E</b> to fit it. Fit three pieces, then hold <b>E</b> in the Ballroom light upstairs to win.<br>Stand still and hold <b>Space</b> on a rival to knock their glass loose.</p>' :
+   '<p>Most points in 3 minutes wins. Stand still and hold <b>Space</b> on a rival: +1, or +3 through a wall mirror. Catch someone every 30 seconds or you fade and lose 2 points. <b>E</b> use · <b>J</b> jump.</p>')+
       devBlock +
    '<label>Camera speed<input id="speed" type="range" min=".3" max="2" step=".1" value="'+sensitivity+'"></label>'+
    '<label>Effects<input id="houseSfx" type="range" min="0" max="100" value="'+opts.volume+'"></label>'+
@@ -266,17 +274,17 @@ export function installHouse(sound:Sound,opts:Options,apply:()=>void,legacy:()=>
   const locked=code.trim().toUpperCase()
   pendingInviteCode=locked
   const initialName=pendingNameDraft||savedName()||getOpenGameHandle()
-  modal('party',locked?'Join House '+esc(locked):'Private house',
+  modal('party',locked?'Join house '+esc(locked):'Play together',
    '<form id="partyForm" novalidate>'+
-    '<p>Up to 32 guests. Your name is visible in the house. The server receives your IP address.</p>'+
+    '<p>Up to 32 players. Others see your name. The server sees your IP address.</p>'+
     tailor()+
-    (locked?'':'<label>Host mode<select id="partyMode"><option value="shard-race" '+(partyMode==='shard-race'?'selected':'')+'>Shard Race</option><option value="soiree" '+(partyMode==='soiree'?'selected':'')+'>Points Soirée</option></select></label>')+
-    (locked?'<div class="invite-pill">Invitation preserved for House <b>'+esc(locked)+'</b></div>':'')+
-    '<div class="field-block"><label for="username">Display name (required)</label><input id="username" name="username" placeholder="Enter a nickname" maxlength="'+NAME_MAX+'" autocomplete="nickname" required aria-invalid="false" data-error="nameError"><div id="nameError" class="field-error" role="alert"></div></div>'+
+    (locked?'':'<label>Game<select id="partyMode"><option value="shard-race" '+(partyMode==='shard-race'?'selected':'')+'>Shard Race</option><option value="soiree" '+(partyMode==='soiree'?'selected':'')+'>Points Soirée</option></select></label>')+
+    (locked?'<div class="invite-pill">House <b>'+esc(locked)+'</b></div>':'')+
+    '<div class="field-block"><label for="username">Your name</label><input id="username" name="username" placeholder="Name" maxlength="'+NAME_MAX+'" autocomplete="nickname" required aria-invalid="false" data-error="nameError"><div id="nameError" class="field-error" role="alert"></div></div>'+
     (locked?'<input id="roomcode" type="hidden" value="'+esc(locked)+'">':
      '<div class="field-block"><label for="roomcode">House code</label><input id="roomcode" name="roomcode" placeholder="Leave blank to host" maxlength="6" autocomplete="off" aria-invalid="false" data-error="codeError"><div id="codeError" class="field-error" role="alert"></div></div>'+
-     '<label id="fillRow">Add bots (4 in Race, 12 in Points)<input id="fillSeats" type="checkbox" '+(pendingFill?'checked':'')+'></label>')+
-    '<button type="submit" class="primary" data-house="connect">'+(locked?'Confirm name & join house':'Create or join house')+'</button>'+
+     '<label id="fillRow">Fill empty seats with bots<input id="fillSeats" type="checkbox" '+(pendingFill?'checked':'')+'></label>')+
+    '<button type="submit" class="primary" data-house="connect">'+(locked?'Join':'Host or join')+'</button>'+
     back+
    '</form>')
   const nameEl=$<HTMLInputElement>('username')
@@ -364,10 +372,10 @@ export function installHouse(sound:Sound,opts:Options,apply:()=>void,legacy:()=>
   function shardMenu() {
     sound.setMusicMood('lobby')
     modal('shards', 'Shard Race',
-      '<p>Start your mirror, fight for three outer shards as the house opens, and light your whole mirror in the upstairs Ballroom.</p>' +
-      tailor()+button('shards4', 'Play Shard Race  ·  4 Guests', 'primary') +
-      button('shards2', 'Play Shard Race  ·  1v1 Duel') +
-      (standalone ? '' : button('shardsOnline', 'Host or Join Online')) +
+      (standalone ? '' : '<p class="pitch">Best with friends.</p>') +
+      tailor()+button('shards4', 'Race 3 bots', 'primary') +
+      button('shards2', 'Duel 1 bot') +
+      (standalone ? '' : button('shardsOnline', 'Play with friends')) +
       back)
   }
  function start(count:number,code='',playerName='',fill=false,resumeToken='',mode:GameMode='soiree'){
@@ -390,6 +398,7 @@ export function installHouse(sound:Sound,opts:Options,apply:()=>void,legacy:()=>
   holder.hidden=false;$('title').hidden=true;canvas.focus()
   if(count)lock()
   arrival=true;$('arrival').hidden=false;$('arrival').textContent=count?'Entering Bellweather Manor…':'Connecting to house…'
+  if(!count)window.setTimeout(()=>{if(arrival&&active&&link&&link.status!=='live')$('arrival').textContent='Waking the server… this can take up to a minute.'},4000)
   $('notices').textContent=$('warning').textContent=$('place').textContent=$('portraitCount').textContent=$('rankPill').textContent=$('crowd').textContent=$('instruction').textContent=''
   $('mark').hidden=true
   requestAnimationFrame(()=>requestAnimationFrame(()=>{
@@ -400,7 +409,7 @@ export function installHouse(sound:Sound,opts:Options,apply:()=>void,legacy:()=>
     for(const a of view.actors.values())a.placed=false
     if(!count)link=new ManorLink(playerName,code,fill,settings,resumeToken)
     tLast=started=performance.now();frame(tLast)
-   }catch(e){console.error(e);modal('error','Unable to enter','<p>Check WebGL 2 and hardware acceleration, then try again.</p>'+button('quit','Return'))}
+   }catch(e){console.error(e);modal('error','Can’t start the game','<p>Turn on hardware acceleration in your browser, then reload.</p>'+button('quit','Return'))}
   }))
  }
  document.addEventListener('click',e=>{
@@ -420,7 +429,7 @@ export function installHouse(sound:Sound,opts:Options,apply:()=>void,legacy:()=>
       }
     }
   if(a==='enter')start(12)
-  if(a==='modes')modal('more','More ways to play',tailor()+'<p>Choose a guest for Shard Race and Points Soirée. Explore without rivals, try a full crowd, or visit the original overhead duel.</p>'+button('empty','Explore alone','primary')+button('crowded','Play with 31 bots')+button('classic','The Silver Salon')+back)
+  if(a==='modes')modal('more','More ways to play',tailor()+button('empty','Explore alone','primary')+button('crowded','Full house · 31 bots')+button('classic','The Silver Salon')+back)
   if(a==='classic'){dismiss();legacy()}
   if(a==='empty')start(1)
   if(a==='crowded')start(32)
@@ -492,7 +501,7 @@ export function installHouse(sound:Sound,opts:Options,apply:()=>void,legacy:()=>
       shardUpstairsEnabled = el.checked
       if (round.shard) round.shard.upstairsEnabled = shardUpstairsEnabled
     }
-  if(el.id==='tailor')try{localStorage.setItem('manor.look',finish(el.value))}catch{}
+  if(el.id==='tailor'){try{localStorage.setItem('manor.look',finish(el.value))}catch{};showGuest(panel,finish(el.value))}
   if(el.id==='partyMode')partyMode=el.value==='shard-race'?'shard-race':'soiree'
   if(el.id==='gently')opts.reduced=el.checked
   if(el.id==='quietly')opts.mute=el.checked
@@ -547,12 +556,21 @@ export function installHouse(sound:Sound,opts:Options,apply:()=>void,legacy:()=>
   keys.add(e.code)
  })
  window.addEventListener('keyup',e=>{keys.delete(e.code)})
+ // A barely-there tick as the pointer moves onto something you can press on the title or in a menu.
+ let hovered:Element|null=null,hoverAt=0
+ document.addEventListener('pointerover',e=>{
+  const t=(e.target as Element).closest?.('button,select,input,label')
+  if(!t||t===hovered||!t.closest('#title,dialog'))return
+  hovered=t
+  if(performance.now()-hoverAt>70){hoverAt=performance.now();sound.playFoley('hover')}
+ })
+ document.addEventListener('pointerout',e=>{if(!(e.relatedTarget as Element|null)?.closest?.('button,select,input,label'))hovered=null})
  window.addEventListener('blur',reset)
  window.addEventListener('resize',()=>{if(active)view?.resize()})
  document.addEventListener('visibilitychange',()=>{if(document.hidden&&active){reset();if(!link)pause()}})
  onHostPause(paused=>{if(paused&&active){reset();if(!link)pause()}})
  canvas.addEventListener('webglcontextlost',e=>{
-  e.preventDefault();modal('error','Graphics interrupted','<p>Wait for the graphics device to recover or reload this page.</p>'+button('quit','Return'))
+  e.preventDefault();modal('error','Graphics stopped','<p>Reload the page to continue.</p>'+button('quit','Return'))
  })
  if(standalone){
   const b=document.querySelector<HTMLButtonElement>('[data-house=party]')!
@@ -604,7 +622,7 @@ export function installHouse(sound:Sound,opts:Options,apply:()=>void,legacy:()=>
             if (stole) popScore('STOLEN SHARD', true)
           }
         } else if (who && ev.shardKind === 'outer') {
-          if (ev.fromGround) pushFeed(who.name + ' grabbed a dropped shard', false)
+          if (ev.fromGround) pushFeed(who.name + ' grabbed dropped glass', false)
         }
       } else if (ev.kind === 'fit_start') {
         if (ev.who === me) sound.playShard('fit_start', 0, 1)
@@ -632,33 +650,33 @@ export function installHouse(sound:Sound,opts:Options,apply:()=>void,legacy:()=>
             // distinct from both Ballroom lighting and Ballroom win.
             sound.playShard('mirror_whole', 0, ev.who === me ? 1 : 0.55)
             if (ev.who === me) {
-              announce('Mirror whole (3/3)!  ·  Light it in the upstairs Ballroom!', 3.6)
+              announce('Mirror complete  ·  Light it in the Ballroom upstairs', 3.6)
               popScore('TO THE BALLROOM', true)
             } else if (who) {
-              announce(who.name + ' has a whole mirror  ·  Stop them in the Ballroom!', 3.6)
-              pushFeed(who.name + ' has a whole mirror — Ballroom!', true)
+              announce(who.name + ' has a full mirror  ·  Stop them in the Ballroom', 3.6)
+              pushFeed(who.name + ' has a full mirror', true)
             }
           } else if (ev.who === me) {
             // Ordinary outer fit (1/3 or 2/3): personal seat click only.
             sound.playShard('fit_done', 0, 1)
-            announce('Outer shard fitted (' + ev.fitted + '/3)', 2.1)
+            announce('Piece fitted  ·  ' + ev.fitted + '/3', 2.1)
             popScore('FITTED  ' + ev.fitted + '/3', false)
           } else if (who) {
-            pushFeed(who.name + ' fitted outer shard (' + ev.fitted + '/3)', false)
+            pushFeed(who.name + ' fitted a piece  ·  ' + ev.fitted + '/3', false)
           }
         }
       } else if (ev.kind === 'upstairs_open') {
         sound.playShard('upstairs', 0, 1)
-        announce('Upstairs lights are on  ·  Moon Gallery · Reading Room · Rose Suite', 3.6)
-        pushFeed('Upstairs lights are on', true)
+        announce('Upstairs is open', 3.6)
+        pushFeed('Upstairs is open', true)
       } else if (ev.kind === 'light_start') {
         const who = agents.find(a => a.id === ev.who)
         sound.playShard('light_start', 0, 1)
         if (ev.who === me) {
-          announce('Lighting your mirror in the Ballroom…', 2.0)
+          announce('Lighting your mirror…', 2.0)
         } else if (who) {
-          announce(who.name + ' is lighting the mirror in the Ballroom!', 3.0)
-          pushFeed(who.name + ' lighting mirror in Ballroom!', true)
+          announce(who.name + ' is lighting their mirror  ·  Ballroom', 3.0)
+          pushFeed(who.name + ' is lighting in the Ballroom', true)
         }
       } else if (ev.kind === 'light_cancel') {
         if (ev.who === me) sound.stopShardChannel()
@@ -667,9 +685,9 @@ export function installHouse(sound:Sound,opts:Options,apply:()=>void,legacy:()=>
           sound.playShard('light_interrupt', 0, ev.who === me ? 1 : 0.45)
           const who = agents.find(a => a.id === ev.who)
           if (ev.who === me) {
-            announce('Ballroom lighting interrupted!', 2.4)
+            announce('Interrupted', 2.4)
           } else if (who) {
-            pushFeed(who.name + ' interrupted in the Ballroom!', true)
+            pushFeed(who.name + ' was stopped in the Ballroom', true)
           }
         } else if (ev.who === me) {
           sound.playShard('fit_cancel', 0, 1)
@@ -684,9 +702,9 @@ export function installHouse(sound:Sound,opts:Options,apply:()=>void,legacy:()=>
         if (ev.victim === me || ev.by === me) {
           sound.playShard(ev.fromFitted ? 'break' : 'drop', 0, 1)
           if (ev.victim === me) {
-            announce(ev.fromFitted ? 'Fitted shard knocked loose!' : 'Dropped shard!', 2.4)
+            announce(ev.fromFitted ? 'A piece broke off your mirror' : 'You dropped your glass', 2.4)
           } else if (victim) {
-            announce(ev.fromFitted ? 'Broke fitted glass off ' + victim.name + '!' : 'Knocked shard from ' + victim.name + '!', 2.4)
+            announce(ev.fromFitted ? 'You broke a piece off ' + victim.name : 'You knocked ' + victim.name + '’s glass loose', 2.4)
             popScore(ev.fromFitted ? 'SHARD BROKEN' : 'SHARD DROPPED', ev.fromFitted)
           }
         } else {
@@ -722,6 +740,10 @@ export function installHouse(sound:Sound,opts:Options,apply:()=>void,legacy:()=>
   $('victor').textContent=victorText
   $('resultSub').textContent=subText
   const race=isShardMode()
+  const spoilId=round.shard?.spoilerId||0
+  const spoiler=round.endReason!=='completed'||!race?'':link?link.spoiler:spoilId?board.find(r=>r.id===spoilId)?.name||'':''
+  $('resultSpoil').textContent=spoiler?spoiler+' spoiled the lighting.':''
+  $('resultSpoil').hidden=!spoiler
   $('winMirror').hidden=!(race&&round.shard?.endReason==='complete'&&round.endReason==='completed')
   $('rematchBtn').hidden=!race||!!link
   const heads=document.querySelectorAll<HTMLElement>('.board-table thead th')
@@ -761,42 +783,43 @@ export function installHouse(sound:Sound,opts:Options,apply:()=>void,legacy:()=>
 
  function buildResultsSummary(board:Result[]){
   const reason=round.endReason||'completed'
+  if(!link&&reason==='completed')localWinner=soleWinner(board,round.mode,round.shard?.winnerId,round.shard?.draw)||localWinner
   if(round.shard){
    const sr=round.shard,winner=board.find(a=>a.id===sr.winnerId)
    const done=sr.endReason==='complete',official=reason==='completed'
-   const heading='SHARD RACE '+round.number+'  ◆  '+(!official?'ROUND ENDED':done?'BALLROOM VICTORY':'TIME EXPIRED')
+   const heading='SHARD RACE '+round.number+'  ◆  '+(!official?'ENDED':done?'MIRROR LIT':'TIME')
    const victorText=!official?(reason==='early'?'Ended by host':'Not enough players'):sr.draw||!winner?'Draw':(winner.id===me?'You':winner.name)+(done?' lit the mirror':winner.id===me?' win':' wins')
-   const subText=!official?'No official winner':done?'The winning mirror is complete.':'Most fitted outer shards wins.'
+   const subText=!official?'No winner':done?'':'Most pieces fitted wins.'
    return {heading,victorText,subText}
   }
-  const heading=reason==='early'?'SOIRÉE '+round.number+'   ◆   ENDED EARLY BY HOST':
+  const heading=reason==='early'?'SOIRÉE '+round.number+'   ◆   ENDED BY HOST':
    reason==='not_enough_players'?'SOIRÉE '+round.number+'   ◆   NOT ENOUGH PLAYERS':
-   'SOIRÉE '+round.number+'   ◆   FINAL STANDINGS'
+   'SOIRÉE '+round.number+'   ◆   RESULTS'
   const mineIdx=board.findIndex(a=>a.id===me&&!a.bot)
   const myRow=mineIdx>=0?board[mineIdx]:null
   let victorText=''
   let subText=''
   if(reason==='early'){
-   victorText='Ended early by host'
-   subText='No official winner recorded'+(myRow?'  ·  Your standing: '+(myRow.tied?'T-':'')+ordinal(myRow.place)+' ('+myRow.score+' pts)':'')
+   victorText='Ended by host'
+   subText='No winner'
   }else if(reason==='not_enough_players'){
    victorText='Not enough players'
-   subText='Round ended with fewer than 2 active players — no official winner recorded'
+   subText='Fewer than 2 players left. No winner.'
   }else{
    const best=board[0]
    const winners=best&&best.score>0?board.filter(r=>r.place===1):[]
    if(!winners.length){
     victorText='No winner'
    }else if(winners.length>1){
-    victorText=winners.length<=3?'Shared victory · '+winners.map(w=>w.name).join(' & '):'Shared victory ('+winners.length+' tied)'
+    victorText=winners.length<=3?'Tie  ·  '+winners.map(w=>w.name).join(' & '):winners.length+'-way tie'
    }else if(winners[0].id===me&&!winners[0].bot){
     victorText='You won'
    }else{
     victorText=winners[0].name+' wins'
    }
    subText=myRow?
-    'Your place: '+(myRow.tied?'T-':'')+ordinal(myRow.place)+' of '+board.length+'  ·  '+myRow.score+' pts  ·  '+myRow.directs+' direct  ·  '+myRow.banks+' wall  ·  '+myRow.framed+' framed  ·  '+myRow.fades+' fades':
-    'You will join the next round'
+    'You: '+(myRow.tied?'tied ':'')+ordinal(myRow.place)+' of '+board.length+'  ·  '+myRow.score+(myRow.score===1?' point':' points'):
+    'You’ll play next round'
   }
   return {heading,victorText,subText}
  }
@@ -816,27 +839,28 @@ export function installHouse(sound:Sound,opts:Options,apply:()=>void,legacy:()=>
   $('lobbyEyebrow').textContent=(isShardMode()?'SHARD RACE':'POINTS SOIRÉE')+'  ·  '+house.code
   $('lobbyHeading').textContent=waiting?'Waiting for next round':'House '+house.code
   $('lobbyMeta').textContent=
-   connected+' connected '+(connected===1?'human':'humans')+' (cap '+house.capacity+' humans)  ·  '+
-   (house.fill?'Bot fill: On (fills to '+house.botTarget+' total)':'Bot fill: Off (humans only, min 2 to start)')
+   connected+(connected===1?' player':' players')+'  ·  '+(house.fill?'bots fill to '+house.botTarget:'no bots')
   const waitEl=$('lobbyWaitStatus')
   if(waiting){
    waitEl.hidden=false
-   waitEl.textContent=house.phase==='paused'?
-    'Round '+house.number+' is paused by host — you will take a seat when the next round starts.':
-    house.phase==='countdown'?
-    'Round '+house.number+' is starting — you will take a seat on the next round.':
-    'Round '+house.number+' in progress ('+formatClock(round.left)+' remaining) — you will take a seat when the next round starts.'
+   waitEl.textContent=house.phase==='playing'?
+    'Round in progress  ·  '+formatClock(round.left)+' left. You’ll join the next one.':
+    'You’ll join the next round.'
   }else{
    waitEl.hidden=true
    waitEl.textContent=''
   }
   $('lobbyNotice').textContent=house.notice?.text||''
-  $('rosterCount').textContent=connected+' / '+house.capacity+' humans'
+  $('rosterCount').textContent=connected+' / '+house.capacity
   const list=$('rosterList')
   list.replaceChildren()
+  // Guest book: the newest arrival gets a soft wash that fades on its own.
+  if(bookHouse!==house.code){bookHouse=house.code;bookSeen=new Set(house.members.map(m=>m.id));bookNewest=0}
+  for(const m of house.members)if(!bookSeen.has(m.id)){bookSeen.add(m.id);bookNewest=m.id;bookAt=performance.now()}
   for(const m of house.members){
    const li=document.createElement('li')
    if(m.id===me)li.classList.add('is-me')
+   if(m.id===bookNewest&&m.id!==me&&performance.now()-bookAt<12000){li.classList.add('is-new');li.style.animationDelay=-(performance.now()-bookAt)+'ms'}
    if(!m.connected)li.classList.add('is-dc')
    const nm=document.createElement('span')
    nm.className='roster-name'
@@ -847,7 +871,7 @@ export function installHouse(sound:Sound,opts:Options,apply:()=>void,legacy:()=>
    if(m.host)addTag('Host','host')
    if(m.id===me)addTag('You','you')
    if(!m.connected)addTag('Reconnecting…','warn')
-   else if(m.waiting)addTag('Waiting for next round','wait')
+   else if(m.waiting)addTag('Next round','wait')
    else if(m.inRound&&house.phase!=='lobby'&&house.phase!=='results')addTag('Playing','live')
    li.append(nm,tags)
    list.append(li)
@@ -862,26 +886,26 @@ export function installHouse(sound:Sound,opts:Options,apply:()=>void,legacy:()=>
     btn.type='button'
     btn.className='primary'
     btn.dataset.house='host-start'
-    btn.textContent=house.number>0?'Start next round':isShardMode()?'Start Shard Race':'Start soirée'
+    btn.textContent=house.number>0?'Start next round':isShardMode()?'Start race':'Start soirée'
     btn.disabled=!link!.canStart||startPending
     actions.append(btn)
     if(!link!.canStart&&!house.fill){
      const hint=document.createElement('span')
      hint.className='start-hint'
-     hint.textContent='Waiting for at least 2 connected humans to start.'
+     hint.textContent='Needs at least 2 players.'
      actions.append(hint)
     }
    }else{
     const hint=document.createElement('span')
     hint.className='start-hint'
-    hint.textContent='Waiting for '+hostName+' to start'+(house.number>0?' the next round':' the round')+'…'
+    hint.textContent='Waiting for '+hostName+' to start…'
     actions.append(hint)
    }
    if(house.phase==='results'&&house.number>0){
     const peek=document.createElement('button')
     peek.type='button'
     peek.dataset.house='view-results'
-    peek.textContent='View round '+house.number+' results'
+    peek.textContent='Last results'
     actions.append(peek)
    }
   }
@@ -892,21 +916,21 @@ export function installHouse(sound:Sound,opts:Options,apply:()=>void,legacy:()=>
   const key=[house.code,house.number,house.hostId,hostName,link!.isHost,house.notice?.seq||0].join('|')
   if(key===pauseStamp)return
   pauseStamp=key
-  $('pauseEyebrow').textContent='HOUSE '+house.code+'  ·  SOIRÉE '+house.number
-  $('pauseSub').textContent='Host: '+hostName+'  ·  Match clock, reflection timers, movement, and captures are frozen.'
+  $('pauseEyebrow').textContent='HOUSE '+house.code+'  ·  '+(isShardMode()?'SHARD RACE ':'SOIRÉE ')+house.number
+  $('pauseSub').textContent=hostName+' paused the game.'
   $('pauseNotice').textContent=house.notice?.text||''
   const box=$('pauseHostActions')
   box.replaceChildren()
   if(link!.isHost){
    const res=document.createElement('button')
-   res.type='button';res.className='primary';res.dataset.house='host-resume';res.textContent='Resume round'
+   res.type='button';res.className='primary';res.dataset.house='host-resume';res.textContent='Resume'
    const end=document.createElement('button')
    end.type='button';end.className='danger-outline';end.dataset.house='host-end';end.textContent='End round early'
    box.append(res,end)
   }else{
    const wait=document.createElement('span')
    wait.className='start-hint'
-   wait.textContent='Waiting for '+hostName+' to resume the round…'
+   wait.textContent='Waiting for '+hostName+' to resume…'
    box.append(wait)
   }
  }
@@ -925,7 +949,7 @@ export function installHouse(sound:Sound,opts:Options,apply:()=>void,legacy:()=>
   strip.replaceChildren()
   const summary=document.createElement('div')
   summary.className='house-strip-summary'
-  summary.textContent='House '+house.code+'  ·  Host: '+hostName+'  ·  '+connected.length+' connected '+(connected.length===1?'human':'humans')+(house.fill?' (bots fill to '+house.botTarget+')':' (bots off)')
+  summary.textContent='House '+house.code+'  ·  '+connected.length+(connected.length===1?' player':' players')
   const pills=document.createElement('div')
   pills.className='house-strip-pills'
   for(const m of house.members){
@@ -945,13 +969,13 @@ export function installHouse(sound:Sound,opts:Options,apply:()=>void,legacy:()=>
    if(!link!.canStart&&!house.fill){
     const hint=document.createElement('span')
     hint.className='start-hint'
-    hint.textContent='Need at least 2 connected humans to start.'
+    hint.textContent='Needs at least 2 players.'
     actions.append(hint)
    }
   }else{
    const hint=document.createElement('span')
    hint.className='start-hint'
-   hint.textContent='Waiting for '+hostName+' to start the next round…'
+   hint.textContent='Waiting for '+hostName+'…'
    actions.append(hint)
   }
  }
@@ -1020,7 +1044,7 @@ export function installHouse(sound:Sound,opts:Options,apply:()=>void,legacy:()=>
   }
   if(showHold){
    reset()
-   $('holdBanner').textContent='Waiting for disconnected player to return ('+house.holdSeconds+'s) · Clock & scoring paused'
+   $('holdBanner').textContent='A player dropped  ·  waiting '+house.holdSeconds+'s'
   }
   if(showResults){
    release()
@@ -1080,7 +1104,7 @@ export function installHouse(sound:Sound,opts:Options,apply:()=>void,legacy:()=>
         yaw = p.yaw; latched = mouse = false
         droppedByCatch.clear()
         if (view) { view.pitch = .18; for (const a of view.actors.values()) a.placed = false }
-        if (!shard) announce(faded ? 'You faded  ·  Up to 2 points lost' : 'A new soirée begins')
+        if (!shard) announce(faded ? 'You faded' : 'A new soirée begins')
         else { message = ''; portraitTimer = 0 }
         sound.play(faded ? 'break' : 'ready')
         if (active && !panel.open && !link) { canvas.focus(); lock() }
@@ -1101,7 +1125,25 @@ export function installHouse(sound:Sound,opts:Options,apply:()=>void,legacy:()=>
       if (sec !== lastUrgentSec) { lastUrgentSec = sec; sound.playFoley('tick') }
     } else lastUrgentSec = 0
     if (p.vy > 2.5 && prevVy <= 0) sound.playFoley(p.bounced && !wasBounced ? 'bounce' : 'jump')
-    else if (p.vy === 0 && prevVy < -1.4) sound.playFoley('land')
+    else if (p.vy === 0 && prevVy < -1.4) { sound.playFoley('land'); if (prevVy < -4.2) sound.playFoley('rattle') }
+    // Bumping another guest: one quiet china tap, at most every 1.2 s.
+    for (const o of agents) {
+      if (o.id === me || Math.abs(o.y - p.y) > 1) continue
+      const d = Math.hypot(o.x - p.x, o.z - p.z), was = nearGuests.get(o.id) ?? 9
+      nearGuests.set(o.id, d)
+      if (d < 1.0 && was >= 1.0 && p.moving && performance.now() > clinkAt) { clinkAt = performance.now() + 1200; sound.playFoley('clink') }
+    }
+    // A bow to your own reflection, found by accident: Explore or the pre-match lobby only, close to and
+    // facing a wall mirror, still for 3 s. Once per visit; walking away from the glass re-arms it.
+    const hero = view?.actors.get(me) as {bowing?: {play(): void, cancel(): void}} | undefined
+    const facing = mirrors.some(m => {
+      const dx = p.x - m.x, dz = p.z - m.z, d = dx * m.nx + dz * m.nz
+      return Math.abs(m.y - p.y) < 1 && d > .35 && d < 2 && Math.abs(dx * m.nz - dz * m.nx) < m.w / 2 && Math.sin(p.yaw) * m.nx - Math.cos(p.yaw) * m.nz < -.8
+    })
+    if (facing && (touring() || round.phase === 'lobby') && !p.moving && !p.raised && !p.vy && !p.seat) {
+      if (++bowStill === 3 * HZ && bowArmed) { bowArmed = false; hero?.bowing?.play() }
+    } else { bowStill = 0; hero?.bowing?.cancel() }
+    if (!mirrors.some(m => Math.abs(m.y - p.y) < 1 && Math.hypot(p.x - m.x, p.z - m.z) < 2.8)) bowArmed = true
     if (p.vy > 0) jumpBuffer = 0
     prevVy = p.vy; wasBounced = p.bounced
     previousTime = p.fade; wasSeated = !!p.seat; lastDrawer = p.reach
@@ -1316,7 +1358,7 @@ export function installHouse(sound:Sound,opts:Options,apply:()=>void,legacy:()=>
    bath:p.cool?'Sanctuary ready in '+Math.ceil(p.cool/HZ)+'s':'E   Take sanctuary  ·  8s'
   }
   const bit=1<<(action?.index||0)
-  const text=p.safe?'Sanctuary  ·  '+Math.ceil(p.safe/HZ)+'s  ·  Mirror lowered':
+  const text=p.safe?'Safe  ·  '+Math.ceil(p.safe/HZ)+'s':
    action?.kind==='draw'?(round.open&bit?'E   Close drawer':round.looted&bit?'E   Open empty drawer':'E   Search drawer'):
    action?hints[action.kind]:''
   const intro=playing&&round.left>DURATION-6*HZ&&!(now<portraitTimer&&message)
@@ -1386,7 +1428,7 @@ export function installHouse(sound:Sound,opts:Options,apply:()=>void,legacy:()=>
           c.fillStyle = '#fff5cc'; c.beginPath(); c.arc(s.x, s.z, .26, 0, Math.PI * 2); c.fill()
         }
       }
-      $('fpLegend').innerHTML = (!p.hasCenter ? '◆ You &nbsp; · &nbsp; Gold Starter Centers &nbsp; · &nbsp; ' : '◆ You &nbsp; · &nbsp; ') + '◇ Outer shards &nbsp; · &nbsp; ◎ Dropped glass &nbsp; · &nbsp; ○ Ballroom Light (Upstairs) &nbsp; · &nbsp; M to close'
+      $('fpLegend').innerHTML = '◆ You &nbsp; · &nbsp; ◇ Glass &nbsp; · &nbsp; ◎ Dropped glass &nbsp; · &nbsp; ○ Ballroom &nbsp; · &nbsp; M close'
     } else if (!touring()) {
       c.fillStyle = '#ffd977'
       for (const [idx, d] of drawers.entries()) {
@@ -1499,7 +1541,7 @@ export function installHouse(sound:Sound,opts:Options,apply:()=>void,legacy:()=>
           $('instruction').textContent = p.light > 0 ? 'Hold E  ·  Move to cancel'
             : p.fit > 0 ? 'Hold E  ·  Move to cancel'
               : p.raised ? 'Hold steady  ·  Move to cancel'
-                : !p.hasCenter ? ''
+                : !p.hasCenter || now - started > 20000 ? ''
                   : 'WASD  Move     Shift  Run     E  Pick up / Fit     Space  Frame     M  Map     P  Menu'
         } else {
           $('instruction').textContent = p.raised ? 'Hold steady  ·  Move to cancel' : now - started < 9000 ?
@@ -1515,13 +1557,13 @@ export function installHouse(sound:Sound,opts:Options,apply:()=>void,legacy:()=>
         mark.style.transform = 'translate(' + Math.round(focus.x) + 'px,' + Math.round(focus.y) + 'px)'
         if (shard) {
           const wallBreak = aim.via >= 0 && round.shard?.damageRule === 'wall-breaks-fitted' && !other.carrying && other.fitted > 0
-          const tag = other.light > 0 ? (wallBreak ? ' · Break & Stop!' : ' · Stop Ballroom!')
+          const tag = other.light > 0 ? ' · Stop them'
             : other.carrying > 0 ? ' · Knock loose'
-              : wallBreak ? ' · Wall break'
+              : wallBreak ? ' · Break a piece'
                 : aim.via >= 0 ? ' · Wall mirror' : ''
-          $('aimlabel').textContent = other.name + ' · '+other.id+tag
+          $('aimlabel').textContent = other.name + tag
         } else {
-          $('aimlabel').textContent = other.name + ' · '+other.id + (aim.via >= 0 ? ' · Mirror +3' : '')
+          $('aimlabel').textContent = other.name + (aim.via >= 0 ? ' · Mirror +3' : '')
         }
         $('ret').style.setProperty('--lock', p.lock / HOLD * 360 + 'deg')
       }
@@ -1543,11 +1585,12 @@ export function installHouse(sound:Sound,opts:Options,apply:()=>void,legacy:()=>
       })
       caughtThisFrame = false
       $('ranking').hidden = !keys.has('Tab')||!inPlayableRound()
+      setWinnerPlate(link ? link.house?.lastWinner || '' : localWinner)
       if (keys.has('Tab')) {
         const board = standings(agents, round.mode)
         $('ranking').textContent = shard
-          ? 'Shard Race  ·  Outer / ' + SHARD_SLOTS + '  ·  ♙ Bot\n' + board.map((a, i) => (i + 1) + '.  ' + a.name + (a.bot ? ' ♙' : '') + (a.id === me ? ' ◆' : '') + '    ' + (a.hasCenter ? a.fitted + '/' + SHARD_SLOTS : 'Empty')).join('\n')
-          : 'Points  ·  ♙ House guest\n' + board.map((a, i) => (i + 1) + '.  ' + a.name + (a.bot ? ' ♙' : '') + (a.id === me ? ' ◆' : '') + '    ' + a.score).join('\n')
+          ? 'Pieces fitted  ·  ♙ bot\n' + board.map((a, i) => (i + 1) + '.  ' + a.name + (a.bot ? ' ♙' : '') + (a.id === me ? ' ◆' : '') + '    ' + (a.hasCenter ? a.fitted + '/' + SHARD_SLOTS : '–')).join('\n')
+          : 'Points  ·  ♙ bot\n' + board.map((a, i) => (i + 1) + '.  ' + a.name + (a.bot ? ' ♙' : '') + (a.id === me ? ' ◆' : '') + '    ' + a.score).join('\n')
       }
       if (mapOpen) map(p)
     } else if(link&&link.status==='live'){

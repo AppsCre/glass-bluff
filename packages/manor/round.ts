@@ -108,6 +108,12 @@ export function resetShardMatch(r: Round, players: Person[]) {
   }
 }
 
+// The one guest who won outright, or '' for a draw, a tie or no score.
+export function soleWinner(board:Result[],mode:GameMode,winnerId=0,draw=false):string{
+ if(mode==='shard-race')return draw||!winnerId?'':board.find(r=>r.id===winnerId)?.name||''
+ const top=board.filter(r=>r.place===1&&r.score>0)
+ return top.length===1?top[0].name:''
+}
 export function standings(players:StandingInput[],mode:GameMode='soiree',winnerId=0):Result[]{
  const sorted=players.map(({id,name,score,directs,banks,framed,fades,bot,left,hasCenter=false,fitted=0,carrying=0})=>({
   id,name,score,directs,banks,framed,fades,bot,hasCenter,fitted,carrying,left:!!left,place:1,tied:false

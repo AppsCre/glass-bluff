@@ -22,6 +22,7 @@
  <button class="tool" id="pause" data-act="pause" aria-label="Options" title="Options (Esc)"><svg viewBox="0 0 24 24"><path d="M9 6v12M15 6v12" stroke-width="3"/></svg></button>
 </section>
 <section id="title" inert aria-busy="true">
+ <video id="titleLoop" src="./title-loop.mp4" autoplay muted loop playsinline preload="auto" aria-hidden="true" tabindex="-1"></video>
  <div class="edge"></div>
  <div id="dust"></div>
  <div class="intro">
@@ -45,4 +46,10 @@
 <dialog id="panel" aria-labelledby="heading"></dialog>
 </main>
 <script type="module" src="./src/main.ts"></script>
+<script>(()=>{const v=document.getElementById('titleLoop'),t=document.getElementById('title')
+const still=()=>matchMedia('(prefers-reduced-motion: reduce)').matches||document.documentElement.classList.contains('reduced')
+v.addEventListener('playing',()=>{if(!still()){v.classList.add('on');t.classList.add('video')}})
+v.addEventListener('error',()=>v.remove())
+new MutationObserver(()=>{if(t.hidden||still())v.pause();else v.play().catch(()=>{})}).observe(t,{attributes:true,attributeFilter:['hidden']})
+if(still())v.pause()})()</script>
 </body></html>
