@@ -12,6 +12,8 @@ export type MusicMood =
   | 'stalk'
   | 'encounter'
   | 'pressure'
+  | 'manor_bed'
+  | 'manor_pressure'
 
 export type DuckKind = 'warn' | 'hold' | 'catch' | 'time' | 'pause' | 'seat' | 'shard_hit' | 'win'
 
@@ -33,6 +35,7 @@ interface Ducker {
 const BANK_STEMS: Record<MusicBank, readonly MusicStemId[]> = {
   dir1: ['dir1-stalk', 'dir1-thriller', 'dir1-pressure'],
   dir2: ['dir2-groove', 'dir2-calm'],
+  manor: ['manor-bed', 'manor-pressure'],
 }
 
 const MOOD_TARGET: Record<MusicMood, { bank: MusicBank | null; stem: MusicStemId | null }> = {
@@ -43,6 +46,8 @@ const MOOD_TARGET: Record<MusicMood, { bank: MusicBank | null; stem: MusicStemId
   stalk: { bank: 'dir1', stem: 'dir1-stalk' },
   encounter: { bank: 'dir1', stem: 'dir1-thriller' },
   pressure: { bank: 'dir1', stem: 'dir1-pressure' },
+  manor_bed: { bank: 'manor', stem: 'manor-bed' },
+  manor_pressure: { bank: 'manor', stem: 'manor-pressure' },
 }
 
 const DB = (db: number) => Math.pow(10, db / 20)
@@ -447,12 +452,15 @@ export class MusicEngine {
   private async applyMood(mood: MusicMood, immediate: boolean) {
     const token = ++this.transitionId
     const target = MOOD_TARGET[mood]
-    const urgent = mood === 'pressure' || mood === 'encounter'
+    const urgent = mood === 'pressure' || mood === 'encounter' || mood === 'manor_pressure'
 
     // Case 1: Same bank already playing -> instant phase-locked linear stem crossfade!
     if (target.bank && target.stem && this.active && this.active.bank === target.bank) {
       const fadeSec =
-        mood === 'pressure' ? 0.22 : mood === 'encounter' ? 0.45 : mood === 'stalk' ? 0.65 : 0.75
+        mood === 'pressure' || mood === 'manor_pressure' ? 0.25
+          : mood === 'encounter' ? 0.45
+            : mood === 'stalk' || mood === 'manor_bed' ? 0.65
+              : 0.75
       this.crossfadeWithinBank(target.stem, fadeSec)
       return
     }

@@ -95,7 +95,7 @@ export class ManorAudioDirector {
       } else {
         this.threatStart = 0
       }
-      this.applyMood(sound, now < this.pressureUntil ? 'pressure' : 'stalk')
+      this.applyMood(sound, now < this.pressureUntil ? 'manor_pressure' : 'manor_bed')
       return
     }
 
