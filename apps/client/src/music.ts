@@ -13,7 +13,7 @@ export type MusicMood =
   | 'encounter'
   | 'pressure'
 
-export type DuckKind = 'warn' | 'hold' | 'catch' | 'time' | 'pause'
+export type DuckKind = 'warn' | 'hold' | 'catch' | 'time' | 'pause' | 'seat' | 'shard_hit' | 'win'
 
 interface ActiveBankState {
   bank: MusicBank
@@ -68,6 +68,7 @@ export class MusicEngine {
   private duckers = new Map<DuckKind, Ducker>()
 
   private volume = 0.7
+  private bedTrim = 1
   private muted = false
   private hidden = false
   private unavailable = false
@@ -100,6 +101,13 @@ export class MusicEngine {
     this.syncOutputState()
   }
 
+  setBedTrim(trim: number) {
+    const next = Math.max(0.25, Math.min(1.2, trim))
+    if (Math.abs(next - this.bedTrim) < 0.005) return
+    this.bedTrim = next
+    this.syncOutputState()
+  }
+
   setMuted(m: boolean) {
     this.muted = m
     this.syncOutputState()
@@ -125,7 +133,12 @@ export class MusicEngine {
     }
     if (!active) {
       if (this.duckers.delete(kind)) {
-        const release = kind === 'catch' || kind === 'time' ? 0.38 : 0.22
+        const release =
+          kind === 'win' ? 0.55
+            : kind === 'catch' || kind === 'time' ? 0.38
+              : kind === 'seat' ? 0.28
+                : kind === 'shard_hit' ? 0.30
+                  : 0.22
         this.applyDuckers(release)
       }
       return
@@ -164,6 +177,27 @@ export class MusicEngine {
         gain = DB(-6.0)
         lpf = 750
         attack = 0.16
+        break
+      case 'seat':
+        // Short, gentle pocket giving the dry shard seat click room without hollowing the mix.
+        gain = DB(-4.0)
+        lpf = 4800
+        attack = 0.012
+        autoMs = 220
+        break
+      case 'shard_hit':
+        // Brief clarity dip on Shard Race drop/break/interrupt without a 1.8s catch muffle.
+        gain = DB(-5.5)
+        lpf = 1800
+        attack = 0.012
+        autoMs = 520
+        break
+      case 'win':
+        // Clean breathing space for the confirmed Ballroom victory resolution.
+        gain = DB(-7.5)
+        lpf = 1200
+        attack = 0.02
+        autoMs = 1900
         break
     }
 
@@ -222,7 +256,7 @@ export class MusicEngine {
   }
 
   private effectiveOutGain() {
-    return this.shouldRun() ? this.volume * MUSIC_BUS_TRIM : 0
+    return this.shouldRun() ? this.volume * MUSIC_BUS_TRIM * this.bedTrim : 0
   }
 
   private syncOutputState() {

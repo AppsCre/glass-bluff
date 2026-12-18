@@ -12,6 +12,12 @@ export class Sound{
  private hold?:GainNode
  private carrier?:AudioBufferSourceNode
  private filter?:BiquadFilterNode
+ private fitGain?:GainNode
+ private fitOsc1?:OscillatorNode
+ private fitOsc2?:OscillatorNode
+ private fitAir?:AudioBufferSourceNode
+ private fitAirFilter?:BiquadFilterNode
+ private fitAirGain?:GainNode
  private room?:ConvolverNode
  private airFilter?:BiquadFilterNode
  private airGain?:GainNode
@@ -93,69 +99,162 @@ export class Sound{
   else if(kind==='bounce'){v(110,.11,.19,0,false,0,.005,215);v(280,.07,.16,.02,true,0,.01,620,1.6)}
   else if(kind==='tick'){v(1680,.038,.045,0,false,0,.002,1520);v(92,.06,.11,0,false,0,.004,58)}
  }
- playShard(kind:'pickup'|'fit_start'|'fit_done'|'fit_final'|'center_awake'|'upstairs'|'light_start'|'drop'|'break'|'return',pan=0,scale=1){
+ playShard(kind:'pickup'|'fit_start'|'fit_cancel'|'fit_done'|'mirror_whole'|'fit_final'|'center_awake'|'upstairs'|'light_start'|'light_interrupt'|'drop'|'break'|'return',pan=0,scale=1){
   if(!this.ctx||this.muted||document.hidden||scale<=.04)return
   const p=Math.max(-1,Math.min(1,pan)),s=Math.max(.08,Math.min(1,scale))
   const v=this.voice.bind(this)
   const now=this.ctx.currentTime
+  const seatClick=()=>{
+   // Crisp dry glass-into-brass seat click with a short gentle music dip for room.
+   this.music.duck('seat',true)
+   v(3600,.20*s,.028,0,true,p,.001,2100,3.2,true)
+   v(1480,.11*s,.022,.002,false,p,.001,980,.75,true)
+   v(220,.09*s,.035,0,false,p,.001,130,.75,true)
+  }
   if(kind==='drop'){
-   // Throttle nearby simultaneous drops so they never drown out your own catch or break.
+   // Loose carried shard knocked free -> soft slip, then clean resonant glass-on-floor clink & bounce.
    if(now-this.lastDropAt<.09&&s<.85)return
    this.lastDropAt=now
-   v(2350,.11*s,.09,0,false,p,.001,1820)
-   v(3200,.14*s,.07,0,true,p,.002,1600,2.2)
-   v(1920,.075*s,.085,.072,false,p,.001,1640)
-   v(2650,.07*s,.06,.135,true,p,.002,1450,2.4)
+   v(1600,.04*s,.03,0,true,p,.002,900,2.2,true)
+   v(3280,.105*s,.095,.075,false,p,.001,3190)
+   v(4640,.07*s,.075,.075,false,p,.001,4520)
+   v(1180,.095*s,.03,.075,true,p,.001,780,2.6)
+   v(3040,.065*s,.072,.185,false,p,.001,2960)
+   v(4310,.042*s,.055,.185,false,p,.001,4210)
+   v(1080,.05*s,.022,.185,true,p,.001,740,2.8)
+   v(3420,.032*s,.045,.275,false,p,.001,3360)
    return
   }
   if(kind==='pickup'){
-   v(2480,.085*s,.075,0,false,p,.001,2920)
-   v(1240,.065*s,.12,.015,false,p,.003,1660)
-   v(3800,.06*s,.05,0,true,p,.002,2900,3.2)
+   // Light nimble glass lift (personal, never sounds like a victory).
+   v(3900,.065*s,.032,0,true,p,.001,2600,3.2,true)
+   v(880,.055*s,.075,0,false,p,.002,1174.7)
   }else if(kind==='fit_start'){
-   v(920,.05*s,.075,0,false,p,.004,780)
-   v(1750,.065*s,.065,0,true,p,.005,1120,2.8)
+   // Quiet dry rim contact as stationary fit begins; continuous glass tone carries anticipation.
+   v(1650,.055*s,.04,0,true,p,.002,1080,2.8,true)
+   v(620,.042*s,.038,0,false,p,.002,520,.75,true)
+  }else if(kind==='fit_cancel'){
+   // Clean dry unseat brush on cancel — no pitch, no success note.
+   v(1850,.06*s,.048,0,true,p,.002,860,2.4,true)
   }else if(kind==='center_awake'){
-   // Luminous awakening bloom when your starter mirror comes alive!
-   v(3200,.11*s,.05,0,true,p,.001,2400,3.8)
-   v(587.3,.09*s,.48,.01,false,p,.004,589)
-   v(880,.095*s,.58,.035,false,p,.005,884)
-   v(1174.7,.085*s,.68,.065,false,p,.006,1180)
-   v(1760,.045*s,.72,.10,false,p,.008,1768)
-  }else if(kind==='upstairs'){
-   // Warm distant chandelier swell when the upstairs lights come on!
-   v(440,.075*s,.72,0,false,0,.025,442)
-   v(659.3,.075*s,.78,.08,false,0,.025,662)
-   v(880,.08*s,.88,.16,false,0,.025,885)
-   v(1318.5,.06*s,.95,.24,false,0,.025,1324)
-   v(2600,.04*s,.35,.10,true,0,.04,3400,2.6)
-  }else if(kind==='light_start'){
-   // House-wide golden Ballroom bell cue when someone begins lighting a whole mirror!
-   v(523.3,.10*s,.85,0,false,0,.008,525)
-   v(1046.5,.09*s,.95,.03,false,0,.01,1052)
-   v(1568,.07*s,1.05,.07,false,0,.012,1576)
-   v(2093,.045*s,.95,.11,false,0,.015,2102)
+   // Milestone 1 (permanent starter center): dry seat click + small two-note D-minor signature (D5 -> A5).
+   if(s>=.9)seatClick()
+   v(587.33,.085*s,.36,.022,false,p,.004,588.5)
+   v(1174.66,.022*s,.30,.024,false,p,.004,1176)
+   v(880,.092*s,.48,.135,false,p,.005,882)
+   v(1760,.024*s,.42,.138,false,p,.006,1763)
   }else if(kind==='fit_done'){
-   v(3400,.12*s,.055,0,true,p,.001,2600,3.6)
-   v(1318,.10*s,.32,.012,false,p,.002,1322)
-   v(1976,.075*s,.40,.028,false,p,.003,1982)
-   v(2637,.045*s,.44,.045,false,p,.004,2644)
+   // Ordinary outer piece (1/3 or 2/3): dry seat click + single restrained D-minor glass resonance.
+   if(s>=.9)seatClick()
+   v(698.46,.058*s,.22,.02,false,p,.003,700)
+   v(1174.66,.028*s,.24,.024,false,p,.004,1176)
+  }else if(kind==='mirror_whole'){
+   // Milestone 2 (3rd outer piece): poised "whole mirror, now go!" D-minor call ending unresolved on C6.
+   if(s>=.9)seatClick()
+   v(587.33,.082*s,.28,.025,false,p,.003,588)
+   v(698.46,.08*s,.30,.115,false,p,.003,700)
+   v(880,.088*s,.42,.205,false,p,.004,882)
+   v(1046.5,.095*s,.64,.315,false,p,.005,1049)
+   v(2093,.024*s,.48,.32,false,p,.006,2097)
+  }else if(kind==='upstairs'){
+   // House-wide distant chandelier swell in D minor, delayed slightly so 1st outer seat click lands cleanly.
+   v(293.66,.06*s,.68,.26,false,0,.025,294.5)
+   v(440,.065*s,.72,.34,false,0,.025,441.5)
+   v(698.46,.062*s,.78,.42,false,0,.025,700)
+   v(880,.058*s,.84,.50,false,0,.025,882.5)
+   v(2400,.032*s,.30,.36,true,0,.04,3100,2.8)
+  }else if(kind==='light_start'){
+   // House-wide poised Ballroom skylight toll (distinct from mirror_whole & Ballroom win).
+   v(293.66,.088*s,.78,0,false,0,.008,294.2)
+   v(440,.078*s,.85,.02,false,0,.01,441.2)
+   v(587.33,.068*s,.92,.045,false,0,.012,588.8)
+   v(1174.66,.028*s,.72,.06,false,0,.014,1177)
+  }else if(kind==='light_interrupt'){
+   // Dry brittle quench when a Ballroom lighting attempt is interrupted — zero victory pitch.
+   v(4400,.19*s,.045,0,true,p,.001,1600,2.0,true)
+   v(860,.11*s,.095,.004,false,p,.001,520,.75,true)
+   v(260,.09*s,.07,0,false,p,.001,120,.75,true)
   }else if(kind==='fit_final'){
-   this.music.duck('catch',true)
-   v(3600,.14*s,.06,0,true,p,.001,2800,3.8)
-   v(880,.10*s,.95,.01,false,p,.003,882)
-   v(1318,.095*s,1.05,.04,false,p,.004,1322)
-   v(1760,.085*s,1.15,.08,false,p,.005,1766)
-   v(2637,.06*s,1.25,.12,false,p,.008,2646)
+   // Milestone 3 (ONLY confirmed Ballroom win): quotes starter D5 -> A5 signature and resolves home to full D tonic!
+   this.music.duck('win',true)
+   v(587.33,.098*s,.54,0,false,p,.004,588.5)
+   v(880,.105*s,.64,.11,false,p,.004,882)
+   v(293.66,.092*s,1.35,.24,false,p,.008,294.2)
+   v(587.33,.088*s,1.35,.24,false,p,.006,588.5)
+   v(880,.085*s,1.38,.25,false,p,.006,882)
+   v(1174.66,.115*s,1.42,.245,false,p,.005,1177)
+   v(1760,.058*s,1.42,.27,false,p,.008,1764)
+   v(2349.32,.038*s,1.45,.30,false,p,.01,2354)
   }else if(kind==='break'){
-   v(4100,.22*s,.12,0,true,p,.001,1150,1.6)
-   v(2520,.14*s,.14,0,false,p,.001,1480)
-   v(2280,.11*s,.13,.025,false,p,.001,1190)
-   v(1580,.085*s,.11,.085,false,p,.002,1260)
+   // Fitted outer piece dislodged -> Stage 1: sharp bone-dry brittle snap at the mirror (0ms),
+   // Stage 2: distinct floor clink + bounce where it lands (+230ms / +340ms).
+   v(5400,.27*s,.030,0,true,p,.001,2100,1.6,true)
+   v(6300,.145*s,.022,0,false,p,.001,3100,.75,true)
+   v(2700,.14*s,.028,.006,true,p,.001,1250,2.2,true)
+   v(360,.115*s,.030,0,false,p,.001,145,.75,true)
+   v(3160,.095*s,.085,.23,false,p,.001,3060)
+   v(4480,.065*s,.065,.23,false,p,.001,4360)
+   v(1200,.095*s,.030,.23,true,p,.001,780,2.6)
+   v(2920,.052*s,.06,.34,false,p,.001,2840)
+   v(4120,.032*s,.045,.34,false,p,.001,4010)
   }else if(kind==='return'){
-   v(1568,.045*s,.26,0,false,p,.008,1860)
-   v(2349,.03*s,.30,.04,false,p,.01,2480)
+   v(1174.66,.038*s,.22,0,false,p,.008,1396.9)
+   v(1760,.024*s,.26,.04,false,p,.01,1764)
   }
+ }
+ setShardChannel(active:boolean,progress:number,mode:'fit'|'light'='fit'){
+  const c=this.ctx
+  if(!c||this.muted||document.hidden||!active){this.stopShardChannel();return}
+  const t=c.currentTime,pr=Math.max(0,Math.min(1,progress))
+  if(!this.fitGain){
+   const g=this.fitGain=c.createGain()
+   g.gain.setValueAtTime(.0001,t)
+   // Route strictly DRY to sfx so cancel cuts cleanly with zero reverb tail and no success note.
+   g.connect(this.sfx!)
+   const o1=this.fitOsc1=c.createOscillator(),o2=this.fitOsc2=c.createOscillator(),o2g=c.createGain()
+   o1.type='sine';o2.type='sine';o2g.gain.value=.34
+   o1.frequency.setValueAtTime(mode==='light'?587.33:864,t)
+   o2.frequency.setValueAtTime(mode==='light'?880:1728,t)
+   o1.connect(g);o2.connect(o2g).connect(g)
+   o1.start(t);o2.start(t)
+   const air=this.fitAir=c.createBufferSource(),af=this.fitAirFilter=c.createBiquadFilter(),ag=this.fitAirGain=c.createGain()
+   air.buffer=this.noise!;air.loop=true;af.type='bandpass';af.Q.value=6.0;af.frequency.setValueAtTime(2800,t);ag.gain.setValueAtTime(.0001,t)
+   air.connect(af).connect(ag).connect(g);air.start(t)
+  }
+  if(mode==='light'){
+   // Ballroom lighting: poised singing glass fifth (D5 + A5) tightening delicately by a quarter-tone as light builds.
+   this.fitOsc1!.frequency.setTargetAtTime(587.33+10*pr,t,.03)
+   this.fitOsc2!.frequency.setTargetAtTime(880+22*pr,t,.03)
+   this.fitGain.gain.setTargetAtTime(.014+.036*pr,t,.03)
+   this.fitAirFilter!.frequency.setTargetAtTime(2400+1200*pr,t,.03)
+   this.fitAirGain!.gain.setTargetAtTime(.09+.14*pr,t,.03)
+  }else{
+   // Stationary shard fit: delicate crystal wine-glass rim tone (near A5, tightening gently ~16 Hz -> "almost...").
+   // Stays glassy and restrained — no slide-whistle sweep, leaving footsteps cleanly audible.
+   const f1=862+16*pr
+   this.fitOsc1!.frequency.setTargetAtTime(f1,t,.025)
+   this.fitOsc2!.frequency.setTargetAtTime(f1*1.5,t,.025)
+   this.fitGain.gain.setTargetAtTime(.008+.032*pr,t,.025)
+   this.fitAirFilter!.frequency.setTargetAtTime(2600+900*pr,t,.025)
+   this.fitAirGain!.gain.setTargetAtTime(.08+.12*pr,t,.025)
+  }
+ }
+ stopShardChannel(){
+  const c=this.ctx
+  if(!c||!this.fitGain)return
+  const t=c.currentTime,g=this.fitGain,o1=this.fitOsc1,o2=this.fitOsc2,air=this.fitAir
+  this.fitGain=this.fitOsc1=this.fitOsc2=this.fitAir=this.fitAirFilter=this.fitAirGain=undefined
+  g.gain.cancelScheduledValues(t)
+  g.gain.setValueAtTime(Math.max(.0001,g.gain.value),t)
+  g.gain.linearRampToValueAtTime(.0001,t+.012)
+  try{o1?.stop(t+.02);o2?.stop(t+.02);air?.stop(t+.02)}catch{}
+ }
+ playRemoteStep(pan:number,scale:number,velvet=false){
+  if(!this.ctx||this.muted||document.hidden||scale<=.05)return
+  const p=Math.max(-1,Math.min(1,pan)),s=Math.max(.06,Math.min(.58,scale))
+  const v=this.voice.bind(this),q=1+Math.sin(++this.variation*2.4)*.055
+  v(velvet?118:168,.08*s,.12,0,false,p,.005,72)
+  v(velvet?480:1180*q,.115*s,.11,.008,true,p)
  }
  level(){
   const hidden=document.hidden
@@ -170,6 +269,7 @@ export class Sound{
   }
  }
  setMusicMood(mood:MusicMood){this.music.setMood(mood)}
+ setMusicBedTrim(trim:number){this.music.setBedTrim(trim)}
  duckMusic(kind:DuckKind,active:boolean){this.music.duck(kind,active)}
  status(){
   return {
@@ -179,7 +279,7 @@ export class Sound{
    music:this.music.status(),
   }
  }
- private voice(freq:number,vol:number,duration:number,delay=0,noise=false,pan=0,attack=.002,end=freq,quality=.75){
+ private voice(freq:number,vol:number,duration:number,delay=0,noise=false,pan=0,attack=.002,end=freq,quality=.75,dry=false){
   const c=this.ctx!
   const t=c.currentTime+delay
   const gain=c.createGain(),p=c.createStereoPanner()
@@ -197,14 +297,18 @@ export class Sound{
   }
   gain.gain.setValueAtTime(.0001,t);gain.gain.exponentialRampToValueAtTime(vol,t+attack)
   gain.gain.exponentialRampToValueAtTime(.0001,t+duration)
-  gain.connect(p);p.connect(this.sfx!);p.connect(this.room!)
+  gain.connect(p);p.connect(this.sfx!);if(!dry)p.connect(this.room!)
   sound.stop(t+duration+.01)
  }
- stop(){
+ stopHold(){
   this.music.duck('hold',false)
   const c=this.ctx
   if(!c||!this.hold)return
   this.hold.gain.setTargetAtTime(0,c.currentTime,.008);this.carrier?.stop(c.currentTime+.04);this.hold=undefined
+ }
+ stop(){
+  this.stopHold()
+  this.stopShardChannel()
  }
  play(name:Cue['name'],pos=10,velvet=false){
   if(!this.ctx||this.muted||document.hidden)return
