@@ -29,7 +29,8 @@ export function clearSavedSession(){
 }
 
 function wsEndpoint(){
-  const envUrl=(import.meta as unknown as {env?:Record<string,string>})?.env?.VITE_MANOR_WS_URL
+  // Written exactly as import.meta.env.X so the build fills it in; optional chaining here would leave it empty.
+  const envUrl=import.meta.env.VITE_MANOR_WS_URL as string|undefined
   if(envUrl)return envUrl
   const protocol=location.protocol==='https:'?'wss:':'ws:'
   return protocol+'//'+location.host+'/manor'
