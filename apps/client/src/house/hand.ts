@@ -1,7 +1,9 @@
 import * as T from 'three'
-import { contact, HOLD, type Person } from '../../../../packages/manor/sim'
+import { contact, visible, HOLD, SHARD_FULL_DEG, type Person } from '../../../../packages/manor/sim'
 import { paint, glow } from '../materials'
 import { CENTER_PIECE, SLOT_PIECES, type Pt } from './mirror-shape'
+
+const fullTan = Math.tan(SHARD_FULL_DEG * Math.PI / 180)
 
 // Magnified detail of the hand glass. Uses the exact same 1-center + 3-removable
 // polygon partition as the 3D prop and HUD silhouette so empty areas, hairline
@@ -194,16 +196,46 @@ export class Hand {
     const want = p.raised || held || breaking ? 1 : 0
     this.scalePop += (want - this.scalePop) * (breaking ? .42 : .28)
     if (this.scalePop < .02 && !want) { this.scalePop = 0; return }
-    const q = people.find(a => a.id === p.target)
+    // In Shard Race, even if a rival drifts past the fitted glass into the dark backing
+    // (dropping lock), still preview any visible rival within the outer brass oval so the
+    // player can watch them slide behind the dark backing and feel why lock broke!
+    let q = people.find(a => a.id === p.target)
+    let via = p.via
+    if (!q && shardMode && p.raised) {
+      const sx = Math.sin(p.yaw), sz = -Math.cos(p.yaw)
+      let bestU = 1.05
+      for (const other of people) {
+        if (other.id === p.id || other.immune || other.safe) continue
+        const dx = other.x - p.x, dz = other.z - p.z
+        const along = dx * sx + dz * sz
+        if (along <= 0.2) continue
+        const uAbs = Math.abs(-dx * sz + dz * sx) / (along * fullTan)
+        if (uAbs < bestU && visible(p, other)) { bestU = uAbs; q = other; via = -1 }
+      }
+    }
     const root = q && rigs.get(q.id)?.root
     if (!held && p.raised) {
       gl.getClearColor(this.old); gl.setClearColor(this.ink); gl.setRenderTarget(this.target); gl.clear()
       if (q && root) {
-        const a = p.via >= 0 ? contact(p, q, p.via) : p
+        const a = via >= 0 ? contact(p, q, via) : p
         if (a) {
           const ang = Math.atan2(a.z - q.z, a.x - q.x), v = root.position
-          this.eye.position.set(v.x + Math.cos(ang) * 3, v.y + 1.57, v.z + Math.sin(ang) * 3)
-          this.eye.lookAt(v.x, v.y + 1.08, v.z)
+          // Shift the reflected portrait laterally by true signed angular error so
+          // moving rivals visibly slide across the active glass and behind the dark backing!
+          let uShift = 0
+          if (shardMode) {
+            const dest = via >= 0 ? a : q
+            const sx = Math.sin(p.yaw), sz = -Math.cos(p.yaw)
+            const dx = dest.x - p.x, dz = dest.z - p.z
+            const along = Math.max(0.1, dx * sx + dz * sz)
+            const signedRight = -dx * sz + dz * sx
+            uShift = Math.max(-1.15, Math.min(1.15, signedRight / (along * fullTan)))
+          }
+          // Camera right axis is (sin(ang), 0, -cos(ang)); +right shifts into +u after UV mirror flip.
+          const rx = Math.sin(ang) * uShift * .56
+          const rz = -Math.cos(ang) * uShift * .56
+          this.eye.position.set(v.x + Math.cos(ang) * 3 + rx, v.y + 1.57, v.z + Math.sin(ang) * 3 + rz)
+          this.eye.lookAt(v.x + rx, v.y + 1.08, v.z + rz)
           root.traverse(obj => obj.layers.enable(4))
           gl.render(scene, this.eye)
           root.traverse(obj => obj.layers.disable(4))

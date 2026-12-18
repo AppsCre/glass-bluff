@@ -312,18 +312,9 @@ export function createActor(seat:0|1) {
   }
   const centerPane=buildMirrorPiece(CENTER_PIECE,'#9cbcc4','#f6ffff')
   const slotPanes=SLOT_PIECES.map(piece=>buildMirrorPiece(piece,'#8db2bc','#effcff'))
-  // Exact-shape breakaway clone per removable slot: detaches straight out of its exact gap!
-  const breakPanes=SLOT_PIECES.map(piece=>{
-    const m=buildMirrorPiece(piece,'#b4dce6','#ffffff')
-    m.name='mirror_breakaway_'+piece.id
-    m.visible=false
-    return m
-  })
-  let breakSlot=-1, breakAge=0
-  const BREAK_DUR=.85
-  function triggerBreakaway(slotIndex:number){
-    if(slotIndex<0||slotIndex>=3)return
-    breakSlot=slotIndex;breakAge=0
+  function mirrorWorldPos(out:T.Vector3){
+    centerPane.updateWorldMatrix(true,false)
+    return centerPane.getWorldPosition(out)
   }
 
   // Keep original mirror_socket reference for classic Soirée compatibility (hidden in Shard Race).
@@ -374,24 +365,6 @@ export function createActor(seat:0|1) {
     cavity.visible=shardMode
     centerPane.visible=shardMode
     for(let k=0;k<3;k++)slotPanes[k].visible=shardMode&&fitted>k
-    // Animate exact-shape one-piece breakaway detaching straight out of its gap.
-    if(breakSlot>=0){
-      breakAge+=elapsed
-      if(!shardMode||breakAge>=BREAK_DUR){
-        breakPanes[breakSlot].visible=false
-        breakSlot=-1
-      }else{
-        const k=breakAge/BREAK_DUR
-        const ease=1-Math.pow(1-k,2.4)
-        const piece=SLOT_PIECES[breakSlot]
-        const bm=breakPanes[breakSlot]
-        bm.visible=true
-        bm.position.set(piece.outward[0]*.24*ease, .095*Math.sin(k*PI*.85)+.04*ease, R+piece.outward[1]*.22*ease)
-        bm.rotation.set(.28*ease, -.32*ease, -.48*ease*Math.sign(piece.outward[0]||1))
-        bm.scale.setScalar(1-.14*k*k)
-      }
-    }
-    for(let k=0;k<3;k++)if(k!==breakSlot)breakPanes[k].visible=false
     carriedShard.visible=shardMode&&carrying
     if(carriedShard.visible){
       carriedShard.rotation.y=.25+sin(time*3.2)*.18
@@ -457,5 +430,5 @@ export function createActor(seat:0|1) {
     grip.rotation.x=T.MathUtils.lerp(1.966-2.37*lift,.32,fitBlend)
   }
   update(0,0,0,0,0)
-  return {root,mirror,update,triggerBreakaway}
+  return {root,mirror,update,mirrorWorldPos}
 }

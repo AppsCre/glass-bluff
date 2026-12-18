@@ -9,7 +9,17 @@ export const RADIUS=.39, EYE=1.5, WALK=3.8, SPRINT=7
 // stop the central body, so narrow furniture gaps can still be navigated.
 export const GUEST_GAP=.94
 export const SHARD_SLOTS=3
-export const SHARD_APERTURE_DEG=[8.5,9.8,11.1,12.4] as const
+// Exact [leftDeg, rightDeg] active glass half-angles per fitted stage, matching the
+// 1-center + 3-removable geometry in mirror-shape.ts (full oval = ±12.5°).
+// Right-side dark missing wedge at stages 0..2 cannot register a catch.
+export const SHARD_FULL_DEG=12.5
+export const SHARD_APERTURE_BOUNDS:[number,number][]=[
+  [7.5,7.5],   // 0/3 Starter: broad center shard (±7.5° = u in [-0.60, +0.60])
+  [10.8,7.5],  // 1/3: lower-left piece fitted
+  [12.5,7.5],  // 2/3: full left & crown fitted, right wedge still dark missing
+  [12.5,12.5], // 3/3: complete oval
+]
+export const SHARD_APERTURE_DEG=[7.5,10.8,12.5,12.5] as const
 const STATURE=1.74
 export type Input={forward:number,strafe:number,yaw:number,sprint:boolean,raise:boolean,use?:boolean,jump?:boolean,useHeld?:boolean}
 export type Person={
@@ -258,23 +268,30 @@ export function visible(p:Point,q:Point,via=-1){
 }
 
 const defaultAperture=Math.tan(11*Math.PI/180)
-const stageApertures=SHARD_APERTURE_DEG.map(d=>Math.tan(d*Math.PI/180))
+const stageBounds=SHARD_APERTURE_BOUNDS.map(([l,r])=>[Math.tan(l*Math.PI/180),Math.tan(r*Math.PI/180)] as const)
+export function apertureBoundsFor(p:Person,shardMode=false,growth=true):readonly [number,number]{
+  if(!shardMode||!growth)return [defaultAperture,defaultAperture]
+  return stageBounds[Math.max(0,Math.min(SHARD_SLOTS,p.fitted))]
+}
 export function apertureFor(p:Person,shardMode=false,growth=true){
-  if(!shardMode||!growth)return defaultAperture
-  return stageApertures[Math.max(0,Math.min(SHARD_SLOTS,p.fitted))]
+  const [l,r]=apertureBoundsFor(p,shardMode,growth)
+  return Math.max(l,r)
 }
 export const panes=[0,HEIGHT].map(y=>mirrors.map((m,i)=>({m,i})).filter(v=>v.m.y===y))
 // Test the finite mirror against both edges of the viewing cone before
 // looking for targets. A bank is ranked against its true reflected bearing.
 export function candidate(p:Person,players:Person[],shardMode=false,growth=true):Aim|null{
   if(p.safe||p.reach||p.vy)return null
-  const aperture=apertureFor(p,shardMode,growth)
+  const [leftAp,rightAp]=apertureBoundsFor(p,shardMode,growth)
+  const aperture=Math.max(leftAp,rightAp)
   const sx=Math.sin(p.yaw),sz=-Math.cos(p.yaw)
   let best:Aim|null=null,err=Infinity,dist=Infinity
   function consider(q:Person,via:number,c:Point|null){
     const dest=c??q,x=dest.x-p.x,z=dest.z-p.z
-    const along=x*sx+z*sz,across=Math.abs(x*sz-z*sx)
-    if(along<EPS||across>aperture*along+EPS)return
+    const along=x*sx+z*sz
+    // signedRight > 0 when target is to the player's right (+u on mirror face).
+    const signedRight=-x*sz+z*sx,across=Math.abs(signedRight)
+    if(along<EPS||signedRight<-leftAp*along-EPS||signedRight>rightAp*along+EPS)return
     const kept=p.lock>0&&p.target===q.id&&p.via===via
     const e=kept?-1:across/along
     if(e>err)return

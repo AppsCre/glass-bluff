@@ -161,21 +161,80 @@ test('A/B damage rules: direct catch only knocks loose glass; wall catch breaks 
   assert(!r3.shard!.shards.some(s => s.state === 'dropped'))
 })
 
-test('stage-dependent aperture widens capture edge only when fitted and never catches from an empty gap', () => {
-  // Target 10m directly north, attacker yaw offset by 9.8 degrees (outside Stage 0's 8.5°, inside Stage 2's 11.1°!).
-  const a = Object.assign(make(1, 'Lark'), { x: 0, y: 0, z: 18, yaw: 9.8 * Math.PI / 180, fitted: 0 })
-  const b = Object.assign(make(2, 'Fox'), { x: 0, y: 0, z: 10, yaw: Math.PI })
-  assert.equal(candidate(a, [a, b], true, true), null, 'Stage 0 must not catch at 9.8° empty gap')
-  // Center catch at Stage 0 works reliably!
-  a.yaw = 0
-  assert.equal(candidate(a, [a, b], true, true)?.target, 2, 'Stage 0 center catch works at normal range')
-  // After fitting 2 outer shards (11.1° aperture), 9.8° edge angle catches!
-  a.yaw = 9.8 * Math.PI / 180
-  a.fitted = 2
-  assert.equal(candidate(a, [a, b], true, true)?.target, 2, 'Stage 2 wider glass catches at 9.8° edge')
-  // With apertureGrowth disabled (A/B test switch), Stage 0 uses baseline 11°.
+test('stage-dependent aperture matches fitted glass edges 1:1 and never catches through dark backing', () => {
+  // Player at (0, 0, 18) facing North (yaw = 0); target 8m north at z = 10.
+  // Positive yaw turns East (+X), so a target at x > 0 is to the player's RIGHT (+u),
+  // and a target at x < 0 is to the player's LEFT (-u).
+  const atAngle = (deg: number) => ({ x: 8 * Math.tan(deg * Math.PI / 180), y: 0, z: 10, yaw: Math.PI })
+  const a = Object.assign(make(1, 'Lark'), { x: 0, y: 0, z: 18, yaw: 0, fitted: 0 })
+  const b = Object.assign(make(2, 'Fox'), atAngle(0))
+
+  // Stage 0 (Starter ±7.5°): catches inside center glass (±6.5°), NEVER catches in dark backing (±8.2°)!
   a.fitted = 0
+  Object.assign(b, atAngle(6.5))
+  assert.equal(candidate(a, [a, b], true, true)?.target, 2, 'Stage 0 catches inside broad center glass (+6.5°)')
+  Object.assign(b, atAngle(-6.5))
+  assert.equal(candidate(a, [a, b], true, true)?.target, 2, 'Stage 0 catches inside broad center glass (-6.5°)')
+  Object.assign(b, atAngle(8.2))
+  assert.equal(candidate(a, [a, b], true, true), null, 'Stage 0 cannot catch through right dark backing (+8.2°)')
+  Object.assign(b, atAngle(-8.2))
+  assert.equal(candidate(a, [a, b], true, true), null, 'Stage 0 cannot catch through left dark backing (-8.2°)')
+
+  // Stage 1 (1/3: lower-left fitted -> [-10.8°, +7.5°]): left glass catches, right dark backing blocked!
+  a.fitted = 1
+  Object.assign(b, atAngle(-9.5))
+  assert.equal(candidate(a, [a, b], true, true)?.target, 2, 'Stage 1 catches on fitted left side (-9.5°)')
+  Object.assign(b, atAngle(8.2))
+  assert.equal(candidate(a, [a, b], true, true), null, 'Stage 1 cannot catch through right dark backing (+8.2°)')
+
+  // Stage 2 (2/3: right wedge still missing -> [-12.5°, +7.5°]): full left catches, missing right wedge blocked!
+  a.fitted = 2
+  Object.assign(b, atAngle(-11.5))
+  assert.equal(candidate(a, [a, b], true, true)?.target, 2, 'Stage 2 catches on fitted left rim (-11.5°)')
+  Object.assign(b, atAngle(8.5))
+  assert.equal(candidate(a, [a, b], true, true), null, 'Stage 2 cannot catch through missing right dark wedge (+8.5°)')
+
+  // Stage 3 (3/3 complete -> [-12.5°, +12.5°]): right edge now catches!
+  a.fitted = 3
+  Object.assign(b, atAngle(11.5))
+  assert.equal(candidate(a, [a, b], true, true)?.target, 2, 'Stage 3 catches on fitted right rim (+11.5°)')
+
+  // With apertureGrowth disabled (A/B test switch), Stage 0 uses uniform 11°.
+  a.fitted = 0
+  Object.assign(b, atAngle(9.8))
   assert.equal(candidate(a, [a, b], true, false)?.target, 2, 'apertureGrowth=false uses uniform 11°')
+})
+
+test('Starter (0/3) mirror cleanly tracks and catches a moving strafing rival, and drops lock if they enter dark backing', () => {
+  const { r, p } = shardPair('wall-breaks-fitted', true)
+  Object.assign(p[0], { x: 0, y: 0, z: 16.5, yaw: 0, fitted: 0 })
+  Object.assign(p[1], { x: -1.5, y: 0, z: 10.5, yaw: Math.PI, fitted: 0 })
+  // First: player holds fixed yaw=0 while rival walks sideways into the dark backing -> lock must drop!
+  let caughtFixed = false
+  for (let i = 0; i < HOLD + 6; i++) {
+    const catches = advance(r, p, new Map([
+      [1, still(0, { raise: true })],
+      [2, { yaw: Math.PI, forward: 0, strafe: -1, sprint: false, raise: false }], // moves +X (East) across screen
+    ]))
+    if (catches.length) caughtFixed = true
+  }
+  assert.equal(caughtFixed, false, 'stationary aim must drop lock once moving rival crosses into dark backing')
+
+  // Second: reset positions; player smoothly tracks the moving rival (with slight human-like lag of ~2.5°):
+  Object.assign(p[0], { x: 0, y: 0, z: 16.5, yaw: 0, fitted: 0, lock: 0, target: 0 })
+  Object.assign(p[1], { x: -1.2, y: 0, z: 10.5, yaw: Math.PI, fitted: 0, immune: 0 })
+  let caughtTracking = false
+  for (let i = 0; i < HOLD + 2; i++) {
+    // Player tracks with a 2.5° lag behind true bearing while rival walks at full 3.8 m/s!
+    const trueYaw = Math.atan2(p[1].x - p[0].x, p[0].z - p[1].z)
+    const laggedYaw = trueYaw - 2.5 * Math.PI / 180
+    const catches = advance(r, p, new Map([
+      [1, still(laggedYaw, { raise: true })],
+      [2, { yaw: Math.PI, forward: 0, strafe: -1, sprint: false, raise: false }],
+    ]))
+    if (catches.length) caughtTracking = true
+  }
+  assert.equal(caughtTracking, true, 'Starter 0/3 mirror comfortably catches a moving target with realistic tracking')
 })
 
 test('third-party pickup, untouched drop return to pedestal, completion win, simultaneous draw, timeout draw, and no Fading', () => {

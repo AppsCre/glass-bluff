@@ -1,11 +1,11 @@
 // Single shared geometric partition of the hand-mirror oval into:
-//   - 1 broad permanent center piece (broad enough to aim comfortably at 0/3)
-//   - 3 large interlocking removable outer pieces (exact shared vertices, zero extra seams)
+//   - 1 broad permanent center piece (~30% of oval, u in [-0.60, +0.60])
+//     matching Stage 0's ±7.5° capture cone 1:1 so aiming at moving targets feels
+//     responsive and no catch can ever register through the dark backing!
+//   - 3 large interlocking removable outer pieces (exact shared vertices, zero extra seams).
 //
 // Coordinates are in the unit oval (u^2 + v^2 <= 1):
 //   +u = right, +v = crown/top, -v = handle/bottom.
-// Used identically by the 3D hand mirror (cast/index.ts), the magnified Hand aim lens
-// (hand.ts), and the HUD silhouette SVG (play.ts) so edges and breakaway shards match 1:1.
 
 export type Pt = readonly [number, number]
 
@@ -14,26 +14,27 @@ export type MirrorPiece = {
   points: Pt[]
   triangles: [number, number, number][]
   centroid: Pt
-  outward: Pt // normalized breakaway drift vector in (u, v)
+  outward: Pt
 }
 
 const DEG = Math.PI / 180
 
-// Broad organic fractured permanent center (~33% area, u in [-0.44, 0.44], v in [-0.56, 0.55]).
-// Leaves ~67% dark matte missing area at Starter (0/3) while remaining comfortable to aim with.
-const C0: Pt = [0.04, 0.55]   // top peak
-const C1: Pt = [0.44, 0.23]   // upper-right corner
-const C2: Pt = [0.27, -0.05]  // right inward fracture notch
-const C3: Pt = [0.41, -0.35]  // lower-right corner
-const C4: Pt = [-0.10, -0.56] // bottom peak
-const C5: Pt = [-0.44, -0.15] // lower-left corner
-const C6: Pt = [-0.30, 0.22]  // upper-left corner
+// Broad organic fractured permanent center (~30% area, u in [-0.59, +0.59], v in [-0.62, +0.61]).
+// Leaves ~70% deep matte dark missing area at Starter (0/3), while giving a comfortable
+// ±7.5° horizontal window that matches sim.ts Stage 0 aperture 1:1 (zero catches in dark backing).
+const C0: Pt = [0.05, 0.61]    // top peak
+const C1: Pt = [0.58, 0.27]    // upper-right corner
+const C2: Pt = [0.44, -0.05]   // right inward fracture notch (still wide for smooth aim)
+const C3: Pt = [0.55, -0.37]   // lower-right corner
+const C4: Pt = [-0.10, -0.62]  // bottom peak
+const C5: Pt = [-0.58, -0.18]  // lower-left corner
+const C6: Pt = [-0.46, 0.24]   // upper-left corner
 
 // 3 radial rim seam angles (degrees, 0=+u right, 90=+v crown).
 // Connected directly to C0, C3, C6 — zero extra seams!
-const ANG_A = 60    // connects to C0 (top-right seam)
+const ANG_A = 56    // connects to C0 (top-right seam)
 const ANG_C = 172   // connects to C6 (left-mid seam)
-const ANG_B = 302   // -58° -> connects to C3 (bottom-right seam)
+const ANG_B = 304   // -56° -> connects to C3 (bottom-right seam)
 
 function rimArc(startDeg: number, endDeg: number, steps: number): Pt[] {
   const pts: Pt[] = []
@@ -55,11 +56,9 @@ function pointInTri(p: Pt, a: Pt, b: Pt, c: Pt) {
   return !(neg && pos)
 }
 
-// Ear-clipping triangulation for simple CCW polygons (handles concave fracture notches cleanly).
 export function triangulate(pts: readonly Pt[]): [number, number, number][] {
   const n = pts.length
   if (n < 3) return []
-  // Ensure CCW winding for ear clipping.
   let signed = 0
   for (let i = 0; i < n; i++) {
     const a = pts[i], b = pts[(i + 1) % n]
@@ -109,17 +108,16 @@ function makePiece(id: MirrorPiece['id'], points: Pt[]): MirrorPiece {
   }
 }
 
-// Permanent center polygon (CCW).
 export const CENTER_PIECE = makePiece('center', [C0, C6, C5, C4, C3, C2, C1])
 
-// Slot 1 (fitted=1): Lower-left & bottom sweep (rim 172° -> 302°, inner C3 -> C4 -> C5 -> C6).
+// Slot 1 (fitted=1): Lower-left & bottom sweep (rim 172° -> 304°, inner C3 -> C4 -> C5 -> C6).
 const slot1Pts: Pt[] = [...rimArc(ANG_C, ANG_B, 14), C3, C4, C5, C6]
 
-// Slot 2 (fitted=2): Upper-left & crown sweep (rim 60° -> 172°, inner C6 -> C0).
+// Slot 2 (fitted=2): Upper-left & crown sweep (rim 56° -> 172°, inner C6 -> C0).
 const slot2Pts: Pt[] = [...rimArc(ANG_A, ANG_C, 12), C6, C0]
 
-// Slot 3 (fitted=3, MISSING at 2/3!): Huge unmistakable right-side breakaway wedge
-// (rim -58° -> +60°, inner C0 -> C1 -> C2 -> C3).
+// Slot 3 (fitted=3, MISSING at 2/3!): Large unmistakable right-side breakaway wedge
+// (rim -56° -> +56°, inner C0 -> C1 -> C2 -> C3).
 const slot3Pts: Pt[] = [...rimArc(ANG_B - 360, ANG_A, 14), C0, C1, C2, C3]
 
 export const SLOT_PIECES: readonly [MirrorPiece, MirrorPiece, MirrorPiece] = [

@@ -196,10 +196,13 @@ export class View {
   }
  }
  burstShard(ev:ShardEvent,actor?:Person,isLocalVictim=false){
-  if(ev.kind==='drop'&&ev.fromFitted&&actor){
-   const slotIndex=Math.max(0,Math.min(2,actor.fitted))
-   this.actors.get(actor.id)?.triggerBreakaway(slotIndex)
-   if(isLocalVictim)this.hand.triggerBreakaway(this.time,slotIndex,actor.id)
+  if(ev.kind==='drop'){
+   const rig=actor?this.actors.get(actor.id):undefined
+   const origin=rig?rig.mirrorWorldPos(new T.Vector3()):new T.Vector3(ev.x,ev.y+1.1,ev.z)
+   const slotIndex=actor?Math.max(0,Math.min(2,actor.fitted)):2
+   this.shardsView.trackDrop(ev.shardId,origin,ev,ev.fromFitted,slotIndex)
+   if(ev.fromFitted&&actor&&isLocalVictim)this.hand.triggerBreakaway(this.time,slotIndex,actor.id)
+   return
   }
   if(ev.kind==='fit_done'&&actor){
    this.shardsView.burst({...ev,x:actor.x,y:actor.y,z:actor.z} as ShardEvent)
