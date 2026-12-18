@@ -267,12 +267,78 @@ export function createActor(seat:0|1) {
   handle.medal(0,-.04,R,.095,fox,deep,PI)
   for(const i of [-1,0,1])handle.oval([i*.052,.006,.541-Math.abs(i)*.021],[.023,.022,i===0?.046:.03],gleam,[0,.35*i,0],6,4)
   const grip=handle.build('Hand glass',metal,arms[0].hand)
+  // Recessed dark backing inside the fixed brass frame so empty slots look genuinely hollow.
+  const recess=new Detail()
+  recess.form([[.018,.154,.170,'#14151e'],[.020,0,0,'#0c0d14']],24)
+  const cavity=recess.build('mirror_recess',new T.MeshStandardMaterial({vertexColors:true,roughness:.85,metalness:.1}),grip)
+  cavity.castShadow=false
+  cavity.position.z=R
+  // Brass divider ribs marking the permanent center strip and 3 modular outer slots.
+  const ribs=new Detail()
+  ribs.stroke([-.056,.024,R-.138],[-.056,.024,R+.112],.006,bronze)
+  ribs.stroke([.056,.024,R-.138],[.056,.024,R+.112],.006,bronze)
+  ribs.stroke([-.095,.024,R+.078],[.095,.024,R+.078],.006,bronze)
+  const ribMesh=ribs.build('mirror_ribs',metal,grip)
+  ribMesh.castShadow=false
+
+  // Single agreed glass plane (y = .030): 1 permanent center glass + 3 modular outer segments.
+  const silver=new T.MeshBasicMaterial({vertexColors:true})
+  const paneMat=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})
+  function flatPane(name:string,pts:[number,number][],colA:string,colB:string){
+    const cA=new T.Color(colA),cB=new T.Color(colB)
+    const pos:number[]=[],col:number[]=[],idx:number[]=[]
+    let cx=0,cz=0
+    for(const [x,z] of pts){cx+=x;cz+=z}
+    cx/=pts.length;cz/=pts.length
+    pos.push(cx,.031,cz);col.push(cB.r,cB.g,cB.b)
+    for(const [x,z] of pts){pos.push(x,.030,z);col.push(cA.r,cA.g,cA.b)}
+    for(let k=0;k<pts.length;k++)idx.push(0,1+k,1+(k+1)%pts.length)
+    const g=new T.BufferGeometry()
+    g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+    g.setAttribute('color',new T.Float32BufferAttribute(col,3))
+    g.setIndex(idx);g.computeVertexNormals()
+    const m=new T.Mesh(g,paneMat)
+    m.name=name;m.castShadow=false;m.position.z=R
+    grip.add(m)
+    return m
+  }
+  // Permanent reflective center diamond/lozenge (always fitted).
+  const centerPane=flatPane('mirror_center',[
+    [0,.082],[.054,.048],[.056,-.095],[0,-.155],[-.056,-.095],[-.054,.048]
+  ],'#8fd9eb','#f5fffb')
+  // Slot 1: Left outer crescent wing.
+  const slotLeft=flatPane('mirror_slot_1',[
+    [-.060,.072],[-.116,.092],[-.148,.020],[-.146,-.064],[-.108,-.132],[-.060,-.112]
+  ],'#7ec8dd','#dffcff')
+  // Slot 2: Right outer crescent wing.
+  const slotRight=flatPane('mirror_slot_2',[
+    [.060,-.112],[.108,-.132],[.146,-.064],[.148,.020],[.116,.092],[.060,.072]
+  ],'#7ec8dd','#dffcff')
+  // Slot 3: Top crown arch (completes the full oval mirror).
+  const slotCrown=flatPane('mirror_slot_3',[
+    [-.102,.088],[-.056,.148],[0,.168],[.056,.148],[.102,.088],[.052,.072],[-.052,.072]
+  ],'#9ce7f5','#ffffff')
+  const slotPanes=[slotLeft,slotRight,slotCrown]
+
+  // Keep original mirror_socket reference for classic Soirée compatibility (hidden in Shard Race).
   const lens=new Detail()
   lens.form([[.025,.16,.176,'#72a7ba'],[.03,.138,.155,'#c5f8ff'],[.032,0,0,'#f5fff7']],28)
-  const silver=new T.MeshBasicMaterial({vertexColors:true})
   const mirror=lens.build('mirror_socket',silver,grip)
   mirror.castShadow=false
   mirror.position.z=R
+
+  // Distinct loose shard prop held in the right hand when carrying an unfitted shard.
+  const shardGeo=new T.OctahedronGeometry(.115,0)
+  shardGeo.scale(.62,1.38,.22)
+  const shardMat=new T.MeshStandardMaterial({
+    color:0xd8ffff,emissive:0x4cc4d4,emissiveIntensity:.65,roughness:.12,metalness:.35
+  })
+  const carriedShard=new T.Mesh(shardGeo,shardMat)
+  carriedShard.name='carried_shard'
+  carriedShard.position.set(0,.09,.08)
+  carriedShard.rotation.set(.35,.25,-.28)
+  carriedShard.visible=false
+  arms[1].hand.add(carriedShard)
 
   const delta=v(0,0,0)
   function bone(b:T.Mesh,a:T.Vector3,end:T.Vector3){
@@ -282,30 +348,49 @@ export function createActor(seat:0|1) {
     b.quaternion.setFromUnitVectors(up,delta.normalize())
   }
 
-  let gait=0, move=0, lift=0, sit=0
-  function update(facing:number,open:number,speed:number,time:number,dt:number,seated=false,vy=0,reach=0) {
+  let gait=0, move=0, lift=0, sit=0, fitBlend=0
+  function update(
+    facing:number,open:number,speed:number,time:number,dt:number,
+    seated=false,vy=0,reach=0,
+    shardMode=false,fitted=3,carrying=false,fitProgress=0
+  ) {
     root.rotation.y=PI/2-facing
     const u=T.MathUtils.clamp(open/10,0,1)
     const target=u*(2-u)
     const elapsed=Math.min(.067,Math.max(0,dt))
     lift=open||!elapsed?target:Math.max(0,lift-elapsed*12)
-    silver.color.set(open?'#ffffff':'#47454c')
-    move=open?0:T.MathUtils.damp(move,speed,24,elapsed)
+    fitBlend=T.MathUtils.damp(fitBlend,fitProgress>0?1:0,16,elapsed||.016)
+    const activeGlow=open||fitProgress>0
+    silver.color.set(activeGlow?'#ffffff':'#47454c')
+    paneMat.color.set(activeGlow?'#ffffff':'#7b9ca8')
+    // Toggle classic full lens vs modular Shard Race slots on the same brass frame.
+    mirror.visible=!shardMode
+    cavity.visible=shardMode
+    ribMesh.visible=shardMode
+    centerPane.visible=shardMode
+    for(let k=0;k<3;k++)slotPanes[k].visible=shardMode&&fitted>k
+    carriedShard.visible=shardMode&&carrying
+    if(carriedShard.visible){
+      carriedShard.rotation.y=.25+sin(time*3.2)*.18
+      shardMat.emissiveIntensity=.55+fitProgress*.85+.18*sin(time*5.5)
+    }
+
+    move=open||fitProgress>0?0:T.MathUtils.damp(move,speed,24,elapsed)
     gait+=elapsed*4*PI*speed
     const stride=sin(gait)*move, step=Math.abs(cos(gait))*move
     sit=T.MathUtils.damp(sit,seated?1:0,16,elapsed)
     const leap=Math.min(1,Math.abs(vy)*.29),pull=Math.sin(PI*reach/12)
     const breath=.007*sin(time*2.2+seat)
-    upper.position.y=breath+.041*step-.023*target+.132*sit
-    upper.rotation.x=.063*move+.18*leap+.33*pull-.088*sit
-    head.rotation.x=-.39+.053*move+.014*sin(time*2.6)+.023*target
+    upper.position.y=breath+.041*step-.023*target+.132*sit-.018*fitBlend
+    upper.rotation.x=.063*move+.18*leap+.33*pull-.088*sit+.14*fitBlend
+    head.rotation.x=-.39+.053*move+.014*sin(time*2.6)+.023*target+.22*fitBlend
     head.rotation.z=.022*stride
     cape.rotation.x=.49*leap-.51*sit+.295*move+.05*step+.024*sin(time*1.98+seat)
     cape.rotation.z=.09*stride
     for(let i=0;i<2;i++){
       const s=i?1:-1
       const boot=legs[i]
-      boot.position.x=s*(.125+.072*target)
+      boot.position.x=s*(.125+.072*target+.03*fitBlend)
       boot.position.z=s*stride*.229+s*.057*target+.218*sit
       boot.position.y=.476+.142*sit+.084*leap+.094*Math.max(0,s*cos(gait))*move
       boot.rotation.x=-s*stride*.27-.74*sit+leap*(i?.51:.86)
@@ -315,9 +400,29 @@ export function createActor(seat:0|1) {
       if(i===0){
         p.set(-.366+.347*lift,.584+.393*lift+.07*step,.168+.327*lift+stride*.118)
         elbow.set(-.385-.043*sin(lift*PI),.703+.101*lift,.018+.247*lift)
+        if(fitBlend>.001){
+          // Bring brass mirror frame centered in front of chest for clear seating visibility.
+          p.x=T.MathUtils.lerp(p.x,-.11,fitBlend)
+          p.y=T.MathUtils.lerp(p.y,.80,fitBlend)
+          p.z=T.MathUtils.lerp(p.z,.36,fitBlend)
+          elbow.x=T.MathUtils.lerp(elbow.x,-.32,fitBlend)
+          elbow.y=T.MathUtils.lerp(elbow.y,.74,fitBlend)
+          elbow.z=T.MathUtils.lerp(elbow.z,.16,fitBlend)
+        }
       }else{
-        p.set(.343-.197*lift,.585+.27*lift+.094*step,.153+.245*lift-stride*.294)
+        const carryLift=shardMode&&carrying?1:0
+        p.set(.343-.197*lift,.585+.27*lift+.094*step+.14*carryLift,.153+.245*lift-stride*.294+.13*carryLift)
         elbow.set(.347+.024*lift,.689+.06*lift,.027+.143*lift-stride*.114)
+        if(fitBlend>.001){
+          // Guide carried shard smoothly onto the mirror face as fitProgress climbs 0 -> 1.
+          const seatEase=fitProgress*fitProgress*(3-2*fitProgress)
+          p.x=T.MathUtils.lerp(p.x,T.MathUtils.lerp(.12,-.03,seatEase),fitBlend)
+          p.y=T.MathUtils.lerp(p.y,T.MathUtils.lerp(.94,.86,seatEase),fitBlend)
+          p.z=T.MathUtils.lerp(p.z,T.MathUtils.lerp(.38,.44,seatEase),fitBlend)
+          elbow.x=T.MathUtils.lerp(elbow.x,.29,fitBlend)
+          elbow.y=T.MathUtils.lerp(elbow.y,.77,fitBlend)
+          elbow.z=T.MathUtils.lerp(elbow.z,.18,fitBlend)
+        }
       }
       p.x+=s*.173*leap
       p.y+=.257*leap+.112*sit
@@ -326,7 +431,7 @@ export function createActor(seat:0|1) {
       bone(arm,shoulder,elbow)
       bone(wrist,elbow,p)
     }
-    grip.rotation.x=1.966-2.37*lift
+    grip.rotation.x=T.MathUtils.lerp(1.966-2.37*lift,.32,fitBlend)
   }
   update(0,0,0,0,0)
   return {root,mirror,update}

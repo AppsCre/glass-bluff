@@ -8,24 +8,28 @@ export const RADIUS=.39, EYE=1.5, WALK=3.8, SPRINT=7
 // Standing clearance for two coats and their sleeves. Walls only need to
 // stop the central body, so narrow furniture gaps can still be navigated.
 export const GUEST_GAP=.94
+export const SHARD_SLOTS=3
+export const SHARD_APERTURE_DEG=[8.5,9.8,11.1,12.4] as const
 const STATURE=1.74
-export type Input={forward:number,strafe:number,yaw:number,sprint:boolean,raise:boolean,use?:boolean,jump?:boolean}
+export type Input={forward:number,strafe:number,yaw:number,sprint:boolean,raise:boolean,use?:boolean,jump?:boolean,useHeld?:boolean}
 export type Person={
   id:number,name:string,x:number,y:number,z:number,yaw:number,
   fade:number,fades:number,banks:number,bot:boolean,safe:number,cool:number,
   seat:number,lift:number,vy:number,bounced:boolean,reach:number,
-  moving:boolean,raised:boolean,score:number,immune:number,lock:number,target:number,via:number
+  moving:boolean,raised:boolean,score:number,immune:number,lock:number,target:number,via:number,
+  fitted:number,carrying:number,fit:number
 }
 export type Catch={who:number,subject:number,via:number}
-type Point={x:number,y:number,z:number,lift?:number,seat?:number}
+export type Point={x:number,y:number,z:number,lift?:number,seat?:number}
 function eyes(p:Point){return p.y+EYE+(p.lift||0)+(p.seat?.132:0)}
-type Aim={target:number,via:number}
+export type Aim={target:number,via:number}
 type Bounds={bed:boolean,l:number,r:number,n:number,s:number,low:number,high:number}
 
 export function make(id:number,name:string):Person {
   const {x,y,z,yaw}=spawns[(id-1)%spawns.length]
   return {id,name,x,y,z,yaw,fade:FADE,fades:0,banks:0,bot:false,safe:0,cool:0,
-    seat:0,lift:0,vy:0,bounced:false,reach:0,moving:false,raised:false,score:0,immune:0,lock:0,target:0,via:-1}
+    seat:0,lift:0,vy:0,bounced:false,reach:0,moving:false,raised:false,score:0,immune:0,lock:0,target:0,via:-1,
+    fitted:0,carrying:0,fit:0}
 }
 
 const EPS=1e-8
@@ -57,13 +61,14 @@ function ground(x:number,y:number,z:number){
 
 // A guest can walk into a vacated spawn, including a disconnected player's
 // position. The 33 widely separated slots guarantee a spare at capacity.
-export function placeGuest(p:Person,others:Person[]){
+export type Spawn={x:number,y:number,z:number,yaw:number}
+export function placeGuest(p:Person,others:Person[],slots:readonly Spawn[]=spawns){
   const free=(v:Point)=>others.every(q=>q.id===p.id||Math.abs(q.y-v.y)>=STATURE||
     (q.x-v.x)**2+(q.z-v.z)**2>=GUEST_GAP**2)
   if(free(p))return
-  const slot=spawns.find(free)
+  const slot=slots.find(free)??spawns.find(free)
   if(!slot)throw new Error('No unoccupied manor spawn')
-  Object.assign(p,slot,{moving:false,raised:false,seat:0,safe:0,lift:0,vy:0});drop(p)
+  Object.assign(p,slot,{moving:false,raised:false,seat:0,safe:0,lift:0,vy:0,fit:0});drop(p)
 }
 
 function sweep(p:Point,dx:number,dz:number,others?:Person[],self?:number){
@@ -196,7 +201,7 @@ function intersects(b:Bounds,x:number,y:number,z:number,dx:number,dy:number,dz:n
   return a<=c+EPS
 }
 
-function clear(x:number,y:number,z:number,X:number,Y:number,Z:number){
+export function clear(x:number,y:number,z:number,X:number,Y:number,Z:number){
   const dx=X-x,dy=Y-y,dz=Z-z
   // The floor has two openings. Never see through a stair's opaque underside.
   if((y<HEIGHT)!==(Y<HEIGHT)){
@@ -252,12 +257,18 @@ export function visible(p:Point,q:Point,via=-1){
   return Math.abs(p.y-q.y)<=HEIGHT/2&&clear(p.x,eyes(p),p.z,q.x,eyes(q),q.z)
 }
 
-const aperture=Math.tan(11*Math.PI/180)
-const panes=[0,HEIGHT].map(y=>mirrors.map((m,i)=>({m,i})).filter(v=>v.m.y===y))
+const defaultAperture=Math.tan(11*Math.PI/180)
+const stageApertures=SHARD_APERTURE_DEG.map(d=>Math.tan(d*Math.PI/180))
+export function apertureFor(p:Person,shardMode=false,growth=true){
+  if(!shardMode||!growth)return defaultAperture
+  return stageApertures[Math.max(0,Math.min(SHARD_SLOTS,p.fitted))]
+}
+export const panes=[0,HEIGHT].map(y=>mirrors.map((m,i)=>({m,i})).filter(v=>v.m.y===y))
 // Test the finite mirror against both edges of the viewing cone before
 // looking for targets. A bank is ranked against its true reflected bearing.
-export function candidate(p:Person,players:Person[]):Aim|null{
+export function candidate(p:Person,players:Person[],shardMode=false,growth=true):Aim|null{
   if(p.safe||p.reach||p.vy)return null
+  const aperture=apertureFor(p,shardMode,growth)
   const sx=Math.sin(p.yaw),sz=-Math.cos(p.yaw)
   let best:Aim|null=null,err=Infinity,dist=Infinity
   function consider(q:Person,via:number,c:Point|null){
@@ -289,19 +300,23 @@ export function candidate(p:Person,players:Person[]):Aim|null{
   return best
 }
 
-export function step(players:Person[],inputs:Map<number,Input>):Catch[]{
+export function stepMove(players:Person[],inputs:Map<number,Input>){
   // Stable seat order even after reconnections. Each sweep considers
   // everyone else's current position, with no post-step teleportation.
   for(const p of [...players].sort((a,b)=>a.id-b.id)){
     if(p.immune>0)p.immune--
     move(p,inputs.get(p.id)??{forward:0,strafe:0,yaw:p.yaw,sprint:false,raise:false},players)
   }
+}
+
+export function stepCatch(players:Person[],opts?:{shardMode?:boolean,growth?:boolean}):Catch[]{
+  const shardMode=!!opts?.shardMode,growth=opts?.growth!==false
   // First sample every lock. Only then settle distinct subjects simultaneously.
   // Reciprocal portraits both count. Exact ties over one subject leave it free.
   const finish=new Map<number,Person|null>()
   for(const p of players){
     if(!p.raised||p.safe)continue
-    const aim=candidate(p,players)
+    const aim=candidate(p,players,shardMode,growth)
     if(!aim){drop(p);continue}
     p.lock=p.target===aim.target&&p.via===aim.via?p.lock+1:1
     p.target=aim.target;p.via=aim.via
@@ -313,25 +328,32 @@ export function step(players:Person[],inputs:Map<number,Input>):Catch[]{
     const winner=finish.get(p.id)
     if(winner){
       events.push({who:winner.id,subject:p.id,via:winner.via})
-      winner.score++;p.immune=IMMUNITY
+      if(!shardMode)winner.score++
+      p.immune=IMMUNITY
     }
   }
   for(const p of players)if(finish.has(p.target))drop(p)
   return events.sort((a,b)=>a.subject-b.subject)
 }
 
+export function step(players:Person[],inputs:Map<number,Input>,opts?:{shardMode?:boolean,growth?:boolean}):Catch[]{
+  stepMove(players,inputs)
+  return stepCatch(players,opts)
+}
 
-export function restart(p:Person,slot=p.id){
+
+export function restart(p:Person,slot=p.id,slots:readonly Spawn[]=spawns){
   const {id,name,bot}=p
-  Object.assign(p,make(slot,name),{id,bot})
+  const pos=slots[(slot-1)%slots.length]
+  Object.assign(p,make(slot,name),pos,{id,bot})
   brains.delete(p)
 }
 
 // Offline guests use the same finite sight lines and controls as humans. Build a
 // walk graph lazily, checking the actual body at each stair, door and furnishing.
-type Mark=Point&{links:Mark[]}
+export type Mark=Point&{links:Mark[]}
 let graph:Map<number,Mark[]>|undefined
-function fits(x:number,y:number,z:number){
+export function fits(x:number,y:number,z:number){
   for(const b of nearby(x,z)){
     if(b.high<=y+.25||b.low>=y+STATURE)continue
     const dx=Math.max(0,b.l-x,x-b.r),dz=Math.max(0,b.n-z,z-b.s)
@@ -339,8 +361,9 @@ function fits(x:number,y:number,z:number){
   }
   return true
 }
-function canWalk(a:Point,b:Point){
+export function canWalk(a:Point,b:Point){
   const n=Math.ceil(Math.hypot(a.x-b.x,a.z-b.z)/.22)
+  if(!n)return true
   const dx=(b.x-a.x)/n,dz=(b.z-a.z)/n
   const pos={x:a.x,y:a.y,z:a.z}
   for(let i=0;i<n;i++)sweep(pos,dx,dz)
@@ -380,7 +403,7 @@ function nearest(p:Point){
   }
   return best
 }
-function route(p:Point,goal:Point,players:Person[]){
+export function route(p:Point,goal:Point,players:Person[]){
   const start=nearest(p),end=nearest(goal),path:Mark[]=[]
   if(!start||!end)return path
   // Prefer open corridors. A blocked aisle can clear again by the
@@ -409,7 +432,7 @@ function route(p:Point,goal:Point,players:Person[]){
 
 type Brain={route:Mark[],seek:number,aim:Aim|null,raiseAt:number,until:number,next:number,patrol:number,stuck:number}
 const brains=new WeakMap<Person,Brain>()
-function look(p:Person,q:Point){
+export function look(p:Person,q:Point){
   const delta=Math.atan2(q.x-p.x,p.z-q.z)-p.yaw
   return Math.atan2(Math.sin(delta),Math.cos(delta))
 }

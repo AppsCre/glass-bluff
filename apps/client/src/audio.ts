@@ -19,6 +19,7 @@ export class Sound{
  private airShimmerGain?:GainNode
  private music=new MusicEngine()
  private variation=0
+ private lastDropAt=0
  gain=.64
  musicGain=.7
  ambienceGain=.7
@@ -91,6 +92,55 @@ export class Sound{
   else if(kind==='land'){v(120,.075,.09,0,false,0,.003,64);v(520,.065,.08,0,true,0,.004,260,1.2)}
   else if(kind==='bounce'){v(110,.11,.19,0,false,0,.005,215);v(280,.07,.16,.02,true,0,.01,620,1.6)}
   else if(kind==='tick'){v(1680,.038,.045,0,false,0,.002,1520);v(92,.06,.11,0,false,0,.004,58)}
+ }
+ playShard(kind:'pickup'|'fit_start'|'fit_done'|'fit_final'|'drop'|'break'|'return',pan=0,scale=1){
+  if(!this.ctx||this.muted||document.hidden||scale<=.04)return
+  const p=Math.max(-1,Math.min(1,pan)),s=Math.max(.08,Math.min(1,scale))
+  const v=this.voice.bind(this)
+  const now=this.ctx.currentTime
+  if(kind==='drop'){
+   // Throttle nearby simultaneous drops so they never drown out your own catch or break.
+   if(now-this.lastDropAt<.09&&s<.85)return
+   this.lastDropAt=now
+   v(2350,.11*s,.09,0,false,p,.001,1820)
+   v(3200,.14*s,.07,0,true,p,.002,1600,2.2)
+   v(1920,.075*s,.085,.072,false,p,.001,1640)
+   v(2650,.07*s,.06,.135,true,p,.002,1450,2.4)
+   return
+  }
+  if(kind==='pickup'){
+   // Small crisp glass tick + slight upward lift.
+   v(2480,.085*s,.075,0,false,p,.001,2920)
+   v(1240,.065*s,.12,.015,false,p,.003,1660)
+   v(3800,.06*s,.05,0,true,p,.002,2900,3.2)
+  }else if(kind==='fit_start'){
+   // Quiet glass-on-brass contact (distinctly NOT the success ring).
+   v(920,.05*s,.075,0,false,p,.004,780)
+   v(1750,.065*s,.065,0,true,p,.005,1120,2.8)
+  }else if(kind==='fit_done'){
+   // Short seating click + clean upper harmonic ring.
+   v(3400,.12*s,.055,0,true,p,.001,2600,3.6)
+   v(1318,.10*s,.32,.012,false,p,.002,1322)
+   v(1976,.075*s,.40,.028,false,p,.003,1982)
+   v(2637,.045*s,.44,.045,false,p,.004,2644)
+  }else if(kind==='fit_final'){
+   // Longer, unmistakable completion chord audible to everyone.
+   this.music.duck('catch',true)
+   v(3600,.14*s,.06,0,true,p,.001,2800,3.8)
+   v(880,.10*s,.85,.01,false,p,.003,882)
+   v(1318,.095*s,.92,.04,false,p,.004,1322)
+   v(1760,.085*s,1.02,.08,false,p,.005,1766)
+   v(2637,.055*s,1.10,.12,false,p,.008,2646)
+  }else if(kind==='break'){
+   // Sharper chip/rattle from the mirror when a fitted piece is knocked free.
+   v(4100,.22*s,.12,0,true,p,.001,1150,1.6)
+   v(2520,.14*s,.14,0,false,p,.001,1480)
+   v(2280,.11*s,.13,.025,false,p,.001,1190)
+   v(1580,.085*s,.11,.085,false,p,.002,1260)
+  }else if(kind==='return'){
+   v(1568,.045*s,.26,0,false,p,.008,1860)
+   v(2349,.03*s,.30,.04,false,p,.01,2480)
+  }
  }
  level(){
   const hidden=document.hidden

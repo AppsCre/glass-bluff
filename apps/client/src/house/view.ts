@@ -6,10 +6,12 @@ import {CameraClearance} from './clearance'
 import {Lens} from './lens'
 import {Parquet,setLightTime} from './light'
 import {Hand} from './hand'
+import {ShardsView} from './shards-view'
 import {createActor} from '../cast'
 import {paint,glow} from '../materials'
 import {solids,walls,mirrors,stairs,HEIGHT,roomId,center,type Box} from '../../../../packages/manor/plan'
 import {candidate,visible,contact,sofas,underfoot,interaction,HOLD,HZ,type Person} from '../../../../packages/manor/sim'
+import {FIT_TICKS,type Shard,type ShardEvent} from '../../../../packages/manor/shards'
 
 const {sin,cos,PI}=Math
 const vec=()=>new T.Vector3()
@@ -91,6 +93,7 @@ export class View {
  hand=new Hand()
  lens=new Lens()
  floor=new Parquet()
+ shardsView:ShardsView
  private fogTarget=new T.Color(0x213349)
  private stride=0
  private prevX=0
@@ -108,6 +111,7 @@ export class View {
   gl.info.autoReset=false
   gl.setClearColor(0x292030)
   this.world=estate(this.scene)
+  this.shardsView=new ShardsView(this.scene)
   this.clearance=new CameraClearance(this.scene)
   this.blockers=[...solids,...slabs]
   for(const a of stairs)for(let j=0;j<30;j++)this.blockers.push({x:a.x,z:a.foot-(j+.5)*8/30,y:0,w:a.w,d:8/30,h:(j+1)*HEIGHT/30})
@@ -187,10 +191,18 @@ export class View {
   if(mine){
    this.flash=isBank?1:.72
    this.bankFlash=isBank?1:0
+   this.hand.triggerCatch(this.time,isBank)
    if(!reduced)this.fovKick=isBank?-4.2:-2.4
   }
  }
- draw(p:Person,people:Person[],yaw:number,dt:number,running:boolean,reduced:boolean,opened=0,looted=0,playing=true){
+ burstShard(ev:ShardEvent,actor?:Person){
+  if(ev.kind==='fit_done'&&actor){
+   this.shardsView.burst({...ev,x:actor.x,y:actor.y,z:actor.z} as ShardEvent)
+   return
+  }
+  this.shardsView.burst(ev)
+ }
+ draw(p:Person,people:Person[],yaw:number,dt:number,running:boolean,reduced:boolean,opened=0,looted=0,playing=true,shardMode=false,shards:Shard[]=[],apertureGrowth=true){
   const {scene,camera:cam,gl}=this
   this.time+=dt
   setLightTime(reduced?0:this.time)
@@ -208,7 +220,7 @@ export class View {
    const facing=v.seat?PI-sofas[v.seat-1].turn*PI/2:own?yaw:v.yaw
    a.yaw+=wrap(facing-a.yaw)*(a.placed&&!own?ease:1)
    a.placed=true
-   a.update(a.yaw-PI/2,v.raised?10:0,v.moving&&!v.vy?(own&&running?1.25:1):0,this.time,dt,!!v.seat,v.vy,v.reach)
+   a.update(a.yaw-PI/2,v.raised?10:0,v.moving&&!v.vy?(own&&running?1.25:1):0,this.time,dt,!!v.seat,v.vy,v.reach,shardMode,v.fitted,v.carrying>0,v.fit/FIT_TICKS)
    const t=a.root.position
    const support=underfoot(v)
    this.shade.setMatrixAt(n++,mat.makeTranslation(t.x,v.y+support+.014,t.z))
@@ -232,7 +244,7 @@ export class View {
   this.fovKick=T.MathUtils.damp(this.fovKick,0,8.5,dt)
   this.prevX=p.x;this.prevZ=p.z;this.prevVy=p.vy;this.hasPrev=true
 
-  const searching=!p.raised&&(p.reach>0||interaction(p)?.kind==='draw')
+  const searching=!shardMode&&!p.raised&&(p.reach>0||interaction(p)?.kind==='draw')
   this.lean=T.MathUtils.damp(this.lean,searching?.62:0,11,dt)
   const pitch=bound(this.pitch+this.lean*.33,-.58,.92)
   const run=running&&p.moving&&!reduced
@@ -303,7 +315,7 @@ export class View {
     ;(tr.halo.material as T.MeshBasicMaterial).opacity=fade*.85
    }
   }
-  const target=candidate({...p,yaw},people)
+  const target=candidate({...p,yaw},people,shardMode,apertureGrowth)
   frustum.setFromProjectionMatrix(mat.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse))
   const choices:{i:number,value:number}[]=[]
   for(const [i,m] of mirrors.entries()){
@@ -347,11 +359,12 @@ export class View {
    if(rig.layers.mask!==mask)rig.traverse(obj=>obj.layers.mask=mask)
   }
   for(const animate of this.world.movements)animate(reduced?0:t)
+  this.shardsView.update(shardMode,shards,people.length,this.time,dt,reduced)
   gl.info.reset()
   gl.shadowMap.autoUpdate=false;gl.shadowMap.needsUpdate=false
   this.floor.draw(gl,scene,cam,p.y>HEIGHT-.02?HEIGHT:0)
   gl.shadowMap.needsUpdate=true
-  const fading=playing&&!p.safe&&p.fade<=8*HZ?bound(1-p.fade/(8*HZ),0,1):0
+  const fading=!shardMode&&playing&&!p.safe&&p.fade<=8*HZ?bound(1-p.fade/(8*HZ),0,1):0
   this.lens.render(gl,scene,cam,{
    time:this.time,
    lock:p.raised?bound(p.lock/HOLD,0,1):0,
@@ -361,7 +374,7 @@ export class View {
    safe:p.safe>0?Math.min(1,p.safe/(HZ*.8)):0,
    reduced
   })
-  this.hand.draw(gl,scene,p,people,this.actors,this.width,this.height,this.time)
+  this.hand.draw(gl,scene,p,people,this.actors,this.width,this.height,this.time,shardMode)
   this.frames++
   return target
  }
