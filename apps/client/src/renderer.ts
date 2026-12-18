@@ -29,7 +29,7 @@ export class Theatre{
  gl:T.WebGLRenderer
  scene=new T.Scene()
  cam=new T.OrthographicCamera(-12,12,8,-8,.1,80)
- actors=[porcelain('plum.v1')??createActor(0),porcelain('iris.v1')??createActor(1)]
+ actors=[porcelain('plum.v1')??createActor(0),porcelain('cobalt.v1')??createActor(1)]
  c:CanvasRenderingContext2D
  w=1;h=1;s=1;cy=1
  glass:Reflections
@@ -42,7 +42,7 @@ export class Theatre{
   this.gl.setClearColor(0x0c191d)
   this.img.src='./salon.webp'
   this.minis[0].src=cameo(this.gl,'plum.v1')
-  this.minis[1].src=cameo(this.gl,'iris.v1')
+  this.minis[1].src=cameo(this.gl,'cobalt.v1')
   this.c=overlay.getContext('2d')!
   this.cam.position.set(10,30*S,6+30*C);this.cam.lookAt(10,0,6)
   buildSalon(this.scene)

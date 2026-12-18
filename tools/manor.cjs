@@ -159,7 +159,8 @@ async function offline(b){
  console.log('file',await state(p))
  await snap(p,'offline');await p.close()
 }
-;(async()=>{
+module.exports={snap,page,state,aim,wait,click,record,errors}
+if(require.main===module)(async()=>{
  const b=await chromium.launch({channel:'chrome',headless:true,args:['--disable-background-networking','--enable-unsafe-swiftshader','--disable-renderer-backgrounding','--disable-background-timer-throttling']})
  try{
   for(const [id,fn] of Object.entries({visit,busy,party,service,offline}))if(process.argv.length===2||process.argv.slice(2).includes(id))await fn(b)

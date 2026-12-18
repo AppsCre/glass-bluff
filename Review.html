@@ -1,27 +1,131 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Glass Bluff · The Porcelain Portraitist</title>
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Porcelain Guests · Glass Bluff</title>
 <style>
-*{box-sizing:border-box}body{background:#102326;color:#f9ebd6;margin:auto;max-width:1320px;padding:4vw;font:17px/1.6 Georgia,serif}header,section{border-top:1px solid #9e7d50;padding:2.6rem 0}h1,h2{font-weight:400;line-height:1.06;letter-spacing:-.035em;margin:.4em 0;font-size:clamp(34px,5vw,76px)}h2{font-size:clamp(25px,3vw,45px)}nav,small{font:600 12px/2 system-ui;letter-spacing:.16em;text-transform:uppercase;color:#d6ad75}a{color:#f0cd95;text-underline-offset:5px}nav{display:flex;flex-wrap:wrap;gap:2em;margin:2em 0 0}img,video{width:100%;display:block}p{max-width:68ch;color:#d8d7ca}.duo{display:grid;grid-template-columns:1fr 1fr;gap:1vw;align-items:center}figure{margin:1.3rem 0}figcaption{color:#c4c4b7;margin-top:.7em;font-size:.9em}video{background:#182e31}a:hover{color:white}@media(max-width:680px){.duo{grid-template-columns:1fr}nav{gap:1em}}
+:root{color-scheme:dark;--g:#e6c589;--b:#927e5359;--p:#f8ecd6}
+*{box-sizing:border-box}
+body{margin:0;background:#102427;color:var(--p);font:16px/1.6 Georgia,serif;text-align:center}
+main,nav{max-width:1150px;margin:auto;width:93%}
+nav,header,section,footer{border-bottom:1px solid var(--b)}
+nav,.row,.group,.links,.label{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:10px}
+nav{padding:16px 0;justify-content:space-between}
+nav,.tag,button,.links,.label,small{font:600 12px/1.4 system-ui,sans-serif;letter-spacing:.08em}
+a{color:var(--g);text-underline-offset:4px}
+nav a,.links a{text-decoration:none}
+a:hover{text-decoration:underline}
+.tag,nav strong,small{color:var(--g);letter-spacing:.22em;text-transform:uppercase}
+nav .links{gap:24px}
+.play{border:1px solid var(--g);padding:8px 15px}
+header,section,footer{padding:45px 0}
+h1,h2,h3{font-weight:400;line-height:1.12;margin:0 0 21px}
+h1{font-size:clamp(37px,5vw,68px);letter-spacing:-.035em}
+h2{font-size:clamp(30px,4vw,46px);margin-top:12px}
+h3{font-size:clamp(21px,3vw,34px);font-style:italic;margin:4px 0 8px}
+.group{gap:0;flex-wrap:nowrap;border:1px solid var(--b);border-radius:2px;overflow:hidden}
+button{color:var(--p);background:#102427;cursor:pointer;padding:9px 15px;border:0;letter-spacing:.03em}
+button:hover{background:#335158}
+button[aria-pressed=true]{color:#102427;background:var(--g)}
+button:focus-visible{outline:2px solid white;outline-offset:-3px}
+.cast{display:grid;grid-template-columns:repeat(3,1fr);margin:28px auto;max-width:960px}
+figure{margin:0;min-width:0}
+figure+figure{border-left:1px solid var(--b)}
+figure img{width:100%;background:radial-gradient(ellipse,#395249 0%,transparent 70%)}
+figure a{font-size:14px}
+p{max-width:700px;margin:15px auto 24px;color:#d7d5c8}
+img,video{max-width:100%;display:block}
+video,.screen{width:100%;margin:23px auto;border:1px solid var(--b);border-radius:3px}
+video{max-height:72vh;background:#183036}
+.screen{display:block}.screen img{width:100%}
+.label{justify-content:space-around;color:var(--g);margin-bottom:10px;font-size:11px;letter-spacing:.02em;gap:0}
+.label span{flex:1}
+.hud{max-width:512px;margin:auto}
+.links{gap:12px 20px}
+section .row+.row{margin-top:10px}
+@media(max-width:680px){body{font-size:15px}nav{justify-content:center}nav .links{gap:12px}header,section,footer{padding:32px 0}button{padding:8px;font-size:11px}small{font-size:10px}.cast{margin:22px auto}.label{font-size:10px}.links{gap:10px}figure a{font-size:12px}}
 </style>
-<header><small>Glass Bluff &nbsp; / &nbsp; Atelier &nbsp; · &nbsp; 01</small><h1>The Porcelain Portraitist</h1>
-<p>The plum guest at Bellweather Manor. Open a plate for the full resolution, or enter the house to play a three-minute soirée against eleven bots.</p>
-<nav><a href="Glass%20Bluff.html">Play offline</a><a href="atelier/Pear.blend">Blender source</a><a href="apps/client/src/cast/Pear.glb">Browser GLB</a><a href="README.md">Build notes</a></nav></header>
-<section><small>01 &nbsp; / &nbsp; Form</small><h2>From the original to clay</h2>
-<figure><a href="evidence/01-form.jpg"><img alt="Original, then unpainted front, side, rear and elevated three quarter renders" src="evidence/01-form.jpg"></a>
-<figcaption>The original concept at left. The split hem and center seam are proposed back details. The fourth clay view approximates the game elevation. Actual player cameras appear below.</figcaption></figure></section>
-<section><small>02 &nbsp; / &nbsp; Finish</small><h2>Plum velvet and fired ivory</h2>
-<div class="duo"><a href="evidence/05-portrait.jpg"><img src="evidence/05-portrait.jpg" alt="The portraitist raising the mirror"></a>
-<div><video controls muted loop playsinline preload="metadata" src="evidence/turntable.mp4"></video><p>Blender studio portrait and a full rotation of the exported model in Three.js. The studio silver is a flat placeholder.</p></div></div>
-<figure><a href="evidence/02-wardrobe.jpg"><img src="evidence/02-wardrobe.jpg" alt="Four costume views"></a></figure>
-<figure><a href="evidence/04-craft.jpg"><img src="evidence/04-craft.jpg" alt="Temple paint, ruff and coat, grip, glass and chased reverse"></a></figure></section>
-<section><small>03 &nbsp; / &nbsp; Movement</small><h2>From tabletop to planted aim</h2>
-<video controls muted loop playsinline preload="metadata" src="evidence/contact.mp4"></video>
-<figure><a href="evidence/03-commit.jpg"><img src="evidence/03-commit.jpg" alt="Reach, low carry, raised and turned"></a>
-<figcaption>The pickup is a studio action. In the house the guest starts with the mirror in hand. Move to cancel a catch.</figcaption></figure></section>
-<section><small>04 &nbsp; / &nbsp; Play</small><h2>Inside the glass</h2>
-<video controls muted playsinline preload="metadata" poster="evidence/manor-restored.jpg" src="evidence/Fading.mp4"></video>
-<p>Recorded in two local Chrome sessions. Quiet intervals are cut. The host reaches critical time, catches the iris guest directly, banks a wall catch, then fades and returns under protection.</p>
-<div class="duo"><figure><img src="evidence/normal.jpg" alt="Manor starting view"><figcaption>One player and eleven bots</figcaption></figure><figure><img src="evidence/manor-double.jpg" alt="Two opponents holding mirrors"><figcaption>Simultaneous aim from the other seat</figcaption></figure></div>
-<div class="duo"><figure><img src="evidence/manor-wall.jpg" alt="Captured guest on the entrance door"><figcaption>The last catch on the entrance doors</figcaption></figure><figure><img src="evidence/critical.jpg" alt="Critical time"><figcaption>Eight seconds remaining</figcaption></figure></div><figure><img src="evidence/lesson.png" alt="Overhead duel in the Silver Salon"><figcaption>Silver Salon · overhead lesson</figcaption></figure>
-<div class="duo"><figure><img src="evidence/standings.jpg" alt="Results"><figcaption>End of the offline round</figcaption></figure><figure><img src="evidence/restart.jpg" alt="Next round"><figcaption>Automatic second round</figcaption></figure></div></section>
+<nav><strong>✧ &nbsp; Glass Bluff</strong><div class="links"><a href="#motion">Motion</a><a href="#manor">Manor</a><a href="#glass">HUD</a><a href="#house">Crowd</a><a class="play" href="Glass%20Bluff.html">Play offline ↗</a></div></nav>
+<main>
+<header>
+<h1>The Porcelain Guests</h1>
+<div class="row"><div class="group" id="view"></div><div class="group" id="surface"></div></div>
+<div class="cast"></div>
+<div class="links"><a href="evidence/collection/amber-finish.jpg">Full turnaround ↗</a><a href="evidence/collection/cobalt-form.jpg">First fitting</a><a href="evidence/collection/amber-form.jpg">Three blockouts</a></div>
+</header>
+<section id="motion">
+<small>01 &nbsp; / &nbsp; The hand mirror</small><h2>From pickup to release</h2>
+<p>The first 6½ seconds play the exported action on all three guests. The game starts with the mirror in hand. Watch each guest plant, turn to aim, then step away to cancel.</p>
+<video controls playsinline preload="metadata" src="evidence/collection/motion.mp4"></video>
+<div class="links"><a href="evidence/collection/pickup.mp4">Original action</a><a href="evidence/collection/plum-play.mp4">Plum in play</a><a href="evidence/collection/cobalt-play.mp4">Cobalt in play</a><a href="evidence/collection/amber-play.mp4">Amber in play</a></div>
+</section>
+<section id="manor">
+<small>02 &nbsp; / &nbsp; Gameplay camera</small><h2>Inside the manor</h2>
+<div class="row"><div id="player" class="group"></div></div>
+<div class="row"><div id="scene" class="group"></div></div>
+<a class="screen" id="playFrame"><img alt="Gameplay capture"></a>
+<p id="caption"></p>
+<div class="links"><a href="evidence/collection/cobalt-cobalt-direct.jpg">Two Cobalts aiming</a><a href="evidence/collection/cobalt-cobalt-trophy.jpg">Matching guests after capture</a><a href="evidence/collection/plum-cobalt-reverse.jpg">Second player’s camera</a></div>
+</section>
+<section id="glass">
+<small>03 &nbsp; / &nbsp; The HUD mirror</small><h2>Fading in the glass</h2>
+<div class="hud"><div class="label"><span>Start</span><span>5 seconds</span><span>After catch</span><span>Respawn</span></div><img src="evidence/collection/portraits.png" alt="Plum, Cobalt and Amber shown in the HUD before fading, at five seconds, after a catch and after returning"></div>
+<p>Each row follows one guest. The cracks and fading belong to the HUD. The captured miniature keeps the other guest’s original finish.</p>
+<div class="links"><a href="evidence/collection/cobalt-plum-fade-five.jpg">Cobalt at five seconds</a><a href="evidence/collection/amber-plum-fade-five.jpg">Amber at five seconds</a><a href="evidence/collection/amber-plum-fade-five-reverse.jpg">Plum at five seconds</a></div>
+</section>
+<section id="house">
+<small>04 &nbsp; / &nbsp; The entrance hall</small><h2>A crowded house</h2>
+<div class="row"><div class="group" id="seats"></div><div class="group" id="pose"></div></div>
+<a class="screen" id="crowd"><img alt="Local performance test in the entrance hall"></a>
+<p id="numbers"></p>
+<div class="links"><a href="evidence/collection/bots12.json">12-guest measurements</a><a href="evidence/collection/lan32.json">32-seat measurements</a></div>
+</section>
+<footer><div class="links"><a href="README.md">Build notes &amp; checks</a><a href="atelier/manifest.json">Rig &amp; recipes</a><a href="apps/client/src/cast/">Runtime assets</a><a href="Glass%20Bluff.html">Enter the manor ↗</a></div></footer>
+</main>
+<script>
+const $=s=>document.querySelector(s), dir='evidence/collection/',names=['Plum','Cobalt','Amber'],values={}
+function group(id,options,first,fn){
+ const el=$('#'+id)
+ options.forEach((s,i)=>{
+  const b=document.createElement('button')
+  b.textContent=s
+  b.onclick=()=>{values[id]=i;[...el.children].forEach((n,j)=>n.setAttribute('aria-pressed',i===j));fn()}
+  el.append(b)
+ })
+ values[id]=first
+ el.children[first].setAttribute('aria-pressed',true)
+}
+function show(el,id,alt){
+ const a=$(el)
+ a.href=a.firstElementChild.src=dir+id+'.jpg'
+ a.firstElementChild.alt=alt
+}
+function models(){
+ document.querySelectorAll('figure img').forEach((im,i)=>{
+  im.src=dir+names[i].toLowerCase()+'-'+(values.surface?'form':'finish')+values.view+'.png'
+  im.style.filter=values.surface?'grayscale(1)':''
+  im.alt=names[i]+' '+['front','three-quarter','rear'][values.view]
+ })
+}
+for(const name of names)$('.cast').insertAdjacentHTML('beforeend','<figure><img width="400" style="aspect-ratio:400/580"><figcaption><h3>'+name+'</h3><a href="atelier/'+name+'.blend">Blender file ↓</a></figcaption></figure>')
+group('view',['Front','Three-quarter','Rear'],1,models)
+group('surface',['Finish','Blockout'],0,models)
+models()
+function manor(){
+ const i=values.player,j=values.scene,n=names[i].toLowerCase(),match=['plum-cobalt','cobalt-plum','amber-cobalt'][i]
+ const cap=j<3?names[i]+' facing '+(i===1?'Plum':'Cobalt')+'. The same direct catch scored one point and the same wall route added three for each design.':j===3?'The wall mirror shows the front and the camera shows the back.':j===4?'Library light on the silhouette and collar.':'The captured guest appears in the private miniature.'
+ $('#caption').textContent=cap
+ show('#playFrame',j===3?n+'-glass':j===4?n+'-dim':match+'-'+['start','direct','wall','','','trophy'][j],cap)
+}
+group('player',names,0,manor)
+group('scene',['Pair','Direct','Wall','Mirror','Dim','Trophy'],0,manor)
+manor()
+function crowd(){
+ const lan=values.seats,j=values.pose,cap=lan?'One Chrome player and 31 scripted local connections. The entrance hall held 13 guests at the final count. Carry and raised views averaged about 60 FPS. Overlapping guests can obscure one another.':'One offline player and eleven bots. The three designs shared the house at about 60 FPS in both carry and raised views.'
+ $('#numbers').textContent=cap
+ show('#crowd',(lan?'lan32':'bots12')+['','-standing','-raised','-names'][j],cap)
+}
+group('seats',['12 guests','32 seats'],1,crowd)
+group('pose',['Room','Carry','Raised','Names'],0,crowd)
+crowd()
+</script>
 </html>

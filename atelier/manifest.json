@@ -1,42 +1,178 @@
 {
-  "version": 1,
+  "version": 2,
   "model": "../apps/client/src/cast/Pear.glb",
-  "source": "Pear.blend",
+  "source": "Plum.blend",
   "units": "metres",
   "height": 1.74,
   "origin": "Root at ground between heels",
-  "axes": {"Blender":{"up":"+Z","front":"-Y"},"glTF":{"up":"+Y","front":"+Z"}},
+  "axes": {
+    "Blender": {
+      "up": "+Z",
+      "front": "-Y"
+    },
+    "glTF": {
+      "up": "+Y",
+      "front": "+Z"
+    }
+  },
   "armature": "Portraitist",
   "binding": "one armature, rigid bone children",
   "mount": {
     "hand": "HandL",
     "joint": "Grip",
-    "positionInHand": [0,0,0.05],
-    "normal": [0,0,1],
-    "up": [0,1,0],
+    "positionInHand": [
+      0,
+      0,
+      0.05
+    ],
+    "normal": [
+      0,
+      0,
+      1
+    ],
+    "up": [
+      0,
+      1,
+      0
+    ],
     "mirrorSubtree": "Grip",
     "apertureJoint": "GlassOrigin",
-    "apertureInGrip": [0,0.29,0.015],
+    "apertureInGrip": [
+      0,
+      0.29,
+      0.015
+    ],
     "planeOffset": 0.00075,
-    "clearRadii": [0.1225,0.1675],
+    "clearRadii": [
+      0.1225,
+      0.1675
+    ],
     "surface": "GlassOrigin_PlayableSilver",
     "material": "PlayableSilver",
     "authority": "decorative aperture, never a collision or capture test"
   },
-  "skeleton": {"armLinks":[0.22,0.22],"legLinks":[0.24,0.2175],"shoulderWidth":0.42,"manorCapsuleRadius":0.39,"manorEye":1.5},
+  "skeleton": {
+    "armLinks": [
+      0.22,
+      0.22
+    ],
+    "legLinks": [
+      0.24,
+      0.2175
+    ],
+    "shoulderWidth": 0.42,
+    "manorCapsuleRadius": 0.39,
+    "manorEye": 1.5
+  },
   "animation": {
     "baked": "Pickup_Carry_Plant_Aim_Lower",
-    "fps":24,
-    "frames":[0,156],
-    "markers":{"reach":0,"contact":23,"lift":32,"carry":54,"raise":66,"plant":80,"aim":88,"reverse":104,"lower":128,"neutral":144},
-    "runtime":"../apps/client/src/cast/pear.ts",
-    "procedural":["neutral","low carry","start","walk","run","strafe","turn","stop","plant","raise","aim","cancel","lower","sit","jump","drawer reach"],
-    "translation":"simulation",
-    "fade":"HUD only"
+    "fps": 24,
+    "frames": [
+      0,
+      156
+    ],
+    "markers": {
+      "reach": 0,
+      "contact": 23,
+      "lift": 32,
+      "carry": 54,
+      "raise": 66,
+      "plant": 80,
+      "aim": 88,
+      "reverse": 104,
+      "lower": 128,
+      "neutral": 144
+    },
+    "runtime": "../apps/client/src/cast/pear.ts",
+    "procedural": [
+      "neutral",
+      "low carry",
+      "start",
+      "walk",
+      "run",
+      "strafe",
+      "turn",
+      "stop",
+      "plant",
+      "raise",
+      "aim",
+      "cancel",
+      "lower",
+      "sit",
+      "jump",
+      "drawer reach"
+    ],
+    "translation": "simulation",
+    "fade": "HUD only"
   },
-  "recipes":[
-    {"head":"pear.v1","face":"briar.v1","collar":"ruff.v1","coat":"brocade.v1","palette":"plum.v1","accessory":"none.v1"},
-    {"head":"pear.v1","face":"briar.v1","collar":"ruff.v1","coat":"brocade.v1","palette":"iris.v1","accessory":"none.v1"},
-    {"head":"pear.v1","face":"briar.v1","collar":"ruff.v1","coat":"brocade.v1","palette":"wine.v1","accessory":"none.v1"}
+  "recipes": [
+    {
+      "head": "pear.v1",
+      "face": "briar.v1",
+      "collar": "ruff.v1",
+      "coat": "brocade.v1",
+      "palette": "plum.v1",
+      "accessory": "none.v1"
+    },
+    {
+      "head": "jar.v1",
+      "face": "cornflower.v1",
+      "collar": "scallop.v1",
+      "coat": "willow.v1",
+      "palette": "cobalt.v1",
+      "accessory": "none.v1"
+    },
+    {
+      "head": "cushion.v1",
+      "face": "sienna.v1",
+      "collar": "stand.v1",
+      "coat": "laurel.v1",
+      "palette": "amber.v1",
+      "accessory": "none.v1"
+    }
+  ],
+  "original": "Pear.blend",
+  "slots": {
+    "head": [
+      "Pear"
+    ],
+    "collar": [
+      "Chest"
+    ],
+    "coat": [
+      "Chest",
+      "ArmL",
+      "ArmR",
+      "ElbowL",
+      "ElbowR"
+    ]
+  },
+  "kits": {
+    "cobalt.v1": {
+      "scene": "Cobalt.blend",
+      "parts": "../apps/client/src/cast/Cobalt.glb"
+    },
+    "amber.v1": {
+      "scene": "Amber.blend",
+      "parts": "../apps/client/src/cast/Amber.glb"
+    }
+  },
+  "legacy": [
+    {
+      "head": "pear.v1",
+      "face": "briar.v1",
+      "collar": "ruff.v1",
+      "coat": "brocade.v1",
+      "palette": "iris.v1",
+      "accessory": "none.v1"
+    },
+    {
+      "head": "pear.v1",
+      "face": "briar.v1",
+      "collar": "ruff.v1",
+      "coat": "brocade.v1",
+      "palette": "wine.v1",
+      "accessory": "none.v1"
+    }
   ]
 }

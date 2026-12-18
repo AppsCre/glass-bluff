@@ -12,7 +12,8 @@ try{
  const report=await p.evaluate(async()=>{
   const {ready,porcelain}=await import('/src/cast/pear.ts')
   await ready
-  const hero=porcelain('plum.v1'),obj=n=>hero.root.getObjectByName(n)
+  return ['plum.v1','cobalt.v1','amber.v1'].map(id=>{
+  const hero=porcelain(id),obj=n=>hero.root.getObjectByName(n)
   const sample=(n)=>obj(n).getWorldPosition(hero.root.position.clone())
   const direction=()=>hero.mirror.getWorldDirection(hero.root.position.clone())
   let drift=0,normalError=0,steps=0,prev=null
@@ -31,9 +32,10 @@ try{
     normalError=Math.max(normalError,Math.hypot(n.x-Math.sin(yaw),n.y,n.z-Math.cos(yaw)))
    }
   }
-  return {samples:240,framesWithMovingFoot:steps,maxSupportDrift:drift,maxGlassDirectionError:normalError}
+  return {id,samples:240,framesWithMovingFoot:steps,maxSupportDrift:drift,maxGlassDirectionError:normalError}
+  })
  })
  console.log(report)
- assert(report.framesWithMovingFoot>40&&report.maxSupportDrift<1e-5&&report.maxGlassDirectionError<1e-5)
- writeFileSync('evidence/pivot.json',JSON.stringify(report,null,2))
+ assert(report.every(r=>r.framesWithMovingFoot>40&&r.maxSupportDrift<1e-5&&r.maxGlassDirectionError<1e-5))
+ writeFileSync('evidence/collection/pivot.json',JSON.stringify(report,null,2))
 }finally{await b.close();await vite.close()}

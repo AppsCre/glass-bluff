@@ -1,5 +1,5 @@
 import {preference,cameo} from '../cast/pear'
-import {catalogue,look as finish,recipe,houseLook} from '../../../../packages/manor/recipe'
+import {catalogue,labels,look as finish,recipe,houseLook} from '../../../../packages/manor/recipe'
 import './style.css'
 import {View} from './view'
 import {ManorLink} from '../online/manor'
@@ -43,7 +43,7 @@ export function installHouse(sound:Sound,opts:Options,apply:()=>void,legacy:()=>
  holder.insertAdjacentHTML('beforeend','<div id="roundClock" hidden></div><div id="fadeDial" hidden><div id="enamel"><img id="likeness" alt="Your reflection"></div><span id="charge">30</span><svg viewBox="0 0 100 100"><path d="M17 10L28 34 21 42 42 60 20 82M28 34L43 28 46 21M42 60L36 78 48 96M82 12L75 34 64 38 69 57 57 70 72 88M69 57L92 50"/></svg></div><div id="prompt" hidden></div><section id="results" hidden><div><small id="resultHeading"></small><h2 id="victor"></h2><div id="podium"></div><p id="myResult"></p><div id="nextBar"><i></i></div><b id="nextRound"></b></div></section>')
  holder.insertAdjacentHTML('beforeend','<figure hidden id="trophy"><img alt=""><figcaption></figcaption></figure>')
  const portrait=$<HTMLImageElement>('likeness'),trophy=$('trophy')
- const tailor=()=>'<label>Porcelain finish<select id="tailor">'+catalogue.map((key,i)=>'<option value="'+key+'" '+(preference()===key?'selected':'')+'>'+['Plum','Iris','Claret'][i]+'</option>').join('')+'</select></label>'
+ const tailor=()=>'<label>Porcelain guest<select id="tailor">'+catalogue.map(key=>'<option value="'+key+'" '+(preference()===key?'selected':'')+'>'+labels[key]+'</option>').join('')+'</select></label>'
  function restore(fade:boolean){
   portrait.getAnimations().forEach(a=>a.cancel())
   if(!opts.reduced)portrait.animate(fade?[{opacity:0},{opacity:0,offset:.18},{opacity:1}]:[{filter:'brightness(1.6)'},{filter:'brightness(1)'}],{duration:fade?880:380})
@@ -319,7 +319,7 @@ export function installHouse(sound:Sound,opts:Options,apply:()=>void,legacy:()=>
       const snapshot=recipe(captured.look)
       trophy.dataset.look=snapshot.palette
       trophy.querySelector('img')!.src=cameo(view.gl,snapshot.palette)
-      trophy.querySelector('figcaption')!.textContent=captured.name+(captured.bot?' · Bot':'')
+      trophy.querySelector('figcaption')!.textContent=captured.name+(captured.bot?' · Bot':'')+' · '+e.subject
       void view.trophy.hang(trophy.querySelector('img')!,trophy.querySelector('figcaption')!.textContent!)
       trophy.hidden=false
      }
@@ -350,8 +350,8 @@ export function installHouse(sound:Sound,opts:Options,apply:()=>void,legacy:()=>
   }
   if(playing){
    const life=Math.min(1,p.fade/FADE)
-   portrait.style.filter='saturate('+life+') sepia('+(.23*(1-life))+') brightness('+(1.37-.37*life)+')'
-   portrait.style.opacity=String(.45+.55*life)
+   portrait.style.filter='saturate('+life+') sepia('+(.23*(1-life))+') brightness('+(1.08-.08*life)+')'
+   portrait.style.opacity=String(.57+.43*life)
   }
   meter.style.setProperty('--life',(360*Math.min(1,p.fade/FADE))+'deg')
   $('charge').textContent=seconds+'s'
@@ -485,7 +485,7 @@ export function installHouse(sound:Sound,opts:Options,apply:()=>void,legacy:()=>
    mark.classList.toggle('mirror',!!aim&&aim.via>=0)
    if(focus&&other&&aim){
     mark.style.transform='translate('+Math.round(focus.x)+'px,'+Math.round(focus.y)+'px)'
-    $('aimlabel').textContent=other.name+(other.bot?' · Bot':'')+(aim.via>=0?' · Mirror +3':'')
+    $('aimlabel').textContent=other.name+(other.bot?' · Bot':'')+' · '+other.id+(aim.via>=0?' · Mirror +3':'')
     $('ret').style.setProperty('--lock',p.lock/HOLD*360+'deg')
    }
    musicDirector.update(sound,{
@@ -505,7 +505,7 @@ export function installHouse(sound:Sound,opts:Options,apply:()=>void,legacy:()=>
    $('ranking').hidden=!keys.has('Tab')
    if(keys.has('Tab')){
     const board=standings(agents)
-    $('ranking').textContent='Points  ·  ♙ House guest\n'+board.map((a,i)=>(i+1)+'.  '+a.name+(a.bot?' · Bot':'')+(a.id===me?' ◆':'')+'    '+a.score).join('\n')
+    $('ranking').textContent='Points  ·  ♙ House guest\n'+board.map((a,i)=>(i+1)+'.  '+a.name+(a.bot?' · Bot':'')+' · '+a.id+(a.id===me?' ◆':'')+'    '+a.score).join('\n')
    }
    if(mapOpen)map(p)
   }

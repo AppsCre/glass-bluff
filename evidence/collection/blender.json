@@ -1,0 +1,26 @@
+{
+  "Plum": {
+    "bones": 18,
+    "sharedMeshes": 20,
+    "action": "Pickup_Carry_Plant_Aim_Lower",
+    "frames": 157,
+    "maxPoseDifference": 1.1920928955078125e-07,
+    "intersections": {}
+  },
+  "Cobalt": {
+    "bones": 18,
+    "sharedMeshes": 20,
+    "action": "Pickup_Carry_Plant_Aim_Lower",
+    "frames": 157,
+    "maxPoseDifference": 1.1920928955078125e-07,
+    "intersections": {}
+  },
+  "Amber": {
+    "bones": 18,
+    "sharedMeshes": 20,
+    "action": "Pickup_Carry_Plant_Aim_Lower",
+    "frames": 157,
+    "maxPoseDifference": 1.1920928955078125e-07,
+    "intersections": {}
+  }
+}

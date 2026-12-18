@@ -1,0 +1,61 @@
+{
+  "browser": "159.0.8154.108",
+  "viewport": [
+    1280,
+    760
+  ],
+  "peers": 0,
+  "entrance": 0,
+  "results": [
+    {
+      "count": 12,
+      "looks": [
+        "plum.v1",
+        "cobalt.v1",
+        "amber.v1",
+        "plum.v1",
+        "cobalt.v1",
+        "amber.v1",
+        "plum.v1",
+        "cobalt.v1",
+        "amber.v1",
+        "plum.v1",
+        "cobalt.v1",
+        "amber.v1"
+      ],
+      "fps": 60.061563100746284,
+      "p95": 17.59999990463257,
+      "mean": 16.649583333730696,
+      "draws": 1533,
+      "tris": 3377196,
+      "mirrors": 2,
+      "raised": false,
+      "heap": 171402734
+    },
+    {
+      "count": 12,
+      "looks": [
+        "plum.v1",
+        "cobalt.v1",
+        "amber.v1",
+        "plum.v1",
+        "cobalt.v1",
+        "amber.v1",
+        "plum.v1",
+        "cobalt.v1",
+        "amber.v1",
+        "plum.v1",
+        "cobalt.v1",
+        "amber.v1"
+      ],
+      "fps": 60.03151654654475,
+      "p95": 17.59999990463257,
+      "mean": 16.657916666567324,
+      "draws": 842,
+      "tris": 2147226,
+      "mirrors": 2,
+      "raised": true,
+      "heap": 175825004
+    }
+  ]
+}

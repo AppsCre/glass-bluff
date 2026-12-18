@@ -1,12 +1,14 @@
+import {prepareWardrobe,template} from './wardrobe'
 import * as T from 'three'
 import {GLTFLoader,type GLTF} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import url from './Pear.glb?inline'
 import {look,type Look} from '../../../../packages/manor/recipe'
 
 let source:GLTF|undefined
-export const ready=new GLTFLoader().loadAsync(url).then(g=>{
+export const ready=new GLTFLoader().loadAsync(url).then(async g=>{
  for(const name of ['Root','Pear','Grip','GlassOrigin','HandL','ElbowL'])
   if(!g.scene.getObjectByName(name))throw Error('Missing porcelain joint '+name)
+ await prepareWardrobe(g.scene)
  source=g
  performance.mark('porcelain-decoded')
 }).catch(error=>console.warn('Using original cast',error))
@@ -26,7 +28,7 @@ const tilt=(x=0,y=0,z=0)=>q().setFromEuler(new T.Euler(x,y,z,'YXZ'))
 export function porcelain(style:Look){
  if(!source)return
  // Joint-parented rigid shells have no shared skeleton state between clones.
- const root=source.scene.clone(true),joint=(name:string)=>root.getObjectByName(name)!
+ const root=template(source.scene,style).clone(true),joint=(name:string)=>root.getObjectByName(name)!
  const chest=joint('Chest'),head=joint('Pear'),mirror=joint('GlassOrigin')
  root.traverse(o=>{
   if(!(o instanceof T.Mesh))return
