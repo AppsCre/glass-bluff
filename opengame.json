@@ -6,9 +6,13 @@
   "genre": "auto",
   "kind": "game",
   "build": {
-    "command": "npm run build",
+    "command": "VITE_MANOR_WS_URL=wss://glass-bluff-rooms.onrender.com/manor VITE_ROOM_URL=wss://glass-bluff-rooms.onrender.com/rooms npm run build",
     "output": "dist/client"
   },
   "controls": "auto",
-  "players": "auto"
+  "players": {
+    "mode": "private",
+    "min": 1,
+    "max": 16
+  }
 }
