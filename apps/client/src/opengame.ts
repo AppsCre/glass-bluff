@@ -1,6 +1,8 @@
 // Non-blocking OpenGame SDK bridge (ready, host pause, host mute, invite, player handle).
-// Uses the platform-injected global when running inside OpenGame and degrades
-// cleanly to a no-op locally or in the standalone offline edition.
+// Uses the bundled @opengamehq/sdk (or a platform-injected global, if present). The SDK
+// handshakes with the opengame.io page; locally and offline it resolves at once and its
+// invite link is null, so the game falls back to LAN links or a plain code.
+import {og as sdk} from '@opengamehq/sdk'
 type OgAudio={onHostMute?:(cb:(muted:boolean)=>void)=>void}
 type OgInvite={
  code?:string|null
@@ -23,6 +25,10 @@ declare global{
 }
 
 let readySent=false
+const bridge=():OgGlobal|undefined=>{try{return window.OpenGame?.og??(sdk as unknown as OgGlobal)}catch{return undefined}}
+let settle:()=>void=()=>{}
+/** Resolves once the SDK has finished init (invite code and link are known), or after 5 s. */
+export const openGameReady=new Promise<void>(r=>{settle=r;setTimeout(r,5000)})
 let hostPaused=false
 let hostMuted=false
 let cachedHandle=''
@@ -31,8 +37,8 @@ const muteListeners=new Set<(muted:boolean)=>void>()
 const handleListeners=new Set<(handle:string)=>void>()
 
 export function initOpenGame(){
- const og=window.OpenGame?.og
- if(!og)return
+ const og=bridge()
+ if(!og){settle();return}
  try{
   og.onPause?.(paused=>{
    hostPaused=!!paused
@@ -49,39 +55,42 @@ export function initOpenGame(){
    cachedHandle=(player?.handle||'').trim()
    for(const fn of handleListeners)fn(cachedHandle)
   })
-  void Promise.resolve(og.init?.()).catch(()=>{})
+  void Promise.resolve(og.init?.()).catch(()=>{}).finally(()=>{
+   const h=og.player?.handle;if(h&&!cachedHandle)cachedHandle=h.trim()
+   settle()
+  })
  }catch{}
 }
 
 export function signalOpenGameReady(){
  if(readySent)return
  readySent=true
- try{window.OpenGame?.og?.ready?.()}catch{}
+ try{bridge()?.ready?.()}catch{}
 }
 
 export function isOpenGameHost(){
  try{
-  return Boolean(window.OpenGame?.og||(typeof location!=='undefined'&&location.hostname.endsWith('.opengame.gg')))
+  return Boolean(window.OpenGame?.og||(typeof location!=='undefined'&&/\.(opengame\.gg|opengamesandbox\.com)$/.test(location.hostname)))
  }catch{return false}
 }
 
 export function getOpenGameInviteCode(){
  try{
-  const raw=window.OpenGame?.og?.invite?.code
+  const raw=bridge()?.invite?.code
   return typeof raw==='string'?raw.trim().toUpperCase():''
  }catch{return ''}
 }
 
 export function getOpenGameInviteLink(code:string){
  try{
-  const url=window.OpenGame?.og?.invite?.link?.(code)
+  const url=bridge()?.invite?.link?.(code)
   return typeof url==='string'&&/^https?:\/\//.test(url)?url:''
  }catch{return ''}
 }
 
 export function getOpenGameHandle(){
  try{
-  return (window.OpenGame?.og?.player?.handle||cachedHandle||'').trim()
+  return (bridge()?.player?.handle||cachedHandle||'').trim()
  }catch{return cachedHandle}
 }
 

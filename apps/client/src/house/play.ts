@@ -8,7 +8,7 @@ import {showGuest,hideGuest} from './showcase'
 import {ManorLink,clearSavedSession,savedSession,type HouseState} from '../online/manor'
 import type {Sound} from '../audio'
 import {ManorAudioDirector} from '../manor-audio'
-import {getOpenGameHandle,getOpenGameInviteCode,isHostPaused,onHostPause,onOpenGameHandle} from '../opengame'
+import {getOpenGameHandle,getOpenGameInviteCode,isHostPaused,onHostPause,onOpenGameHandle,openGameReady} from '../opengame'
 import {advance,newRound,newShardRound,resetShardMatch,soleWinner,standings,validateName,DURATION,INTERMISSION,NAME_MAX,type Result} from '../../../../packages/manor/round'
 import {sofas,drawers,interaction,contact,clear,visible,FADE,make,SHARD_SLOTS,HOLD,HZ,type Input,type Person,type Catch} from '../../../../packages/manor/sim'
 import {visit} from '../../../../packages/manor/tour'
@@ -598,6 +598,9 @@ let round=newRound(),use=false,jumpBuffer=0,lastRound=0,lastFade=0,previousTime=
    }else{
     party(incoming)
    }
+  }else{
+   // Opened from an OpenGame invite: the code arrives once the SDK settles.
+   void openGameReady.then(()=>{const code=getOpenGameInviteCode();if(code&&!active&&!panel.open)party(code)})
   }
  }
  function announce(text:string,seconds=2.8){message=text;portraitTimer=performance.now()+seconds*1000}
