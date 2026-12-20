@@ -27,7 +27,6 @@ function apply(){
 initOpenGame()
 await ready
 onHostMute(()=>apply())
-onHostPause(paused=>{if(paused&&mode!=='home'&&mode!=='friend'&&!menu)settings()})
 apply()
 sound.setMusicMood('title')
 const wakeOnce=()=>{sound.wake();window.removeEventListener('pointerdown',wakeOnce);window.removeEventListener('keydown',wakeOnce)}
@@ -42,6 +41,8 @@ type Mode='home'|'house'|'local'|'learn'|'friend'
 let stage:Theatre|undefined,mode:Mode='home',match=createMatch(),room:FriendRoom|undefined,me:Seat=0
 let proof:Proof|null=null,lesson=0,house=createHouse(1,'easy',1),historyList:Proof[]=[],inspect=-1
 let menu='',lastRoom='',hudStamp='',drawCount=0,acc=0,lastTime=0,preparing=false
+// Registered after mode and menu exist: inside OpenGame the host can report a pause straight away.
+onHostPause(paused=>{if(paused&&mode!=='home'&&mode!=='friend'&&!menu)settings()})
 const pressed=new Set<string>(),aim=[0,Math.PI],latched=[false,false],tapped=[false,false],dropped=[false,false]
 let pointer:XY|null=null,mouse=false,until=0,lastReveal=-1
 const btn=(a:string,t:string,style='')=>'<button data-act="'+a+'" class="'+style+'">'+t+'</button>'
