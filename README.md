@@ -6,12 +6,14 @@ Porcelain guests race to rebuild their hand mirrors in a candlelit manor. Grab g
 
 Open **Glass Bluff.html** in a desktop browser with WebGL 2. Choose **Shard Race**, pick Plum, Cobalt or Amber, then **Race 3 bots** or **Duel 1 bot**. The standalone file includes bots, music and art. Playing with friends needs the room server.
 
+**How to Play** on the title screen explains Shard Race. The first three races offer short hints as you play. The game remembers progress in this browser. Choose **Replay Shard Race hints** in Settings or the pause menu to see them again.
+
 ![Starter mirror glass at the Drawing Room entrance](evidence/glass/live/01-opening-empty-frame.jpg)
 
 ## Win a Shard Race
 
 1. **Find your reflection.** Press **E** at the glowing starter glass, then stand still and hold **E** to fit it. Your face appears in the glass.
-2. **Fit three pieces.** Use the same controls for each. Upstairs opens after the first piece or 25 seconds. A rival who frames you knocks loose the glass you carry; a wall-mirror catch also breaks a fitted piece off. Pick up dropped glass before someone else does.
+2. **Fit three more pieces.** Use the same controls for each. Upstairs opens after the first piece or 25 seconds. A rival who frames you knocks loose the glass you carry; a wall-mirror catch can break off a fitted piece when your hands are empty. Pick up dropped glass before someone else does.
 3. **Light the mirror.** With three pieces fitted, stand in the golden light in the upstairs Ballroom and hold **E** for 1.5 seconds. At 3:30 the most pieces fitted wins.
 
 | Action | Control |
@@ -73,6 +75,7 @@ The command uses public examples and calls only the [pricing estimate API](https
 ## Verification
 
 - `npm run offline` checks TypeScript and rebuilds the served client and standalone HTML.
+- `node --experimental-strip-types --test apps/client/src/house/guidance.test.ts` checks the Shard Race tips and replay behavior.
 - `npm test` runs 43 gameplay tests. `npm run test:rooms` runs four socket suites including 32 links, host handoff, reconnection, shard theft, victory and rematch.
 - With Playwright available to Node and Chrome installed, run `GLASS_OUT=evidence/glass/live node tools/shard-3act.cjs` for the four-session race, music transitions and Points regression. Run `node tools/integrated-offline.cjs` for the offline guest, music, camera, map, mute and portrait checks.
 - `node tools/glass.mjs` uses Playwright and Chrome to stage the game camera with bloom disabled. It checks the four seats, three ejections, landing coordinates and pickup cleanup. Compare [cradle](evidence/glass/finish-A.jpg), [parquet](evidence/glass/finish-B.jpg), [7.6 m starter](evidence/glass/finish-far.jpg), [crossing guests](evidence/glass/finish-cross.jpg), [carpet](evidence/glass/finish-rug.jpg), [carry](evidence/glass/finish-held.jpg) and [fit](evidence/glass/finish-fit.jpg).

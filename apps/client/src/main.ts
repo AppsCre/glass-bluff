@@ -1,5 +1,6 @@
 import {ready} from './cast/pear'
 import {installHouse} from './house/play'
+import {replayGuide} from './house/guidance'
 import {initOpenGame,signalOpenGameReady,isHostMuted,onHostMute,onHostPause} from './opengame'
 
 import './style.css'
@@ -55,7 +56,7 @@ function dialog(id:string,heading:string,body:string,over='The Silver Salon'){
  panel.innerHTML='<div class="eyebrow">◆ &nbsp; '+over+' &nbsp; ◆</div><h2 id="heading">'+heading+'</h2>'+body
  if(!panel.open)panel.showModal()
  panel.scrollTop=0
- panel.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus({preventScroll:true})
+ panel.querySelector<HTMLButtonElement>(id==='settings'?'button.primary':'button:not(:disabled)')?.focus({preventScroll:true})
 }
 function dismiss(){
  if(panel.open)panel.close()
@@ -66,20 +67,30 @@ function controls(){
  '<p class="a">Lark &nbsp; WASD moves · Q / E turns · Space raises</p><p class="b">Fox &nbsp; Arrows move · , / . turn · / raises</p>':
  '<p class="keys">'+key('WASD')+' Move &nbsp; '+key('Mouse')+' Aim &nbsp; '+key('Space')+' or click to raise</p>'
 }
+function howToPlay(){
+ dialog('guide','How to Play',
+  '<div class="race-rules">'+
+  '<p><b>Restore your mirror</b>Find the glowing glass. Tap '+key('E')+' to pick it up, then stand still and hold '+key('E')+' to fit it. Once your reflection appears, fit three more pieces.</p>'+
+  '<p><b>Guard your reflection</b>Stand still, aim at a rival and '+(opts.toggle?'tap':'hold')+' '+key('Space')+' to knock loose the glass they carry. A catch through a wall mirror can even break a fitted piece. Move out of sight when a rival targets you.</p>'+
+  '<p><b>Light the glass</b>Follow the gold diamond upstairs. Be first to hold '+key('E')+' in the Ballroom light for 1.5 seconds. If time runs out, the player with the most fitted pieces wins.</p></div>'+
+  '<p class="keys">'+key('WASD')+' Move &nbsp; '+key('Mouse')+' Look &nbsp; '+key('Shift')+' Run<br>'+key('M')+' Map &nbsp; '+key('V')+' Camera &nbsp; '+key('P')+' Pause &amp; controls</p>'+
+  btn('dismiss','Back','primary'),'Shard Race')
+}
 function settings(){
  dialog('settings',mode==='home'?'Settings':mode==='friend'?'Duel continues':'Paused',
- controls()+'<p>Stop moving. Keep your rival in the glass for half a second, directly or in a wall mirror.</p>'+
+ (mode==='home'?btn('replayGuide','Replay Shard Race hints','quiet'):
+ controls()+'<p>Stop moving. Keep your rival in the glass for half a second, directly or in a wall mirror.</p>')+
  (mode==='home'||mode==='house'?'<label>House rival<select id="level"><option value="easy">Easy</option><option value="normal">Normal</option></select></label>':'')+
  toggle('toggle','Toggle instead of hold',opts.toggle)+toggle('reduced','Reduced motion',opts.reduced)+toggle('contrast','Higher contrast',opts.contrast)+
  '<label>Effects<input type="range" id="volume" min="0" max="100" value="'+opts.volume+'"></label>'+
  '<label>Music<input type="range" id="musicVol" min="0" max="100" value="'+opts.music+'"></label>'+
  '<label>Ambience<input type="range" id="ambienceVol" min="0" max="100" value="'+opts.ambience+'"></label>'+
  toggle('mute','Mute all sounds',opts.mute)+
- btn('dismiss',mode==='home'?'Done':'Resume','primary')+(mode!=='home'?btn('home','Leave duel','quiet'):btn('about','Credits & controls','quiet')))
+ btn('dismiss',mode==='home'?'Done':'Resume','primary')+(mode!=='home'?btn('home','Leave duel','quiet'):btn('about','Credits & Salon controls','quiet')),mode==='home'?'Bellweather Manor':'The Silver Salon')
  if($('level'))$<HTMLSelectElement>('level').value=opts.level
 }
 function pause(){
- if(menu==='settings'){dismiss();return}
+ if(menu==='settings'||menu==='guide'){dismiss();return}
  if(menu==='about'){settings();return}
  if(menu==='friend'||menu==='local'){friendsBack();return}
  if(menu==='result'||menu==='complete'||menu==='lobby'||menu==='error'){goHome();return}
@@ -200,6 +211,14 @@ function handle(a:string){
  if(a.startsWith('proof-')){inspect=Number(a.slice(6));dismiss();return}
  switch(a){
   case 'mute':opts.mute=!opts.mute;apply();sound.play('ui');break
+  case 'guide':howToPlay();break
+  case 'replayGuide':{
+   replayGuide()
+   const button=panel.querySelector<HTMLButtonElement>('[data-act="replayGuide"]')!
+   button.disabled=true
+   button.textContent='Hints restored for your next race'
+   break
+  }
   case 'settings':settings();break
   case 'pause':pause();break
   case 'about':dialog('about','Glass Bluff','<p>First to three portraits wins. Three scoreless rounds draw the set. Simultaneous catches count as a blank.</p><p>Move with WASD or the arrows. Aim with your mouse or Q and E. Stop and hold Space or click. Move to cancel.</p><p>Built with Three.js. Cinzel and Alegreya Sans are used under the SIL Open Font License. Original illustrated cover made with OpenAI image generation.</p>'+btn('settings','Back'));break

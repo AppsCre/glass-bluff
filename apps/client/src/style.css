@@ -116,3 +116,17 @@ kbd{display:inline-block;border:1px solid #dfc28a70;color:#fff6df;line-height:1.
 .print.b .bust{box-shadow:0 3px 13px #ac3d2780}
 button:focus:not(:focus-visible){outline:none}
 
+
+.title-links{display:flex;align-items:center;justify-content:center;gap:.38em;white-space:nowrap}
+.title-links span{color:#dab06e;font-size:.58em}
+.title-links .link{font-size:1.12em;padding:.5em .24em;letter-spacing:.018em}
+.race-rules{text-align:left;border-block:1px solid #c09a6055;padding:.15em .35em}
+.race-rules b{display:block;font:700 .92em 'Cinzel',Georgia,serif;letter-spacing:.045em;color:#f3cc8b;margin-bottom:.14em}
+dialog [data-act="replayGuide"],dialog [data-house="replayGuide"]{margin:.2em auto;padding:.5em;color:#f3d193}
+@media(max-aspect-ratio:4/5){.title-links .link{font-size:1.45em}}
+@media(max-height:590px){
+ dialog:has(.race-rules){width:min(92vw,610px);padding:16px 28px;font-size:15px}
+ dialog:has(.race-rules) h2{font-size:1.45em;margin:.15em 0 .3em}
+ dialog:has(.race-rules) p{line-height:1.22;margin:.45em auto}
+ dialog:has(.race-rules) button{padding:.45em}
+}

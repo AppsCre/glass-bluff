@@ -2,6 +2,7 @@ import {preference,cameo} from '../cast/pear'
 import {catalogue,labels,look as finish,recipe,houseLook} from '../../../../packages/manor/recipe'
 import './style.css'
 import {View} from './view'
+import {RaceGuide, replayGuide} from './guidance'
 import {setWinnerPlate} from './curios'
 import {showGuest,hideGuest} from './showcase'
 import {ManorLink,clearSavedSession,savedSession,type HouseState} from '../online/manor'
@@ -9,7 +10,7 @@ import type {Sound} from '../audio'
 import {ManorAudioDirector} from '../manor-audio'
 import {getOpenGameHandle,getOpenGameInviteCode,isHostPaused,onHostPause,onOpenGameHandle} from '../opengame'
 import {advance,newRound,newShardRound,resetShardMatch,soleWinner,standings,validateName,DURATION,INTERMISSION,NAME_MAX,type Result} from '../../../../packages/manor/round'
-import {sofas,drawers,interaction,contact,clear,FADE,make,SHARD_SLOTS,HOLD,HZ,type Input,type Person,type Catch} from '../../../../packages/manor/sim'
+import {sofas,drawers,interaction,contact,clear,visible,FADE,make,SHARD_SLOTS,HOLD,HZ,type Input,type Person,type Catch} from '../../../../packages/manor/sim'
 import {visit} from '../../../../packages/manor/tour'
 import {roomId,rooms,mirrors,stairs,walls,pieces,fittings,center,HEIGHT} from '../../../../packages/manor/plan'
 import { CENTER_PIECE, SLOT_PIECES, toSvgPath } from './mirror-shape'
@@ -101,10 +102,11 @@ export function installHouse(sound:Sound,opts:Options,apply:()=>void,legacy:()=>
     '<div id="catchFeed"></div>' +
     '<div id="houseTools"><button data-house="pause" id="housePause" class="tool" aria-label="Pause and controls">Ⅱ</button></div>' +
     '<div id="bead"></div><div id="dangerArc" hidden></div><div id="shardCompass" hidden><i></i></div><div id="fitBar" hidden><small id="fitLabel">FITTING SHARD</small><div><i></i></div></div><div id="scorePop"></div><div id="mark" hidden><div id="ret"></div><span id="aimlabel"></span></div>' +
-    '<div id="statusBar"><div id="notices" role="status"></div><div id="warning"></div><div id="instruction"></div></div>' +
+    '<div id="statusBar"><div id="notices" role="status"></div><div id="warning" role="alert"></div><div id="instruction" aria-live="polite"></div></div>' +
     '<div id="floorplan" hidden><div id="fpTitle"></div><canvas width="840" height="735" id="fp"></canvas><div id="fpLegend">◆ You &nbsp; · &nbsp; Turquoise mirrors &nbsp; · &nbsp; Gold stairs &amp; watches &nbsp; · &nbsp; M close</div></div>' +
   '<div id="ranking" hidden></div><div id="arrival" hidden></div>'+
   '<div id="roundClock" hidden></div>'+
+  '<div id="raceGoal" hidden><b>Restore your mirror</b>Fit three shards, then light your mirror in the upstairs Ballroom.</div>'+
   '<div id="fadeDial" hidden><div id="enamel"><img id="likeness" alt="Your reflection"></div><span id="charge">30</span><svg viewBox="0 0 100 100"><path d="M17 10L28 34 21 42 42 60 20 82M28 34L43 28 46 21M42 60L36 78 48 96M82 12L75 34 64 38 69 57 57 70 72 88M69 57L92 50"/></svg></div>'+
   '<div id="prompt" hidden></div>'+
   '<div id="holdBanner" hidden role="status"></div>'+
@@ -145,9 +147,9 @@ export function installHouse(sound:Sound,opts:Options,apply:()=>void,legacy:()=>
  let agents:Person[]=[],me=1,yaw=0,latched=false,mouse=false,drag=false,danger=false
  let tLast=0,bank=0,foot=0,portraitTimer=0,started=0,lastRaise=false,netStatus='',mapOpen=false
  let message='',stamp='',netReady=false,arrival=false,sensitivity=1
- const nearGuests=new Map<number,number>();// A first-time player's goal line shows for their first three races.
-let learning=(()=>{try{return Number(localStorage.getItem('manor.races')||0)<3}catch{return true}})()
-let clinkAt=0,localWinner='',bowStill=0,bowArmed=true,bookHouse='',bookSeen=new Set<number>(),bookNewest=0,bookAt=0
+ const nearGuests=new Map<number,number>()
+ let guide = new RaceGuide()
+ let clinkAt=0,localWinner='',bowStill=0,bowArmed=true,bookHouse='',bookSeen=new Set<number>(),bookNewest=0,bookAt=0
 let round=newRound(),use=false,jumpBuffer=0,lastRound=0,lastFade=0,previousTime=FADE,wasSeated=false,lastDrawer=0,resultsKey='',prevVy=0,wasBounced=false,lastRoomShown='',lastUrgentSec=0
  let viewResults=true,lastPhase='',lastNoticeSeq=0,lastWarnSeq=0,lobbyStamp='',pauseStamp='',resultFooterStamp=''
  let pendingInviteCode='',pendingNameDraft='',pendingFill=true,startPending=false
@@ -256,7 +258,7 @@ let round=newRound(),use=false,jumpBuffer=0,lastRound=0,lastFade=0,previousTime=
    hostSection+
    '<p><b>WASD</b> move · <b>Shift</b> run · Mouse or <b>← →</b> turn<br>Wheel zoom · <b>V</b> camera · <b>M</b> map · Hold <b>Tab</b> for standings</p>'+
       (touring() ? '<label>Visit a room<select id="visit">' + rooms.map((v, i) => '<option value="' + i + '" ' + (roomId(pos!.x, pos!.y, pos!.z) === i ? 'selected' : '') + '>' + v + '</option>').join('') + '</select></label>' + button('visit', 'Visit selected room') :
-        shard ? '<p><b>E</b> picks up glass. Stand still and hold <b>E</b> to fit it. Fit three pieces, then hold <b>E</b> in the Ballroom light upstairs to win.<br>Stand still and hold <b>Space</b> on a rival to knock their glass loose.</p>' :
+        shard ? '<p>Tap <b>E</b> for glass. Stand still and hold <b>E</b> to fit the center, then three more pieces. Hold <b>E</b> in the upstairs Ballroom light to win.<br>Stand still and ' + (opts.toggle?'tap':'hold') + ' <b>Space</b> to frame a rival. Watch for reflections in wall mirrors.</p>' + button('replayGuide','Replay Shard Race hints','quiet') :
    '<p>Most points in 3 minutes wins. Stand still and hold <b>Space</b> on a rival: +1, or +3 through a wall mirror. Catch someone every 30 seconds or you fade and lose 2 points. <b>E</b> use · <b>J</b> jump.</p>')+
       devBlock +
    '<label>Camera speed<input id="speed" type="range" min=".3" max="2" step=".1" value="'+sensitivity+'"></label>'+
@@ -266,6 +268,7 @@ let round=newRound(),use=false,jumpBuffer=0,lastRound=0,lastFade=0,previousTime=
    '<label>Reduce motion<input type="checkbox" id="gently" '+(opts.reduced?'checked':'')+'></label>'+
    '<label>Mute sound<input type="checkbox" id="quietly" '+(opts.mute?'checked':'')+'></label>'+
    button('resume',online?'Close menu':'Resume','primary')+button('quit',online?'Leave house':'Exit to title','quiet danger-quiet'))
+  panel.querySelector<HTMLButtonElement>('[data-house="resume"]')?.focus({preventScroll:true})
   if(link)$<HTMLInputElement>('houseURL').value=link.link||link.code
  }
  function savedName(){
@@ -388,7 +391,8 @@ let round=newRound(),use=false,jumpBuffer=0,lastRound=0,lastFade=0,previousTime=
   bank=yaw=foot=portraitTimer=0;stamp=message=''
   const settings={mode,damageRule:shardDamageRule,apertureGrowth:shardApertureGrowth,upstairsEnabled:shardUpstairsEnabled,look:preference()}
   round=count?(mode==='shard-race'?newShardRound(settings):newRound(count===1)):newRound(false,'lobby')
-  if(mode==='shard-race')try{const n=Number(localStorage.getItem('manor.races')||0);learning=n<3;localStorage.setItem('manor.races',String(n+1))}catch{}
+  guide = new RaceGuide()
+  $('raceGoal').hidden = true
   droppedByCatch.clear();remoteStepCooldown.clear()
   trophy.hidden=true;view?.trophy.clear();portrait.dataset.look=''
   $('fitBar').hidden=$('shardCompass').hidden=$('mirrorHud').hidden=true
@@ -439,6 +443,12 @@ let round=newRound(),use=false,jumpBuffer=0,lastRound=0,lastFade=0,previousTime=
   if(a==='party'){pendingNameDraft='';party()}
   if(a==='connect'){e.preventDefault();submitParty()}
   if(a==='visit'&&touring()){tour(Number($<HTMLSelectElement>('visit').value));dismiss()}
+  if(a==='replayGuide'){
+   replayGuide()
+   guide = new RaceGuide()
+   b.disabled = true
+   b.textContent = 'Hints restored'
+  }
   if(a==='pause')pause()
   if(a==='quit')quit(true)
   if(a==='close'||a==='resume'){
@@ -1304,7 +1314,7 @@ let round=newRound(),use=false,jumpBuffer=0,lastRound=0,lastFade=0,previousTime=
     comp.style.transform = 'rotate(' + Math.round(bearing * 180 / Math.PI) + 'deg)'
   }
 
- function roundUI(p:Person,now:number){
+ function roundUI(p:Person,now:number,dt:number,aimed:boolean){
   const shard=isShardMode()
   const playing=round.phase==='playing',ended=round.phase==='results',paused=round.phase==='paused'
   const counting=round.phase==='countdown',inLobby=round.phase==='lobby'
@@ -1322,18 +1332,39 @@ let round=newRound(),use=false,jumpBuffer=0,lastRound=0,lastFade=0,previousTime=
       updateShardCompass(p)
       const sr = round.shard!
       const h = shardHint(p, sr.shards)
-      const hintText =
-        h === 'pickup_center' ? 'E · Pick up'
-          : h === 'pickup_outer' ? 'E · Pick up'
-            : h === 'fit_center' ? 'Hold E · Fit'
-              : h === 'fit_outer' ? 'Hold E · Fit'
-                : h === 'stop_to_fit' ? 'Stop · Hold E'
-                  : h === 'light_ballroom' ? 'Hold E · Light'
-                    : h === 'stop_to_light' ? 'Stop · Hold E'
-                      : h === 'go_ballroom' ? 'Upstairs · Ballroom'
-                        : ''
-      prompt.textContent = hintText
-      prompt.hidden = !playing || !!link?.house?.holdSeconds || !prompt.textContent || p.raised || mapOpen
+      const playingNow = playing && inPlayableRound()
+      const show = playingNow && !mapOpen && !keys.has('Tab')
+      if (playingNow) guide.begin(round.number)
+      const tips = show && view ? guide.update(p, {
+        dt, hint: h, danger, toggle: opts.toggle, locked: document.pointerLockElement === canvas,
+        wallBreaks: sr.damageRule === 'wall-breaks-fitted',
+        rival: guide.needsRival && p.hasCenter && (aimed || agents.some(a => {
+          if (a.id === me || !a.hasCenter || a.immune || !view!.tags.get(a.id)?.visible) return false
+          const point = view!.screen(a, 1.29)
+          return point && point.x >= 0 && point.x <= view!.width && point.y >= 0 &&
+            point.y <= view!.height && visible(p, a)
+        })),
+        mirror: guide.needsMirror && p.hasCenter && view.mirrors.some(m => m.visible &&
+          Math.abs(m.position.y - 1.85 - p.y) < 1 && Math.hypot(m.position.x - p.x, m.position.z - p.z) < 5)
+      }) : null
+      $('raceGoal').hidden = !tips?.objective
+      const hintText = tips?.prompt || (
+        h === 'pickup_center' || h === 'pickup_outer' ? 'E · Pick up'
+          : h === 'need_center' ? 'Find the glowing starter glass first'
+          : h === 'fit_center' || h === 'fit_outer' ? 'Hold E · Fit'
+          : h === 'light_ballroom' ? 'Hold E · Light'
+          : h === 'stop_to_fit' || h === 'stop_to_light' ? 'Stop · Hold E'
+          : h === 'go_ballroom' ? 'Upstairs · Ballroom' : '')
+      if (prompt.textContent !== hintText) prompt.textContent = hintText
+      prompt.hidden = !show || !hintText || p.raised || danger
+      const instruction = !show || danger ? ''
+        : p.light > 0 || p.fit > 0 ? 'Hold E  ·  Move to cancel'
+        : p.raised ? 'Hold steady  ·  Move to cancel' : tips?.line || ''
+      const line = $('instruction')
+      if (line.textContent !== instruction) line.textContent = instruction
+      const warning = tips?.warning || (danger ? 'In their mirror  ·  Move!' :
+        p.immune ? 'Protected  ·  ' + Math.ceil(p.immune / HZ) + 's' : '')
+      if ($('warning').textContent !== warning) $('warning').textContent = warning
     } else {
       $('mirrorHud').hidden = true
       $('crest').hidden = false
@@ -1506,7 +1537,7 @@ let round=newRound(),use=false,jumpBuffer=0,lastRound=0,lastFade=0,previousTime=
       const id = roomId(p.x, p.y, p.z), onStairs = p.y > .001 && p.y < HEIGHT - .01
       const place = onStairs ? (p.x > 15 ? 'Service Stair' : 'Grand Stair') : rooms[id]
       const lock = document.pointerLockElement === canvas
-      roundUI(p, now)
+      roundUI(p, now, dt, !!aim)
       renderFeed(now)
       const bots = agents.filter(a => a.bot).length
       const rank = touring() ? 0 : standings(agents, round.mode).findIndex(a => a.id === me) + 1
@@ -1538,18 +1569,9 @@ let round=newRound(),use=false,jumpBuffer=0,lastRound=0,lastFade=0,previousTime=
         rp.textContent = touring() || !rank ? '' : (rank === 1 ? '1st' : rank === 2 ? '2nd' : rank === 3 ? '3rd' : rank + 'th') + ' / ' + agents.length
         rp.classList.toggle('lead', lead); cr.classList.toggle('lead', lead)
         $('notices').textContent = now < portraitTimer ? message : ''
-        $('warning').textContent = danger ? 'In their mirror  ·  Move!' : p.immune ? 'Protected  ·  ' + Math.ceil(p.immune / HZ) + 's' : ''
         holder.classList.toggle('danger', danger)
-        if (shard) {
-          $('instruction').textContent = p.light > 0 ? 'Hold E  ·  Move to cancel'
-            : p.fit > 0 ? 'Hold E  ·  Move to cancel'
-              : p.raised ? 'Hold steady  ·  Move to cancel'
-                : learning ? (!p.hasCenter ? 'Find the glowing glass  ·  E to pick up, hold E to fit'
-                  : p.fitted < SHARD_SLOTS ? (SHARD_SLOTS - p.fitted) + (SHARD_SLOTS - p.fitted === 1 ? ' more piece' : ' more pieces') + '  ·  Space on a rival knocks theirs loose'
-                  : 'Upstairs to the Ballroom  ·  hold E in the golden light')
-                : !p.hasCenter || now - started > 20000 ? ''
-                  : 'WASD  Move     Shift  Run     E  Pick up / Fit     Space  Frame     M  Map     P  Menu'
-        } else {
+        if (!shard) {
+          $('warning').textContent = danger ? 'In their mirror  ·  Move!' : p.immune ? 'Protected  ·  ' + Math.ceil(p.immune / HZ) + 's' : ''
           $('instruction').textContent = p.raised ? 'Hold steady  ·  Move to cancel' : now - started < 9000 ?
             'WASD  Move     Shift  Run     ' + (lock ? 'Mouse' : 'Right drag') + '  Look     ' + (agents.length > 1 ? 'Space  Frame     E  Use     J  Jump     ' : ' E  Use    J  Jump    [  ]  Visit rooms     ') + 'M  Map     P  Menu' :
             (lock ? '' : 'Right drag  Look     ') + (agents.length > 1 ? 'E  Use     J  Jump     Stand still + ' + (opts.toggle ? 'tap' : 'hold') + ' Space     Tab  Scores     ' : ' E  Use    J  Jump    [  ]  Visit rooms     ') + 'M  Map     P  Menu'

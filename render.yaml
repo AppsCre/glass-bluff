@@ -14,6 +14,6 @@ services:
         value: 22.23.1
       - key: HOST
         value: 0.0.0.0
-      # Only the published game may connect. Add a private preview's origin here to test it.
+      # The published game can run on either OpenGame player domain.
       - key: ROOM_ORIGINS
-        value: https://22ej2kd99h3n.opengame.gg
+        value: https://22ej2kd99h3n.opengamesandbox.com,https://22ej2kd99h3n.opengame.gg

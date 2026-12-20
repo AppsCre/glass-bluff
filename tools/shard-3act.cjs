@@ -132,8 +132,7 @@ async function climbGrandStairToBallroom(page) {
     await click(lark,'host-start')
     await waitFn(lark, () => window.manorState().people === 4 && window.manorState().round.phase === 'playing')
 
-    // ACT 1: Zero-reading opening! Empty brass frame facing straight at a gleaming
-    // starter shard already in view, with zero intro sentences or walls of text.
+    // ACT 1: First race. The goal and controls appear without blocking play.
     const init = await state(lark)
     assert.deepEqual(init.looks.map(a=>a[1]),['cobalt.v1','amber.v1','plum.v1','cobalt.v1'])
     assert.equal(init.p.hasCenter, false)
@@ -148,28 +147,32 @@ async function climbGrandStairToBallroom(page) {
     }))
     assert.equal(openingText.prompt, '', `Expected zero opening prose prompt, got: ${openingText.prompt}`)
     assert.equal(openingText.notices, '', `Expected zero opening notice, got: ${openingText.notices}`)
-    assert.equal(openingText.instruction, '', `Expected zero opening instruction wall, got: ${openingText.instruction}`)
+    assert.match(openingText.instruction, /WASD.*Look.*Shift.*Map/)
+    assert.equal(await lark.isVisible('#raceGoal'), true)
+    assert.match(await lark.innerText('#raceGoal'), /three shards.*Ballroom/i)
     assert.equal(openingText.portraitCount, '', `Expected clean empty silhouette with no label, got: ${openingText.portraitCount}`)
     await lark.screenshot({ path: path.join(OUT, '01-opening-empty-frame.jpg'), quality: 91 })
 
     // Walk straight ahead to the starter shard already in view (-9.8, 14.0):
-    // One prompt: "E · Pick up", then "Hold E · Fit", then first self-reflection!
+    // One action at a time. The first pickup retires the opening objective.
     await steerTo(lark, -9.8, 14.0, 1.15)
     await lark.waitForTimeout(140)
     const pickHint = await lark.evaluate(() => document.getElementById('prompt').textContent.trim())
-    assert.equal(pickHint, 'E · Pick up', `Expected "E · Pick up", got: ${pickHint}`)
+    assert.match(pickHint, /E.*Pick up your first reflection/)
     await lark.screenshot({ path: path.join(OUT, '01b-prompt-pickup.jpg'), quality: 91 })
 
     await lark.keyboard.press('KeyE')
     await waitFn(lark, () => window.manorState().p.carrying > 0, null, 4000)
     await lark.waitForTimeout(140)
     const fitHint = await lark.evaluate(() => document.getElementById('prompt').textContent.trim())
-    assert.equal(fitHint, 'Hold E · Fit', `Expected "Hold E · Fit", got: ${fitHint}`)
+    assert.equal(fitHint, 'Stand still and hold E to fit the glass')
+    assert.equal(await lark.isVisible('#raceGoal'), false)
     await lark.screenshot({ path: path.join(OUT, '01c-prompt-fit.jpg'), quality: 91 })
 
     await lark.keyboard.down('KeyE')
     await waitFn(lark, () => window.manorState().p.hasCenter === true, null, 4000)
     await lark.keyboard.up('KeyE')
+    assert.match(await lark.innerText('#instruction'), /mirror is awake.*three more pieces/)
     // Capture right as the mirror blooms open showing Lark's own porcelain face looking back!
     await lark.waitForTimeout(420)
     const awakeNotices = await lark.evaluate(() => document.getElementById('notices').textContent.trim())
@@ -201,6 +204,7 @@ async function climbGrandStairToBallroom(page) {
     }
     assert.equal((await state(lark)).round.phase, 'playing', '3/3 must NOT auto-win before Ballroom')
 
+    assert.match(await lark.innerText('#prompt'), /Ballroom.*Hold E.*golden light/)
     // ACT 3: Climb Grand Stair into the upstairs Ballroom skylight and light the whole mirror!
     await climbGrandStairToBallroom(lark)
     await lark.waitForTimeout(160)
@@ -229,6 +233,8 @@ async function climbGrandStairToBallroom(page) {
     await waitFn(fox, () => window.manorState().round.number === 2 && window.manorState().round.phase === 'playing', null, 5000)
     assert.equal((await state(lark)).p.hasCenter, false, 'rematch resets cleanly to empty brass frame')
 
+    assert.equal(await lark.isVisible('#raceGoal'), false, 'learned objective stays hidden')
+    assert.equal(await fox.isVisible('#raceGoal'), true, 'the other guest still needs the goal')
     // Regression check: unchanged Points Soirée still runs cleanly with 12 guests & Fading dial!
     for(const page of [lark,fox,marlow,iris])await page.close()
     const soiree = await browser.newPage({ viewport: { width: 1024, height: 640 } })
