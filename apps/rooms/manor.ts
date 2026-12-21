@@ -38,10 +38,10 @@ function warn(ws:WebSocket,message:string){
 function parse(packet:unknown):Action|null {
   if(!Array.isArray(packet)||packet.length!==7) return null
   const [n,forward,strafe,yaw,sprint,raise,buttons]=packet
-  if(!Number.isInteger(buttons)||buttons<0||buttons>7||!Number.isInteger(n)||n<1||n>0xffffffff||!Number.isFinite(forward)||Math.abs(forward)>1||
+  if(!Number.isInteger(buttons)||buttons<0||buttons>15||!Number.isInteger(n)||n<1||n>0xffffffff||!Number.isFinite(forward)||Math.abs(forward)>1||
     !Number.isFinite(strafe)||Math.abs(strafe)>1||!Number.isFinite(yaw)||Math.abs(yaw)>1e6||
     typeof sprint!=='boolean'||typeof raise!=='boolean')return null
-  return {n,input:{forward,strafe,yaw:Math.atan2(Math.sin(yaw),Math.cos(yaw)),sprint,raise,use:!!(buttons&1),jump:!!(buttons&2),useHeld:!!(buttons&4)}}
+  return {n,input:{forward,strafe,yaw:Math.atan2(Math.sin(yaw),Math.cos(yaw)),sprint,raise,use:!!(buttons&1),jump:!!(buttons&2),useHeld:!!(buttons&4),bluff:!!(buttons&8)}}
 }
 
 class Manor {
@@ -172,6 +172,7 @@ class Manor {
     this.round.endReason=reason
     this.round.left=0
     this.round.board=standings(rows,this.round.mode,this.round.shard?.winnerId)
+    if(reason!=='completed')this.round.awards=[]
     if(reason==='completed')this.lastWinner=soleWinner(this.round.board,this.round.mode,this.round.shard?.winnerId,this.round.shard?.draw)||this.lastWinner
     this.lowHold=false
     this.lowHoldUntil=0
@@ -358,7 +359,7 @@ class Manor {
     for(const p of people)names.set(p.id,p.name)
     for(const m of this.members.values())names.set(m.person.id,m.person.name)
     const spoiler=this.round.shard?.spoilerId?names.get(this.round.shard.spoilerId)||'':''
-    return JSON.stringify({house,roster:[...names.entries()],board:this.round.board as Result[],spoiler})
+    return JSON.stringify({house,roster:[...names.entries()],board:this.round.board as Result[],spoiler,awards:this.round.awards??[]})
   }
 
   private sendHouseTo(member:Member,now:number){
@@ -440,7 +441,7 @@ class Manor {
         m.received=this.tick
       }
       // A hidden or frozen client can't keep walking or raising indefinitely.
-      inputs.set(m.person.id,next?.input??(m.held&&this.tick-m.received<7?{...m.held,use:false,jump:false}:
+      inputs.set(m.person.id,next?.input??(m.held&&this.tick-m.received<7?{...m.held,use:false,jump:false,bluff:false}:
         {forward:0,strafe:0,yaw:m.person.yaw,sprint:false,raise:false}))
     }
 

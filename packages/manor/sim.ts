@@ -6,6 +6,8 @@ import { HEIGHT, mirrors, solids, spawns, stairs, pieces, mattresses, roomId } f
 export const HZ=30, HOLD=18, IMMUNITY=4*HZ
 export const FADE=30*HZ, BANK_TIME=40*HZ
 export const RADIUS=.39, EYE=1.5, WALK=3.8, SPRINT=7
+// Shard Race rewards. A portrait dazzles its subject (slow, mirror down) and gives the framer a burst of speed.
+export const DAZE=75, FOOLED_DAZE=105, RUSH=4*HZ, RUSH_WALK=4.6, RUSH_SPRINT=8.4, DAZE_PACE=.62
 // Standing clearance for two coats and their sleeves. Walls only need to
 // stop the central body, so narrow furniture gaps can still be navigated.
 export const GUEST_GAP=.94
@@ -22,13 +24,17 @@ export const SHARD_APERTURE_BOUNDS:[number,number][]=[
 ]
 export const SHARD_APERTURE_DEG=[7.5,10.8,12.5,12.5] as const
 const STATURE=1.74
-export type Input={forward:number,strafe:number,yaw:number,sprint:boolean,raise:boolean,use?:boolean,jump?:boolean,useHeld?:boolean}
+export type Input={forward:number,strafe:number,yaw:number,sprint:boolean,raise:boolean,use?:boolean,jump?:boolean,useHeld?:boolean,bluff?:boolean}
 export type Person={
   id:number,name:string,look:Look,directs:number,framed:number,x:number,y:number,z:number,yaw:number,
   fade:number,fades:number,banks:number,bot:boolean,safe:number,cool:number,
   seat:number,lift:number,vy:number,bounced:boolean,reach:number,
   moving:boolean,raised:boolean,score:number,immune:number,lock:number,target:number,via:number,
-  hasCenter:boolean,fitted:number,carrying:number,fit:number,light:number
+  hasCenter:boolean,fitted:number,carrying:number,fit:number,light:number,
+  daze:number,rush:number,veil:number,bluffCool:number,
+  charge?:number, // Ballroom progress the mirror remembers after an interruption
+  portraits:number,fooled:number,steals:number,
+  owner?:number // set only on a bluff: a glass double standing in for this guest
 }
 export type Catch={who:number,subject:number,via:number,portrait?:Pick<Person,"name"|"bot"|"look">}
 export type Point={x:number,y:number,z:number,lift?:number,seat?:number}
@@ -40,7 +46,8 @@ export function make(id:number,name:string):Person {
   const {x,y,z,yaw}=spawns[(id-1)%spawns.length]
   return {id,name,look:houseLook(id),directs:0,framed:0,x,y,z,yaw,fade:FADE,fades:0,banks:0,bot:false,safe:0,cool:0,
     seat:0,lift:0,vy:0,bounced:false,reach:0,moving:false,raised:false,score:0,immune:0,lock:0,target:0,via:-1,
-    hasCenter:false,fitted:0,carrying:0,fit:0,light:0}
+    hasCenter:false,fitted:0,carrying:0,fit:0,light:0,
+    daze:0,rush:0,veil:0,bluffCool:0,portraits:0,fooled:0,steals:0}
 }
 
 const EPS=1e-8
@@ -51,7 +58,7 @@ const empty:Bounds[]=[]
 const nearby=(x:number,z:number)=>grid.get(hash(cell(x),cell(z)))??empty
 // Inflate the lookup *only* by the largest permitted move so a movement query
 // needs a single bucket. Exact contact and visibility use the original bounds.
-const pad=RADIUS+SPRINT/HZ+.05
+const pad=RADIUS+RUSH_SPRINT/HZ+.05
 for(const shape of solids){
   const {x,y,z,w,h,d}=shape
   const b={bed:mattresses.has(shape),l:x-w/2,r:x+w/2,n:z-d/2,s:z+d/2,low:y,high:y+h}
@@ -163,7 +170,7 @@ export function move(p:Person,i:Input,others?:Person[]){
   const walking=!!(i.forward||i.strafe)
   if(p.seat&&(walking||i.use||i.jump))stand(p,others??[])
   if(p.seat){
-    p.raised=i.raise&&!walking&&!i.use
+    p.raised=i.raise&&!walking&&!i.use&&!p.daze
     p.moving=false
     if(!p.raised)drop(p)
     return
@@ -178,10 +185,11 @@ export function move(p:Person,i:Input,others?:Person[]){
     p.lift+=p.vy/HZ
   }
   const len=Math.hypot(i.forward,i.strafe)
-  p.raised=i.raise&&!len&&!p.safe&&!p.reach&&!p.vy
+  p.raised=i.raise&&!len&&!p.safe&&!p.reach&&!p.vy&&!p.daze&&!p.veil
   if(!p.raised)drop(p)
   if(len){
-    const d=(i.sprint?SPRINT:WALK)/(HZ*Math.max(1,len))
+    const pace=p.daze?WALK*DAZE_PACE:p.rush?(i.sprint?RUSH_SPRINT:RUSH_WALK):i.sprint?SPRINT:WALK
+    const d=pace/(HZ*Math.max(1,len))
     const s=Math.sin(i.yaw),c=Math.cos(i.yaw)
     sweep(p,(s*i.forward+c*i.strafe)*d,(s*i.strafe-c*i.forward)*d,others,p.id)
   }
@@ -304,7 +312,7 @@ export function candidate(p:Person,players:Person[],shardMode=false,growth=true)
     best={target:q.id,via};err=e;dist=d
   }
   // Empty-frame guests cannot be caught while getting equipped in the opening.
-  for(const q of players)if(q.id!==p.id&&!q.immune&&!q.safe&&(!shardMode||q.hasCenter))consider(q,-1,null)
+  for(const q of players)if(q.id!==p.id&&q.owner!==p.id&&!q.immune&&!q.safe&&!q.veil&&(!shardMode||q.hasCenter))consider(q,-1,null)
   for(const {m,i} of panes[Number(p.y>HEIGHT/2)]){
     const x=m.x-p.x,z=m.z-p.z
     if(x*m.nx+z*m.nz>=0)continue
@@ -313,7 +321,7 @@ export function candidate(p:Person,players:Person[],shardMode=false,growth=true)
     if(cross>aperture*along+Math.abs(b-aperture*a)+EPS||
       -cross>aperture*along+Math.abs(b+aperture*a)+EPS)continue
     for(const q of players){
-      if(q.id===p.id||q.immune||q.safe||(shardMode&&!q.hasCenter))continue
+      if(q.id===p.id||q.owner===p.id||q.immune||q.safe||q.veil||(shardMode&&!q.hasCenter))continue
       const c=bounce(p,q,i)
       if(c)consider(q,i,c)
     }
@@ -330,14 +338,15 @@ export function stepMove(players:Person[],inputs:Map<number,Input>){
   }
 }
 
-export function stepCatch(players:Person[],opts?:{shardMode?:boolean,growth?:boolean}):Catch[]{
+export function stepCatch(players:Person[],opts?:{shardMode?:boolean,growth?:boolean,ghosts?:Person[]}):Catch[]{
   const shardMode=!!opts?.shardMode,growth=opts?.growth!==false
+  const ghosts=opts?.ghosts??[],seen=ghosts.length?players.concat(ghosts):players
   // First sample every lock. Only then settle distinct subjects simultaneously.
   // Reciprocal portraits both count. Exact ties over one subject leave it free.
   const finish=new Map<number,Person|null>()
   for(const p of players){
     if(!p.raised||p.safe)continue
-    const aim=candidate(p,players,shardMode,growth)
+    const aim=candidate(p,seen,shardMode,growth)
     if(!aim){drop(p);continue}
     p.lock=p.target===aim.target&&p.via===aim.via?p.lock+1:1
     p.target=aim.target;p.via=aim.via
@@ -352,6 +361,10 @@ export function stepCatch(players:Person[],opts?:{shardMode?:boolean,growth?:boo
       if(!shardMode)winner.score++
       p.immune=IMMUNITY
     }
+  }
+  for(const g of ghosts){
+    const winner=finish.get(g.id)
+    if(winner)events.push({who:winner.id,subject:g.id,via:winner.via})
   }
   for(const p of players)if(finish.has(p.target))drop(p)
   return events.sort((a,b)=>a.subject-b.subject)

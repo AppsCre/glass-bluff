@@ -30,7 +30,8 @@ export function clearSavedSession(){
 
 function wsEndpoint(){
   // Written exactly as import.meta.env.X so the build fills it in; optional chaining here would leave it empty.
-  const envUrl=import.meta.env.VITE_MANOR_WS_URL as string|undefined
+  // import.meta.env is absent when the server tests load this file under Node.
+  const envUrl=import.meta.env?(import.meta.env.VITE_MANOR_WS_URL as string|undefined):undefined
   if(envUrl)return envUrl
   const protocol=location.protocol==='https:'?'wss:':'ws:'
   return protocol+'//'+location.host+'/manor'
@@ -170,6 +171,7 @@ export class ManorLink {
           if(prevPhase!==this.house.phase)this.pending=[]
         }
         if(msg.board)this.round.board=msg.board
+        if(msg.awards)this.round.awards=msg.awards
         if(msg.roster)this.names=new Map(msg.roster)
         if(typeof msg.spoiler==='string')this.spoiler=msg.spoiler
         if(msg.shardEvents)this.shardEvents=this.shardEvents.concat(msg.shardEvents).slice(-128)
@@ -264,7 +266,7 @@ export class ManorLink {
     if(canMove){
       if(ws.bufferedAmount<8192){
         const n=++this.seq
-        ws.send(JSON.stringify([n,input.forward,input.strafe,wrap(input.yaw),input.sprint,input.raise,Number(!!input.use)+2*Number(!!input.jump)+4*Number(!!input.useHeld)]))
+        ws.send(JSON.stringify([n,input.forward,input.strafe,wrap(input.yaw),input.sprint,input.raise,Number(!!input.use)+2*Number(!!input.jump)+4*Number(!!input.useHeld)+8*Number(!!input.bluff)]))
         this.pending.push({n,input:{...input}})
         if(this.pending.length>12)this.pending.shift()
       }

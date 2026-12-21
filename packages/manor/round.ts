@@ -10,6 +10,7 @@ import {
   shardBot, clearShardBrain,
   type DamageRule, type GameMode, type ShardRoundState
 } from './shards.ts'
+import { ghosts } from './bluff.ts'
 
 export const DURATION=180*HZ,INTERMISSION=10*HZ,COUNTDOWN=3*HZ
 export const NAME_MAX=20
@@ -23,7 +24,22 @@ export type Result={
 }
 export type Round={
  mode:GameMode,shard?:ShardRoundState,phase:Phase,left:number,number:number,
- open:number,looted:number,board:Result[],endReason:EndReason
+ open:number,looted:number,board:Result[],endReason:EndReason,awards?:Award[]
+}
+export type Award={title:string,id:number,name:string,note:string}
+
+// A little glory for more than the winner: it is what makes people ask for another race.
+export function raceAwards(players:Pick<Person,'id'|'name'|'portraits'|'fooled'|'steals'>[]):Award[]{
+ const best=(title:string,key:'portraits'|'fooled'|'steals',note:(n:number)=>string):Award[]=>{
+  const top=[...players].sort((a,b)=>b[key]-a[key]||a.id-b.id)[0]
+  return top&&top[key]>0?[{title,id:top.id,name:top.name,note:note(top[key])}]:[]
+ }
+ const s=(n:number,one:string,many=one+'s')=>n+' '+(n===1?one:many)
+ return [
+  ...best('Master Bluffer','fooled',n=>'fooled '+s(n,'rival')),
+  ...best('Sharpest Eye','portraits',n=>s(n,'portrait')),
+  ...best('Light Fingers','steals',n=>s(n,'piece')+' snatched')
+ ]
 }
 
 export function validateName(raw:unknown):{ok:true,name:string}|{ok:false,error:string}{
@@ -97,7 +113,8 @@ export function resetShardMatch(r: Round, players: Person[]) {
     apertureGrowth: s.apertureGrowth,
     upstairsEnabled: s.upstairsEnabled,
   })
-  Object.assign(r, fresh, { number: next })
+  Object.assign(r, fresh, { number: next, awards: [] })
+  r.shard!.eventSeq = (next - 1) % 3 // a different twist opens each rematch
   const ordered = [...players].sort((a, b) => a.id - b.id)
   const shift = (next - 1) % Math.max(1, ordered.length)
   for (let i = 0; i < ordered.length; i++) {
@@ -221,6 +238,12 @@ export function advance(r:Round,players:Person[],inputs:Map<number,Input>,opts?:
  return events
 }
 
+function closeRace(r: Round, players: Person[]) {
+  r.awards = raceAwards(players)
+  if (r.shard) { r.shard.decoys = []; r.shard.event = 0; r.shard.eventTicks = 0 }
+  for (const p of players) { p.raised = p.moving = false; p.fit = p.light = p.charge = p.daze = p.rush = p.veil = 0; drop(p) }
+}
+
 function advanceShardRace(r: Round, players: Person[], inputs: Map<number, Input>, manual:boolean): Catch[] {
   const s = r.shard ??= initShardState()
   if (r.phase === 'results') {
@@ -233,22 +256,28 @@ function advanceShardRace(r: Round, players: Person[], inputs: Map<number, Input
   const playing = r.phase === 'playing'
   for (const p of [...players].sort((a, b) => a.id - b.id)) {
     p.safe = 0; p.cool = 0
+    if (playing) {
+      if (p.daze) p.daze--
+      if (p.rush) p.rush--
+      if (p.veil) p.veil--
+      if (p.bluffCool) p.bluffCool--
+    }
     if (p.bot) inputs.set(p.id, shardBot(p, players, s, s.shardTick))
   }
   stepMove(players, inputs)
   preCatchShards(s, players, inputs, playing)
-  const catches = stepCatch(players, { shardMode: true, growth: s.apertureGrowth })
+  const catches = stepCatch(players, { shardMode: true, growth: s.apertureGrowth, ghosts: ghosts(s.decoys, players) })
   const completed = postCatchShards(s, players, catches, playing)
   if (!playing) return catches
   if (completed) {
     r.phase = 'results'; r.left = INTERMISSION; r.board = standings(players, 'shard-race',s.winnerId)
-    for (const p of players) { p.raised = p.moving = false; p.fit = 0; p.light = 0; drop(p) }
+    closeRace(r, players)
     return catches
   }
   if (--r.left === 0) {
     resolveTimeoutWinner(s, players)
     r.phase = 'results'; r.left = INTERMISSION; r.board = standings(players, 'shard-race',s.winnerId)
-    for (const p of players) { p.raised = p.moving = false; p.fit = 0; p.light = 0; drop(p) }
+    closeRace(r, players)
   }
   return catches
 }

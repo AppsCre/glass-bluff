@@ -9,7 +9,7 @@
     "music": "node tools/build-music.mjs",
     "offline": "npm run build && node tools/standalone.mjs",
     "start": "node --experimental-strip-types apps/rooms/index.ts",
-    "test": "node --experimental-strip-types --test packages/rules/index.test.ts packages/manor/sim.test.ts packages/manor/estate.test.ts packages/manor/round.test.ts packages/manor/shards.test.ts",
+    "test": "node --experimental-strip-types --test packages/rules/index.test.ts packages/manor/sim.test.ts packages/manor/estate.test.ts packages/manor/round.test.ts packages/manor/shards.test.ts packages/manor/bluff.test.ts",
     "typecheck": "tsc --noEmit",
     "verify": "node design/measure.mjs && node production/check.mjs node_modules/three/build/three.module.js",
     "test:rooms": "node --experimental-strip-types --test apps/rooms/index.test.ts apps/rooms/manor.test.ts apps/rooms/shards.test.ts"
