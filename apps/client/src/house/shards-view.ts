@@ -3,6 +3,21 @@ import { BALLROOM_LIGHT, DROP_SETTLE_TICKS, type Shard, type ShardEvent } from '
 import {onFloor,sweep,type Flight} from './mirror-kit'
 const {sin,PI}=Math
 
+// Gilded glass is worth two pieces: a tall gold shaft that can be seen down a corridor.
+const shaftMat = new T.MeshBasicMaterial({ color: new T.Color(2.2, 1.55, .45), transparent: true, opacity: .16, side: T.DoubleSide, depthWrite: false, blending: T.AdditiveBlending })
+const haloMat = new T.MeshBasicMaterial({ color: new T.Color(3, 2.2, .7), transparent: true, opacity: .8, side: T.DoubleSide, depthWrite: false, blending: T.AdditiveBlending })
+const shaftGeo = new T.CylinderGeometry(.17, .34, 2.9, 20, 1, true)
+const haloGeo = new T.RingGeometry(.42, .5, 36).rotateX(-PI / 2)
+function gilding() {
+  const group = new T.Group()
+  const shaft = new T.Mesh(shaftGeo, shaftMat), halo = new T.Mesh(haloGeo, haloMat), crown = new T.Mesh(haloGeo, haloMat)
+  shaft.position.y = 1.45; halo.position.y = .03
+  crown.scale.setScalar(.55)
+  group.add(shaft, halo, crown)
+  group.traverse(o => { o.layers.mask = 13 })
+  return { group, crown }
+}
+
 type BurstFX = {
   age: number
   duration: number
@@ -16,10 +31,12 @@ export class ShardsView {
   private root = new T.Group()
   private visuals = new Map<number, ReturnType<typeof onFloor>&{key:string}>()
   private dropTracks = new Map<number,Flight>()
+  private gilt = new Map<number,ReturnType<typeof gilding>>()
   private ballroomGroup = new T.Group()
   private ballroomOuterMat!: T.MeshBasicMaterial
   private ballroomInnerMat!: T.MeshBasicMaterial
   private ballroomBeamMat!: T.MeshBasicMaterial
+  private ballroomBeam!: T.Mesh
   private ballroomRiseRing!: T.Mesh
   private ballroomRiseMat!: T.MeshBasicMaterial
   private bursts: BurstFX[] = []
@@ -49,6 +66,7 @@ export class ShardsView {
     })
     const beam = new T.Mesh(new T.CylinderGeometry(1.15, BALLROOM_LIGHT.radius * 0.92, 4.4, 24, 1, true), this.ballroomBeamMat)
     beam.position.y = 2.2
+    this.ballroomBeam = beam
     this.ballroomRiseMat = new T.MeshBasicMaterial({
       color: 0xfff8d8, transparent: true, opacity: 0, side: T.DoubleSide, depthWrite: false, blending: T.AdditiveBlending
     })
@@ -64,18 +82,17 @@ export class ShardsView {
     this.dropTracks.set(id,{index,position,rotation})
   }
   burst(ev: ShardEvent, origin?: { x: number, y: number, z: number }) {
-    if (ev.kind !== 'fit_done' && ev.kind !== 'return' && ev.kind !== 'win') return
+    // A win has its own shower (shatter.ts).
+    if (ev.kind !== 'fit_done' && ev.kind !== 'return') return
     const group = new T.Group()
     const disposables: (T.BufferGeometry | T.Material)[] = []
-    const isWin = ev.kind === 'win'
     const isCenterAwake = ev.kind === 'fit_done' && ev.isCenter
     const isReady = ev.kind === 'fit_done' && ev.readyForBallroom
-    const col = isWin ? new T.Color(3.0, 2.5, 1.15)
-      : isReady ? new T.Color(2.6, 2.15, 0.95)
+    const col = isReady ? new T.Color(2.6, 2.15, 0.95)
       : isCenterAwake ? new T.Color(2.2, 2.4, 1.9)
       : new T.Color(1.2, 2.4, 2.25)
 
-    const ringGeo = new T.RingGeometry(0.18, isWin ? 0.55 : isReady ? 0.38 : 0.28, 32).rotateX(-PI / 2)
+    const ringGeo = new T.RingGeometry(0.18, isReady ? 0.38 : 0.28, 32).rotateX(-PI / 2)
     const ringMat = new T.MeshBasicMaterial({
       color: col, transparent: true, opacity: 0.95, side: T.DoubleSide, depthWrite: false, blending: T.AdditiveBlending
     })
@@ -89,10 +106,10 @@ export class ShardsView {
     disposables.push(ringGeo, ringMat)
 
     const chips: { mesh: T.Mesh, vx: number, vy: number, vz: number }[] = []
-    const chipCount = isWin ? 14 : isReady || isCenterAwake ? 8 : 5
+    const chipCount = isReady || isCenterAwake ? 8 : 5
     for (let k = 0; k < chipCount; k++) {
       const a = (k / chipCount) * PI * 2 + 0.3
-      const spd = isWin ? 2.8 : isReady ? 2.0 : 1.25
+      const spd = isReady ? 2.0 : 1.25
       const cm = new T.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.92, depthWrite: false, blending: T.AdditiveBlending })
       const mesh = new T.Mesh(this.chipGeo, cm)
       mesh.position.set(bx, by + 1.12, bz)
@@ -105,7 +122,7 @@ export class ShardsView {
     this.scene.add(group)
     this.bursts.push({
       age: 0,
-      duration: isWin ? 1.8 : isReady || isCenterAwake ? 1.1 : 0.72,
+      duration: isReady || isCenterAwake ? 1.1 : 0.72,
       group, ring, chips,
       dispose: () => { this.scene.remove(group); for (const d of disposables) d.dispose() }
     })
@@ -120,7 +137,7 @@ export class ShardsView {
     anyLighting: boolean,
     time: number,
     dt: number,
-    reduced: boolean, eye=new T.Vector3()
+    reduced: boolean, eye=new T.Vector3(), closeUp=false
   ) {
     this.root.visible = shardMode
     if (!shardMode) {
@@ -129,6 +146,8 @@ export class ShardsView {
       this.dropTracks.clear()
       for(const v of this.visuals.values())this.root.remove(v.group)
       this.visuals.clear()
+      for(const v of this.gilt.values())this.root.remove(v.group)
+      this.gilt.clear()
       return
     }
 
@@ -138,6 +157,9 @@ export class ShardsView {
     this.ballroomInnerMat.opacity = anyLighting ? 0.32 + 0.14 * pulse : anyWholeMirror ? 0.18 + 0.10 * pulse : 0.08
     this.ballroomBeamMat.opacity = anyLighting ? 0.28 + 0.10 * pulse : anyWholeMirror ? 0.16 + 0.06 * pulse : 0.07
     this.ballroomRiseRing.visible = anyLighting
+    // The victory shot stands inside the shaft of light: thin it so the winner can be seen.
+    this.ballroomBeam.visible = !closeUp
+    if (closeUp) { this.ballroomInnerMat.opacity = .05; this.ballroomOuterMat.opacity = .4 }
     if (anyLighting) {
       const cyc = (time * 1.4) % 1
       this.ballroomRiseRing.position.y = 0.2 + cyc * 3.8
@@ -167,6 +189,16 @@ export class ShardsView {
       }
       const f=tr&&dropped?1-s.settle/DROP_SETTLE_TICKS:1
       v.place(s.x,s.y,s.z,eye,reduced?0:time,tr,f)
+      if(s.gilded){
+        let halo=this.gilt.get(s.id)
+        if(!halo){halo=gilding();this.gilt.set(s.id,halo);this.root.add(halo.group)}
+        halo.group.position.set(s.x,s.y,s.z)
+        halo.crown.position.y=reduced?1.25:1.25+sin(time*2.6)*.16
+      }
+    }
+    for(const [id,v] of this.gilt)if(!seen.has(id)){
+      this.root.remove(v.group)
+      this.gilt.delete(id)
     }
     for(const [id,v] of this.visuals)if(!seen.has(id)){
       this.root.remove(v.group)

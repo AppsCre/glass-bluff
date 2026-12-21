@@ -1,0 +1,17 @@
+/* Touch controls appear only for fingers. */
+#touchPad{display:none}
+#manor.touch #touchPad{display:block}
+#manor.touch.ended #touchPad,#manor.touch.cinema #touchPad{display:none}
+#stickZone{position:absolute;left:4vw;bottom:6vh;width:8.6em;height:8.6em;border-radius:50%;border:1px solid #e3bd7988;background:#08242c66;touch-action:none;z-index:3}
+#stickKnob{position:absolute;left:50%;top:50%;width:3.4em;height:3.4em;margin:-1.7em;border-radius:50%;background:#f6e7c4cc;box-shadow:0 2px 10px #02060ecc;pointer-events:none}
+#touchPad button{position:absolute;z-index:3;border-radius:50%;width:4.2em;height:4.2em;padding:0;border:1px solid #e3bd79;background:#08242cc4;color:#f6e7c4;
+ font:700 .78em 'Cinzel',serif;letter-spacing:.06em;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#touchPad button.down{background:#2b6b70f0;border-color:#b9fff2}
+#touchPad [data-touch=raise]{right:4vw;bottom:6vh;width:6em;height:6em;font-size:.9em}
+#touchPad [data-touch=hold]{right:calc(4vw + 6.6em);bottom:6vh}
+#touchPad [data-touch=jump]{right:4vw;bottom:calc(6vh + 6.2em)}
+#manor.touch #bluffChip{right:calc(4vw + 5.4em);bottom:calc(6vh + 5.2em)}
+#manor.touch #bluffChip b{display:none}
+#manor.touch #statusBar{bottom:calc(6vh + 11em)}
+#manor.touch #instruction{display:none!important}
+#manor.touch #prompt{bottom:calc(6vh + 13em)}

@@ -6,6 +6,8 @@ import {Trophy} from './trophy'
 import {pivots} from './mirror-kit'
 import {shardGlass} from '../cast/shard-glass'
 import {ShardsView} from './shards-view'
+import {Shatter} from './shatter'
+import {BLUFF_ID} from '../../../../packages/manor/bluff'
 import {FIT_TICKS,LIGHT_TICKS,type Shard,type ShardEvent} from '../../../../packages/manor/shards'
 import * as T from 'three'
 import {Reflector} from 'three/examples/jsm/objects/Reflector.js'
@@ -141,6 +143,10 @@ export class View {
  lean=0;arm=3.35;zoom=3.35;pitch=.18;time=0
  width=1;height=1
  tier=1
+ private paceTime=0
+ private paceFrames=0
+ private warmup=4
+ private calm=0
  frames=0
  hand=new Hand()
  lens=new Lens()
@@ -159,6 +165,21 @@ export class View {
  fx:ManorFX
  trophy:Trophy
  shardsView:ShardsView
+ shatter:Shatter
+ // House stirs, set by the game each frame: how dark and how silver the night should be.
+ mood={night:0,silver:0}
+ // While set, the camera circles this guest (the victory shot).
+ cinema=0
+ private cinemaAge=0
+ private cinemaTurn=0
+ private night=0
+ private silver=0
+ private daze=0
+ private rush=0
+ private shake=0
+ private prevDaze=0
+ private mine=new T.Mesh(new T.RingGeometry(.5,.58,40).rotateX(-PI/2),new T.MeshBasicMaterial({color:new T.Color(.7,1.9,1.8),transparent:true,opacity:.7,depthWrite:false,blending:T.AdditiveBlending}))
+ jolt(amount:number){this.shake=Math.max(this.shake,amount)}
  constructor(public canvas:HTMLCanvasElement){
   const gl=this.gl=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'})
   gl.info.autoReset=false
@@ -187,6 +208,8 @@ export class View {
   this.fx=new ManorFX(this.scene)
   this.trophy=new Trophy(this.scene)
   this.shardsView=new ShardsView(this.scene)
+  this.shatter=new Shatter(this.scene)
+  this.mine.visible=false;this.scene.add(this.mine)
   this.shardsView.update(false,[],false,false,false,false,0,0,true)
   this.camera.layers.enable(1)
   for(let i=0;i<2;i++){
@@ -204,6 +227,19 @@ export class View {
   this.camera.aspect=w/h;this.camera.updateProjectionMatrix()
   this.gl.setPixelRatio(Math.min(devicePixelRatio,Math.sqrt(2150000/(w*h)))*this.tier)
   this.gl.setSize(w,h,false)
+ }
+ // Trade sharpness for smoothness on a machine that cannot keep up, and give it back when it can.
+ private pace(dt:number){
+  if(dt>.12||document.hidden)return
+  if(this.warmup>0){this.warmup-=dt;return}
+  this.paceTime+=dt;this.paceFrames++
+  if(this.paceTime<2)return
+  const average=this.paceTime/this.paceFrames
+  this.paceTime=this.paceFrames=0
+  const before=this.tier
+  if(average>.024){this.tier=Math.max(.6,this.tier-.1);this.calm=0}
+  else if(average<.018&&this.tier<1&&++this.calm>=8){this.tier=Math.min(1,this.tier+.1);this.calm=0}
+  if(this.tier!==before)this.resize()
  }
  celebrate(who:Person,subject:Person,via:number,mine:boolean,reduced=false){
   const isBank=via>=0
@@ -245,9 +281,15 @@ export class View {
  draw(p:Person,people:Person[],yaw:number,dt:number,running:boolean,reduced:boolean,opened=0,looted=0,playing=true,shardMode=false,shards:Shard[]=[],apertureGrowth=false,upstairsOpen=false){
   const {scene,camera:cam,gl}=this
   this.time+=dt
+  this.pace(dt)
   setLightTime(reduced?0:this.time)
   for(const update of this.world.actions)update(opened,looted,reduced?1:dt,people)
-  for(const [id,a] of this.actors)if(!people.some(p=>p.id===id)){scene.remove(a.root);a.dispose();this.actors.delete(id)}
+  for(const [id,a] of this.actors)if(!people.some(p=>p.id===id)){
+   // Doubles come and go all race long: keep their puppets rather than rebuild them.
+   if(id>BLUFF_ID){a.root.visible=false;a.placed=false;continue}
+   scene.remove(a.root);a.dispose();this.actors.delete(id)
+  }
+  this.mine.visible=false
   let n=0
   const ease=1-Math.exp(-dt*26)
   const velEase=1-Math.exp(-dt*18)
@@ -312,9 +354,12 @@ export class View {
    a.update(a.yaw-PI/2,v.raised?10:0,v.moving&&!v.vy?(own&&running?1.25:1):0,this.time,dt,!!v.seat,v.vy,v.reach,turnHint,lookOffset,shardMode,v.hasCenter,v.fitted,v.carrying>0,carried?.kind==='center',v.fit/FIT_TICKS,v.light/LIGHT_TICKS)
    const t=a.root.position
    const support=underfoot(v)
-   this.shade.setMatrixAt(n++,mat.makeTranslation(t.x,v.y+support+.014,t.z))
-   a.root.visible=Math.hypot(p.x-v.x,p.z-v.z)<39
-   if(!own){a.root.userData.top??=new T.Box3().setFromObject(a.root).max.y-a.root.position.y;this.nameTag(v.id,v.name,t.x,v.y+support+a.root.userData.top+.16,t.z,Math.hypot(p.x-v.x,p.z-v.z)+Math.abs(p.y-v.y)*3)}
+   const hidden=!own&&v.veil>0
+   if(!hidden)this.shade.setMatrixAt(n++,mat.makeTranslation(t.x,v.y+support+.014,t.z))
+   a.root.visible=!hidden&&Math.hypot(p.x-v.x,p.z-v.z)<39
+   // Only its maker can tell a double apart.
+   if(v.owner===p.id){this.mine.visible=true;this.mine.position.set(t.x,v.y+support+.03,t.z)}
+   if(!own&&!hidden&&!this.cinema){a.root.userData.top??=new T.Box3().setFromObject(a.root).max.y-a.root.position.y;this.nameTag(v.id,v.name,t.x,v.y+support+a.root.userData.top+.16,t.z,Math.hypot(p.x-v.x,p.z-v.z)+Math.abs(p.y-v.y)*3)}
   }
   this.shade.count=n;this.shade.instanceMatrix.needsUpdate=true
   const self=this.actors.get(p.id)!,pos=self.root.position
@@ -333,6 +378,13 @@ export class View {
   this.bankFlash=T.MathUtils.damp(this.bankFlash,0,2.2,dt)
   this.fovKick=T.MathUtils.damp(this.fovKick,0,8.5,dt)
   this.prevX=p.x;this.prevZ=p.z;this.prevVy=p.vy;this.hasPrev=true
+  if(p.daze>this.prevDaze+30)this.shake=1
+  this.prevDaze=p.daze
+  this.shake=T.MathUtils.damp(this.shake,0,5.5,dt)
+  this.daze=T.MathUtils.damp(this.daze,Math.min(1,p.daze/45),9,dt)
+  this.rush=T.MathUtils.damp(this.rush,p.rush>0&&p.moving?1:0,6,dt)
+  this.night=T.MathUtils.damp(this.night,this.mood.night,3.2,dt)
+  this.silver=T.MathUtils.damp(this.silver,this.mood.silver,2.5,dt)
 
   const searching=!p.raised&&(p.reach>0||interaction(p)?.kind==='draw')
   this.lean=T.MathUtils.damp(this.lean,searching?.62:0,11,dt)
@@ -349,7 +401,7 @@ export class View {
   // Compress the boom before the lens passes through another guest.
   let max=clear(start,end,this.blockers,.175)
   ray.set(start,dir.subVectors(end,start).normalize())
-  for(const other of people)if(other.id!==p.id){
+  for(const other of people)if(other.id!==p.id&&!other.veil){
    const t=this.actors.get(other.id)!.root.position
    hull.min.set(t.x-.45,t.y-.08,t.z-.45)
    hull.max.set(t.x+.45,t.y+1.86,t.z+.45)
@@ -362,8 +414,31 @@ export class View {
   cam.position.copy(start).lerp(end,this.arm/(start.distanceTo(end)||1))
   self.root.visible=this.arm>1.03
   cam.rotation.set(-pitch,-yaw+.052*bound(this.arm/1.8,0,1),this.roll,'YXZ')
-  const fov=bound(62+(run?5:p.raised?-9:0)+this.fovKick+Math.max(0,1.3-cam.aspect)*20,51,84)
-  cam.fov=T.MathUtils.damp(cam.fov,fov,10,dt);cam.updateProjectionMatrix();cam.updateMatrixWorld()
+  const fov=bound(62+(run?5:p.raised?-9:0)+this.fovKick+(reduced?0:this.rush*7)+Math.max(0,1.3-cam.aspect)*20,51,84)
+  cam.fov=T.MathUtils.damp(cam.fov,this.cinema?52:fov,10,dt)
+  if(!reduced&&this.shake>.01){
+   cam.rotation.x+=sin(this.time*61)*.018*this.shake
+   cam.rotation.z+=sin(this.time*47)*.03*this.shake
+  }
+  if(!reduced&&this.daze>.01)cam.rotation.z+=sin(this.time*5.3)*.016*this.daze
+  const star=this.cinema?this.actors.get(this.cinema):undefined
+  if(star){
+   // Victory shot: a slow push-in while circling the winner, kept clear of walls.
+   // Begin just off the winner's face and sweep across it.
+   if(!this.cinemaAge)this.cinemaTurn=PI-(star as {yaw:number}).yaw-.75
+   this.cinemaAge+=dt
+   const ease=1-Math.pow(1-Math.min(1,this.cinemaAge/5),3)
+   const turn=this.cinemaTurn+(reduced?0:this.cinemaAge*.42)
+   start.copy(star.root.position);start.y+=1.02
+   const reach=4.3-1.6*ease
+   const orbit=new T.Vector3(start.x+sin(turn)*reach,start.y+1.35-.75*ease,start.z+cos(turn)*reach)
+   let max=clear(start,orbit,this.blockers,.175)
+   max=this.clearance.limit(start,orbit,max,radius)
+   cam.position.copy(start).lerp(orbit,max/(start.distanceTo(orbit)||1))
+   cam.lookAt(start)
+   self.root.visible=true
+  }else this.cinemaAge=0
+  cam.updateProjectionMatrix();cam.updateMatrixWorld()
   const rid=roomId(p.x,p.y,p.z),o=center(rid)
   const fog=scene.fog as T.FogExp2
   const [fHex,fDens]=roomFog[rid]||[0x213349,.021]
@@ -373,7 +448,8 @@ export class View {
   const t=this.time
   // Stable projection across the entire house, with sub-texel scrolling removed.
   const step=22/1536
-  const focus=q.set(pos.x,pos.y,pos.z)
+  const subject=star?star.root.position:pos
+  const focus=q.set(subject.x,subject.y,subject.z)
   const nx=new T.Vector3(.64,0,-.768).normalize()
   const L=new T.Vector3(6,11,5).normalize(),ny=vec().crossVectors(L,nx)
   for(const axis of [nx,ny]){
@@ -436,17 +512,19 @@ export class View {
    if(a.id===p.id||a.id===target?.target)mask=13
    const rig=this.actors.get(a.id)!.root
    rig.visible=!!mask
-   if(a.id===p.id&&this.arm<=1.03)mask=12
+   if(a.id===p.id&&this.arm<=1.03&&!this.cinema)mask=12
+   if(a.veil&&a.id!==p.id)rig.visible=false
    if(mask&1)mask|=32
    if(rig.layers.mask!==mask)rig.traverse(obj=>obj.layers.mask=mask)
   }
   for(const animate of this.world.movements)animate(reduced?0:t)
   const anyWhole=people.some(v=>v.hasCenter&&v.fitted>=3)
   const anyLight=people.some(v=>v.light>0)
-  this.shardsView.update(shardMode,shards,p.hasCenter,upstairsOpen,anyWhole,anyLight,this.time,dt,reduced,cam.position)
+  this.shardsView.update(shardMode,shards,p.hasCenter,upstairsOpen,anyWhole,anyLight,this.time,dt,reduced,cam.position,!!star)
+  this.shatter.update(dt)
   gl.info.reset()
   gl.shadowMap.autoUpdate=false;gl.shadowMap.needsUpdate=false
-  this.floor.draw(gl,scene,cam,p.y>HEIGHT-.02?HEIGHT:0)
+  this.floor.draw(gl,scene,cam,(star?star.root.position.y+.1:p.y)>HEIGHT-.02?HEIGHT:0)
   gl.shadowMap.needsUpdate=true
   const fading=!shardMode&&playing&&!p.safe&&p.fade<=8*HZ?bound(1-p.fade/(8*HZ),0,1):0
   this.lens.render(gl,scene,cam,{
@@ -456,9 +534,12 @@ export class View {
    bank:this.bankFlash,
    fading,
    safe:p.safe>0?Math.min(1,p.safe/(HZ*.8)):0,
+   night:this.night,
+   silver:this.silver,
+   daze:this.cinema?0:this.daze,
    reduced
   })
-  this.hand.draw(gl,scene,p,people,this.actors,this.width,this.height,this.time,shardMode)
+  if(!this.cinema)this.hand.draw(gl,scene,p,people,this.actors,this.width,this.height,this.time,shardMode)
   this.frames++
   return target
  }

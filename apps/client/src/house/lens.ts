@@ -8,9 +8,12 @@ export type LensState={
  bank:number
  fading:number
  safe:number
+ night:number
+ silver:number
+ daze:number
  reduced:boolean
 }
-const neutral:LensState={time:0,lock:0,flash:0,bank:0,fading:0,safe:0,reduced:false}
+const neutral:LensState={time:0,lock:0,flash:0,bank:0,fading:0,safe:0,night:0,silver:0,daze:0,reduced:false}
 
 const vertexShader=`varying vec2 vUv; void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}`
 
@@ -57,6 +60,9 @@ uniform float uBank;
 uniform float uFading;
 uniform float uSafe;
 uniform float uReduced;
+uniform float uNight;
+uniform float uSilver;
+uniform float uDaze;
 
 float distanceToEye(vec2 uv){return 3.5/(70.-texture2D(depth,uv).r*69.95);}
 vec3 pos(vec2 uv){return vec3((uv-.5)*vec2(pixel.y/pixel.x,1.)*focus,-1.)*distanceToEye(uv);}
@@ -93,6 +99,12 @@ void main(){
  }else{
   sceneCol=texture2D(image,vUv).rgb;
  }
+ // Dazzled: a second, drifting image of the room, brightest right after the portrait.
+ if(uDaze>.003){
+  vec2 sway=vec2(sin(uTime*3.1),cos(uTime*2.3))*.013*uDaze*(1.-uReduced);
+  vec3 ghost=(texture2D(image,vUv+sway).rgb+texture2D(image,vUv-sway).rgb)*.5;
+  sceneCol=mix(sceneCol,ghost,.5*uDaze)+vec3(.07,.1,.11)*uDaze*uDaze*smoothstep(.02,.35,edge);
+ }
 
  vec3 light=sceneCol*max(.30,1.-shade*.215);
 
@@ -111,6 +123,20 @@ void main(){
 
  // Sanctuary dreamy aqua-gold warmth.
  light+=vec3(.04,.11,.12)*uSafe*(.35+smoothstep(.06,.38,edge));
+
+ // Candles out: the house sinks into moonlight. Only glass, gilt and lamps still burn.
+ if(uNight>.003){
+  float glow=smoothstep(.62,1.7,dot(sceneCol,vec3(.2126,.7152,.0722)));
+  float lantern=1.-smoothstep(.02,.24,edge);
+  vec3 dusk=mix(vec3(.075,.12,.25),vec3(.36,.31,.3),lantern*lantern);
+  light*=mix(vec3(1.),mix(dusk,vec3(1.15),glow),uNight);
+ }
+ // Silver hour: the whole house takes on the colour of a mirror.
+ if(uSilver>.003){
+  float grey=dot(light,vec3(.2126,.7152,.0722));
+  light=mix(light,vec3(grey)*vec3(.94,1.04,1.18),uSilver*.55);
+  light+=vec3(.05,.08,.11)*uSilver*smoothstep(.07,.45,edge);
+ }
 
  // Filmic ACES shoulder in linear light (single tone curve).
  light*=.92;
@@ -167,6 +193,9 @@ export class Lens{
  uFading={value:0}
  uSafe={value:0}
  uReduced={value:0}
+ uNight={value:0}
+ uSilver={value:0}
+ uDaze={value:0}
  high=pass(highFrag,{image:{value:this.scene.texture},pixel:{value:this.pixel}})
  blurH=pass(blurFrag,{src:{value:this.glowA.texture},stepDir:{value:this.stepH}})
  blurV=pass(blurFrag,{src:{value:this.glowB.texture},stepDir:{value:this.stepV}})
@@ -176,7 +205,8 @@ export class Lens{
   image:{value:this.scene.texture},pixel:{value:this.pixel},depth:{value:this.scene.depthTexture},
   bloom:{value:this.glowA.texture},bloomWide:{value:this.wideA.texture},focus:this.focus,
   uTime:this.uTime,uLock:this.uLock,uFlash:this.uFlash,uBank:this.uBank,
-  uFading:this.uFading,uSafe:this.uSafe,uReduced:this.uReduced
+  uFading:this.uFading,uSafe:this.uSafe,uReduced:this.uReduced,
+  uNight:this.uNight,uSilver:this.uSilver,uDaze:this.uDaze
  })
  render(gl:T.WebGLRenderer,scene:T.Scene,camera:T.PerspectiveCamera,state:LensState=neutral){
   const {width:w,height:h}=gl.domElement
@@ -193,6 +223,9 @@ export class Lens{
   this.uFading.value=state.fading
   this.uSafe.value=state.safe
   this.uReduced.value=state.reduced?1:0
+  this.uNight.value=state.night
+  this.uSilver.value=state.silver
+  this.uDaze.value=state.daze
   this.scene.setSize(w,h);this.glowA.setSize(bw,bh);this.glowB.setSize(bw,bh)
   this.wideA.setSize(ww,wh);this.wideB.setSize(ww,wh)
   gl.setRenderTarget(this.scene);gl.render(scene,camera)

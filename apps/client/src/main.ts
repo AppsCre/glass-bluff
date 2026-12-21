@@ -72,9 +72,11 @@ function howToPlay(){
  dialog('guide','How to Play',
   '<div class="race-rules">'+
   '<p><b>Restore your mirror</b>Find the glowing glass. Tap '+key('E')+' to pick it up, then stand still and hold '+key('E')+' to fit it. Once your reflection appears, fit three more pieces.</p>'+
-  '<p><b>Guard your reflection</b>Stand still, aim at a rival and '+(opts.toggle?'tap':'hold')+' '+key('Space')+' to knock loose the glass they carry. A catch through a wall mirror can even break a fitted piece. Move out of sight when a rival targets you.</p>'+
-  '<p><b>Light the glass</b>Follow the gold diamond upstairs. Be first to hold '+key('E')+' in the Ballroom light for 1.5 seconds. If time runs out, the player with the most fitted pieces wins.</p></div>'+
-  '<p class="keys">'+key('WASD')+' Move &nbsp; '+key('Mouse')+' Look &nbsp; '+key('Shift')+' Run<br>'+key('M')+' Map &nbsp; '+key('V')+' Camera &nbsp; '+key('P')+' Pause &amp; controls</p>'+
+  '<p><b>Guard your reflection</b>Stand still, aim at a rival and '+(opts.toggle?'tap':'hold')+' '+key('Space')+' to take their portrait: it dazzles them, speeds you up and knocks loose the glass they carry. A catch through a wall mirror can even break a fitted piece. Move out of sight when a rival targets you.</p>'+
+  '<p><b>Bluff</b>Press '+key('Q')+' to leave a porcelain double and vanish for a moment. Whoever frames your double shatters it, gets dazzled and drops their glass.</p>'+
+  '<p><b>Light the glass</b>Follow the gold diamond upstairs. Be first to hold '+key('E')+' in the Ballroom light until your mirror blazes. Anyone can stop you, but the glass remembers half. If time runs out, the player with the most fitted pieces wins.</p>'+
+  '<p><b>The house stirs</b>Candles go out, gilded glass worth two pieces appears, and in the silver hour any portrait breaks a piece.</p></div>'+
+  '<p class="keys">'+key('WASD')+' Move &nbsp; '+key('Mouse')+' Look &nbsp; '+key('Shift')+' Run &nbsp; '+key('Q')+' Bluff<br>'+key('M')+' Map &nbsp; '+key('V')+' Camera &nbsp; '+key('P')+' Pause &amp; controls</p>'+
   btn('dismiss','Back','primary'),'Shard Race')
 }
 function settings(){

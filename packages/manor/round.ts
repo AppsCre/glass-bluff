@@ -13,6 +13,8 @@ import {
 import { ghosts } from './bluff.ts'
 
 export const DURATION=180*HZ,INTERMISSION=10*HZ,COUNTDOWN=3*HZ
+// Extra results time after a lit mirror, for the victory shot that plays before the card.
+export const VICTORY=4*HZ
 export const NAME_MAX=20
 
 export type Phase='playing'|'results'|'waiting'|'explore'|'lobby'|'countdown'|'paused'
@@ -270,7 +272,7 @@ function advanceShardRace(r: Round, players: Person[], inputs: Map<number, Input
   const completed = postCatchShards(s, players, catches, playing)
   if (!playing) return catches
   if (completed) {
-    r.phase = 'results'; r.left = INTERMISSION; r.board = standings(players, 'shard-race',s.winnerId)
+    r.phase = 'results'; r.left = INTERMISSION + (s.draw ? 0 : VICTORY); r.board = standings(players, 'shard-race',s.winnerId)
     closeRace(r, players)
     return catches
   }

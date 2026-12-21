@@ -206,6 +206,56 @@ export class Sound{
    v(1760,.024*s,.26,.04,false,p,.01,1764)
   }
  }
+ // Bluffs, portraits and the house's own noises.
+ playDrama(kind:'bluff'|'shatter'|'dazzled'|'portrait'|'rush'|'heartbeat'|'omen'|'candles'|'gilded'|'silver'|'calm'|'fade'|'ready'|'hurry'|'cheer',pan=0,scale=1){
+  if(!this.ctx||this.muted||document.hidden||scale<=.04)return
+  const p=Math.max(-1,Math.min(1,pan)),s=Math.max(.08,Math.min(1,scale))
+  const v=this.voice.bind(this),r=()=>Math.random()
+  if(kind==='bluff'){
+   // A breath drawn in and a china figure set down.
+   v(900,.1*s,.3,0,true,p,.12,3200,1.6)
+   v(1320,.06*s,.1,.02,false,p,.002,1180);v(196,.09*s,.14,.03,false,p,.002,110)
+  }else if(kind==='shatter'){
+   // A whole porcelain guest coming apart: body thud, bright burst, then pieces skittering on boards.
+   this.music.duck('catch',true)
+   v(150,.34*s,.34,0,false,p,.002,46);v(5200,.3*s,.1,0,true,p,.001,1800,1.2,true);v(2400,.24*s,.2,.008,true,p,.001,900,.9)
+   for(let i=0;i<22;i++){
+    const at=.02+Math.pow(r(),1.6)*.95,f=1900+r()*4400
+    v(f,(.035+r()*.07)*s*(1-at*.6),.03+r()*.08,at,false,Math.max(-1,Math.min(1,p+(r()-.5)*.6)),.001,f*(.93+r()*.06))
+   }
+  }else if(kind==='dazzled'){
+   this.music.duck('catch',true)
+   v(3300,.11*s,.9,0,false,0,.004,3240);v(3342,.085*s,.9,0,false,0,.004,3280)
+   v(120,.22*s,.4,0,false,0,.004,52);v(700,.1*s,.45,0,true,0,.01,200,.9)
+  }else if(kind==='portrait'){
+   v(1568,.07*s,.4,.05,false,p,.004,1571);v(2349,.055*s,.45,.11,false,p,.004,2353)
+  }else if(kind==='rush'){
+   v(380,.12*s,.55,.04,true,p,.2,2600,1.8)
+  }else if(kind==='heartbeat'){
+   v(72,.3*s,.14,0,false,0,.008,48,.75,true);v(68,.2*s,.13,.17,false,0,.008,44,.75,true)
+  }else if(kind==='omen'){
+   for(let i=0;i<3;i++){v(220,.11*s,1.1,i*.62,false,0,.006,219);v(523.25,.045*s,.9,i*.62,false,0,.01,521);v(91,.06*s,1,i*.62,false,0,.01,89)}
+  }else if(kind==='candles'){
+   // Every flame gutters at once.
+   v(1500,.2*s,.9,0,true,0,.02,110,.8);v(98,.16*s,1.6,.1,false,0,.3,65)
+  }else if(kind==='gilded'){
+   const notes=[1046.5,1318.5,1568,2093,2637]
+   notes.forEach((f,i)=>{v(f,.07*s,.55,i*.075,false,p,.003,f*1.002);v(f*2,.018*s,.35,i*.075,false,p,.003,f*2.004)})
+  }else if(kind==='silver'){
+   v(880,.07*s,1.7,0,false,-.4,.25,884);v(1318.5,.055*s,1.7,.06,false,.4,.3,1325);v(1760,.038*s,1.6,.12,false,0,.35,1768);v(6000,.05*s,1.2,0,true,0,.4,3000,3)
+  }else if(kind==='calm'){
+   v(587.33,.05*s,.7,0,false,0,.02,588);v(880,.035*s,.8,.1,false,0,.02,881)
+  }else if(kind==='fade'){
+   v(2600,.07*s,.5,0,true,p,.05,700,2);v(990,.035*s,.4,0,false,p,.02,620)
+  }else if(kind==='ready'){
+   v(1760,.035*s,.12,0,false,0,.003,1765);v(2637,.02*s,.14,.06,false,0,.003,2640)
+  }else if(kind==='hurry'){
+   v(1180,.09*s,.07,0,false,0,.002,1060);v(330,.07*s,.09,0,false,0,.003,240)
+  }else{
+   for(let i=0;i<36;i++)v(1100+r()*2600,.05*s*r(),.05+r()*.06,r()*1.5,true,(r()-.5)*1.6,.002,900+r()*900,2.4)
+   for(const [i,f] of [523.25,659.25,783.99,1046.5,1318.5].entries())v(f,.075*s,1.2,.1+i*.11,false,0,.006,f*1.003)
+  }
+ }
  setShardChannel(active:boolean,progress:number,mode:'fit'|'light'='fit'){
   const c=this.ctx
   if(!c||this.muted||document.hidden||!active){this.stopShardChannel();return}

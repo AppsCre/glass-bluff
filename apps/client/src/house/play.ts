@@ -2,6 +2,9 @@ import {preference,cameo} from '../cast/pear'
 import {catalogue,labels,look as finish,recipe,houseLook} from '../../../../packages/manor/recipe'
 import './style.css'
 import {View} from './view'
+import {Drama} from './drama'
+import {Controls} from './controls'
+import {canBluff} from '../../../../packages/manor/bluff'
 import {RaceGuide, replayGuide} from './guidance'
 import {setWinnerPlate} from './curios'
 import {showGuest,hideGuest} from './showcase'
@@ -135,6 +138,7 @@ export function installHouse(sound:Sound,opts:Options,apply:()=>void,legacy:()=>
   '</div></section>'
  holder.insertAdjacentHTML('beforeend','<figure hidden id="trophy"><img alt=""><figcaption></figcaption></figure>')
  const portrait=$<HTMLImageElement>('likeness'),trophy=$('trophy')
+ const drama=new Drama(holder,sound,{me:()=>me,announce,popScore,pushFeed,near:inOpenEarshot})
  const tailor=()=>'<label>Porcelain guest<select id="tailor">'+catalogue.map(key=>'<option value="'+key+'" '+(preference()===key?'selected':'')+'>'+labels[key]+'</option>').join('')+'</select></label>'
  function restore(fade:boolean){
   portrait.getAnimations().forEach(a=>a.cancel())
@@ -171,7 +175,7 @@ let round=newRound(),use=false,jumpBuffer=0,lastRound=0,lastFade=0,previousTime=
  const isShardMode=()=>round.mode==='shard-race'
  let partyMode:GameMode='shard-race'
 
- function reset(){keys.clear();use=false;jumpBuffer=0;mouse=drag=latched=false;danger=lastRaise=false;sound.stop();$('ranking').hidden=true;mapOpen=false;$('floorplan').hidden=true}
+ function reset(){keys.clear();controls?.reset();use=false;drama.wantsBluff=false;jumpBuffer=0;mouse=drag=latched=false;danger=lastRaise=false;sound.stop();$('ranking').hidden=true;mapOpen=false;$('floorplan').hidden=true}
  function overlayBlocking(){
   return !$('houseOverlay').hidden||!$('pauseOverlay').hidden||!$('results').hidden||!$('countdownOverlay').hidden
  }
@@ -179,6 +183,10 @@ let round=newRound(),use=false,jumpBuffer=0,lastRound=0,lastFade=0,previousTime=
   if(!active||panel.open||overlayBlocking())return false
   if(!link)return true
   return link.status==='live'&&round.phase==='playing'&&!link.isWaiting&&!link.house?.holdSeconds
+ }
+ // Fingers have buttons with names, not keys.
+ function forHands(text:string){
+  return holder.classList.contains('touch')?text.replace(/\b(hold|Hold) E\b/g,'$1 Use').replace(/^E ·/,'Use ·').replace(/\bSpace\b/g,'Frame').replace(/\bQ\b/g,'Bluff'):text
  }
  function popScore(text:string,bank:boolean){
   const el=$('scorePop')
@@ -258,7 +266,7 @@ let round=newRound(),use=false,jumpBuffer=0,lastRound=0,lastFade=0,previousTime=
    hostSection+
    '<p><b>WASD</b> move · <b>Shift</b> run · Mouse or <b>← →</b> turn<br>Wheel zoom · <b>V</b> camera · <b>M</b> map · Hold <b>Tab</b> for standings</p>'+
       (touring() ? '<label>Visit a room<select id="visit">' + rooms.map((v, i) => '<option value="' + i + '" ' + (roomId(pos!.x, pos!.y, pos!.z) === i ? 'selected' : '') + '>' + v + '</option>').join('') + '</select></label>' + button('visit', 'Visit selected room') :
-        shard ? '<p>Tap <b>E</b> for glass. Stand still and hold <b>E</b> to fit the center, then three more pieces. Hold <b>E</b> in the upstairs Ballroom light to win.<br>Stand still and ' + (opts.toggle?'tap':'hold') + ' <b>Space</b> to frame a rival. Watch for reflections in wall mirrors.</p>' + button('replayGuide','Replay Shard Race hints','quiet') :
+        shard ? '<p>Tap <b>E</b> for glass. Stand still and hold <b>E</b> to fit the center, then three more pieces. Hold <b>E</b> in the upstairs Ballroom light to win.<br>Stand still and ' + (opts.toggle?'tap':'hold') + ' <b>Space</b> to frame a rival. Every portrait dazzles them and speeds you up. Watch for reflections in wall mirrors.<br><b>Q</b> leaves a porcelain double and hides you for a moment. Whoever frames the double is the one who shatters it.</p>' + button('replayGuide','Replay Shard Race hints','quiet') :
    '<p>Most points in 3 minutes wins. Stand still and hold <b>Space</b> on a rival: +1, or +3 through a wall mirror. Catch someone every 30 seconds or you fade and lose 2 points. <b>E</b> use · <b>J</b> jump.</p>')+
       devBlock +
    '<label>Camera speed<input id="speed" type="range" min=".3" max="2" step=".1" value="'+sensitivity+'"></label>'+
@@ -369,7 +377,7 @@ let round=newRound(),use=false,jumpBuffer=0,lastRound=0,lastFade=0,previousTime=
  }
  function quit(clearUrl=true){
   active=false;link?.close();link=undefined;startPending=false
-  release();reset();dismiss();holder.hidden=true;$('title').hidden=false
+  release();reset();drama.reset(view);dismiss();holder.hidden=true;$('title').hidden=false
   $('houseOverlay').hidden=$('pauseOverlay').hidden=$('countdownOverlay').hidden=$('holdBanner').hidden=$('results').hidden=true
   musicDirector.reset();sound.duckMusic('pause',false);sound.setMusicMood('title')
   if(clearUrl&&location.search.includes('manor='))history.replaceState(null,'',location.pathname)
@@ -412,7 +420,7 @@ let round=newRound(),use=false,jumpBuffer=0,lastRound=0,lastFade=0,previousTime=
    if(!active)return
    try{
     view??=new View(canvas)
-    view.pitch=.18;view.zoom=view.arm=3.35;view.resize()
+    view.pitch=.18;view.zoom=view.arm=3.35;view.resize();drama.reset(view)
     for(const a of view.actors.values())a.placed=false
     if(!count)link=new ManorLink(playerName,code,fill,settings,resumeToken)
     tLast=started=performance.now();frame(tLast)
@@ -537,6 +545,15 @@ let round=newRound(),use=false,jumpBuffer=0,lastRound=0,lastFade=0,previousTime=
   if(!view||!inPlayableRound())return
   yaw+=dx*.00265*sensitivity;view.pitch=Math.max(-.57,Math.min(.92,view.pitch+dy*.0022*sensitivity))
  }
+ const controls=new Controls(holder,canvas,{
+  playing:inPlayableRound,look,
+  use:()=>{if(inPlayableRound())use=true},
+  jump:()=>{if(inPlayableRound())jumpBuffer=4},
+  bluff:()=>{if(inPlayableRound())drama.wantsBluff=true},
+  map:()=>{mapOpen=!mapOpen;$('floorplan').hidden=!mapOpen},
+  menu:()=>{if(!active)return;if(panel.open){if(panelMode==='pause')dismiss()}else pause()},
+  wake:()=>sound.wake()
+ })
  canvas.oncontextmenu=e=>e.preventDefault()
  canvas.onmousedown=e=>{
   if(!inPlayableRound())return
@@ -560,6 +577,7 @@ let round=newRound(),use=false,jumpBuffer=0,lastRound=0,lastFade=0,previousTime=
   if(e.repeat)return
   if(e.code==='KeyV'&&view){view.firstPerson=!view.firstPerson;announce(view.firstPerson?'Eye level':'Follow camera',1.2)}
   if(e.code==='KeyE')use=true
+  if(e.code==='KeyQ')drama.wantsBluff=true
   if(e.code==='KeyJ')jumpBuffer=4
   if(touring()&&(e.code==='BracketLeft'||e.code==='BracketRight')){
    tour((roomId(pos!.x,pos!.y,pos!.z)+rooms.length+(e.code==='BracketRight'?1:-1))%rooms.length);return
@@ -1085,18 +1103,19 @@ let round=newRound(),use=false,jumpBuffer=0,lastRound=0,lastFade=0,previousTime=
   const down=(...s:string[])=>Number(s.some(k=>keys.has(k)))
   const canInput=inPlayableRound()
   const input:Input=canInput?{
-   forward:down('KeyW','ArrowUp')-down('KeyS','ArrowDown'),
-   strafe:down('KeyD')-down('KeyA'),
-   sprint:!!down('ShiftLeft','ShiftRight'),
+   forward:Math.max(-1,Math.min(1,down('KeyW','ArrowUp')-down('KeyS','ArrowDown')+controls.y)),
+   strafe:Math.max(-1,Math.min(1,down('KeyD')-down('KeyA')+controls.x)),
+   sprint:!!down('ShiftLeft','ShiftRight')||controls.sprint,
    yaw,raise:false
   }:{forward:0,strafe:0,sprint:false,yaw,raise:false}
   if(canInput){
-   input.use=use;input.useHeld=keys.has("KeyE");input.jump=jumpBuffer>0;use=false
+   input.use=use;input.useHeld=keys.has("KeyE")||controls.hold;input.jump=jumpBuffer>0;use=false
+   input.bluff=drama.wantsBluff;drama.wantsBluff=false
    if(jumpBuffer>0)jumpBuffer--
    if(input.forward||input.strafe||input.use||input.jump)latched=false
-   input.raise=opts.toggle?latched:mouse||!!down('Space')
+   input.raise=(opts.toggle?latched:mouse||!!down('Space'))||controls.raise
   }else{
-   use=false;jumpBuffer=0;latched=false
+   use=false;jumpBuffer=0;latched=false;drama.wantsBluff=false
   }
   let events:Catch[]
     let shardEvs: ShardEvent[] = []
@@ -1119,6 +1138,7 @@ let round=newRound(),use=false,jumpBuffer=0,lastRound=0,lastFade=0,previousTime=
       if (lastRound) {
         yaw = p.yaw; latched = mouse = false
         droppedByCatch.clear()
+        drama.reset(view)
         if (view) { view.pitch = .18; for (const a of view.actors.values()) a.placed = false }
         if (!shard) announce(faded ? 'You faded' : 'A new soirée begins')
         else { message = ''; portraitTimer = 0 }
@@ -1168,7 +1188,7 @@ let round=newRound(),use=false,jumpBuffer=0,lastRound=0,lastFade=0,previousTime=
     // (strictly gated by clear() line-of-sight so walls never reveal hidden rivals).
     if (shard && round.phase === 'playing' && !link?.house?.holdSeconds) {
       for (const other of agents) {
-        if (other.id === me || !other.moving || other.vy) continue
+        if (other.id === me || !other.moving || other.vy || other.veil) continue
         const left = (remoteStepCooldown.get(other.id) ?? 0) - 1
         if (left > 0) { remoteStepCooldown.set(other.id, left); continue }
         const ear = inOpenEarshot(p, other.x, other.y, other.z, 12)
@@ -1202,6 +1222,7 @@ let round=newRound(),use=false,jumpBuffer=0,lastRound=0,lastFade=0,previousTime=
       }
     }
     for (const e of events) {
+      if (shard && drama.portrait(e, agents, p, view, opts.reduced)) continue
       const framer = agents.find(a => a.id === e.who), victim = agents.find(a => a.id === e.subject)
       const isBank = e.via >= 0
       if (e.who === me || e.subject === me) {
@@ -1210,7 +1231,7 @@ let round=newRound(),use=false,jumpBuffer=0,lastRound=0,lastFade=0,previousTime=
           announce((e.who === me ? 'You framed ' + person : person + ' framed you') + (isBank ? '  ·  wall mirror' : '') + (e.who === me ? (isBank ? '  +3' : '  +1') : ''))
         } else {
           const hadDrop = shardEvs.some(se => se.kind === 'drop' && se.victim === e.subject && se.by === e.who)
-          if (!hadDrop) announce((e.who === me ? 'Framed ' + person : person + ' framed you') + (isBank ? '  ·  wall mirror' : ''))
+          if (!hadDrop) announce((e.who === me ? 'Framed ' + person : person + ' framed you  ·  dazzled') + (isBank ? '  ·  wall mirror' : ''))
         }
         if (e.who === me) {
      restore(false)
@@ -1240,7 +1261,7 @@ let round=newRound(),use=false,jumpBuffer=0,lastRound=0,lastFade=0,previousTime=
         pushFeed(framer.name + ' framed ' + victim.name + (isBank ? ' · mirror' : ''), isBank)
       }
     }
-    if (shard && shardEvs.length) handleShardEvents(shardEvs, p)
+    if (shard && shardEvs.length) { handleShardEvents(shardEvs, p); drama.events(shardEvs, p, agents, view, opts.reduced) }
   }
 
   function updateMirrorHud(p: Person) {
@@ -1358,16 +1379,17 @@ let round=newRound(),use=false,jumpBuffer=0,lastRound=0,lastFade=0,previousTime=
           : h === 'light_ballroom' ? 'Hold E · Light'
           : h === 'stop_to_fit' || h === 'stop_to_light' ? 'Stop · Hold E'
           : h === 'go_ballroom' ? 'Upstairs · Ballroom' : '')
-      if (prompt.textContent !== hintText) prompt.textContent = hintText
+      if (prompt.textContent !== forHands(hintText)) prompt.textContent = forHands(hintText)
       prompt.hidden = !show || !hintText || p.raised || danger
       const instruction = !show || danger ? ''
         : p.light > 0 || p.fit > 0 ? 'Hold E  ·  Move to cancel'
         : p.raised ? 'Hold steady  ·  Move to cancel' : tips?.line || ''
       const line = $('instruction')
-      if (line.textContent !== instruction) line.textContent = instruction
-      const warning = tips?.warning || (danger ? 'In their mirror  ·  Move!' :
+      if (line.textContent !== forHands(instruction)) line.textContent = forHands(instruction)
+      const warning = danger && canBluff(p) ? 'In their mirror  ·  Move, or Q to leave a double'
+        : tips?.warning || (danger ? 'In their mirror  ·  Move!' :
         p.immune ? 'Protected  ·  ' + Math.ceil(p.immune / HZ) + 's' : '')
-      if ($('warning').textContent !== warning) $('warning').textContent = warning
+      if ($('warning').textContent !== forHands(warning)) $('warning').textContent = forHands(warning)
     } else {
       $('mirrorHud').hidden = true
       $('crest').hidden = false
@@ -1487,6 +1509,7 @@ let round=newRound(),use=false,jumpBuffer=0,lastRound=0,lastFade=0,previousTime=
  function frame(now:number){
   if(!active||!view)return
   const dt=Math.max(.001,Math.min((now-tLast)/1000,.18));tLast=now
+  controls.poll(dt)
   if((panel.open||isHostPaused())&&!link){
    musicDirector.update(sound,{active:true,paused:true,lobby:false,shardRace:isShardMode(),ballroomLighting:false,roundEnded:round.phase==="results",alone:agents.length<=1,hasTargetInView:false,raised:false,locking:false,danger:false,caughtThisTick:false,roomName:$('place').textContent||'',nowMs:now})
    requestAnimationFrame(frame);return
@@ -1530,8 +1553,10 @@ let round=newRound(),use=false,jumpBuffer=0,lastRound=0,lastFade=0,previousTime=
   if(p&&(!link||link.status==='live')){
    if(arrival){$('arrival').hidden=true;arrival=false;started=performance.now()}
       const shard = isShardMode()
+      const seen = drama.people(agents, round)
+      drama.frame(p, agents, round, view, dt, round.phase === 'playing' && !link?.house?.holdSeconds, opts.reduced)
       const aim = view.draw(
-        p, agents, yaw, dt,
+        p, seen, yaw, dt,
         keys.has('ShiftLeft') || keys.has('ShiftRight'),
         opts.reduced, round.open, round.looted, round.phase === 'playing',
         shard, round.shard?.shards ?? [], round.shard?.apertureGrowth ?? false,
@@ -1580,7 +1605,7 @@ let round=newRound(),use=false,jumpBuffer=0,lastRound=0,lastFade=0,previousTime=
             (lock ? '' : 'Right drag  Look     ') + (agents.length > 1 ? 'E  Use     J  Jump     Stand still + ' + (opts.toggle ? 'tap' : 'hold') + ' Space     Tab  Scores     ' : ' E  Use    J  Jump    [  ]  Visit rooms     ') + 'M  Map     P  Menu'
         }
       }
-      const other = agents.find(v => v.id === aim?.target), mark = $('mark')
+      const other = seen.find(v => v.id === aim?.target), mark = $('mark')
       const focus = other && aim ? view.focus(p, other, aim.via) : null
       mark.hidden = !focus || overlayBlocking(); $('bead').hidden = !!focus || overlayBlocking()
       mark.classList.toggle('mirror', !!aim && aim.via >= 0)

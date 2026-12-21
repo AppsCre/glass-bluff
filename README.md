@@ -2,7 +2,7 @@
 
 [Play offline](Glass%20Bluff.html) · [Online setup](#private-houses) · [Upload sheet](UPLOAD.md) · [Title loop](evidence/title-loop.mp4) · [Gameplay captures](evidence/glass/live/)
 
-Porcelain guests race to rebuild their hand mirrors in a candlelit manor. Grab glass, fit it, then light your whole mirror in the upstairs Ballroom, while rivals frame you directly or through wall mirrors to knock pieces loose.
+Porcelain guests race to rebuild their hand mirrors in a candlelit manor. Grab glass, fit it, then light your whole mirror in the upstairs Ballroom, while rivals frame you directly or through wall mirrors to knock pieces loose. Leave a porcelain double and watch whoever frames it shatter it.
 
 Open **Glass Bluff.html** in a desktop browser with WebGL 2. Choose **Shard Race**, pick Plum, Cobalt or Amber, then **Race 3 bots** or **Duel 1 bot**. The standalone file includes bots, music and art. Playing with friends needs the room server.
 
@@ -14,7 +14,13 @@ Open **Glass Bluff.html** in a desktop browser with WebGL 2. Choose **Shard Race
 
 1. **Find your reflection.** Press **E** at the glowing starter glass, then stand still and hold **E** to fit it. Your face appears in the glass.
 2. **Fit three more pieces.** Use the same controls for each. Upstairs opens after the first piece or 25 seconds. A rival who frames you knocks loose the glass you carry; a wall-mirror catch can break off a fitted piece when your hands are empty. Pick up dropped glass before someone else does.
-3. **Light the mirror.** With three pieces fitted, stand in the golden light in the upstairs Ballroom and hold **E** for 1.5 seconds. At 3:30 the most pieces fitted wins.
+3. **Light the mirror.** With three pieces fitted, stand in the golden light in the upstairs Ballroom and hold **E** for 2.5 seconds. Anyone can stop you, and the mirror remembers half of what you had. At 3:30 the most pieces fitted wins.
+
+**Every portrait pays.** The guest you frame is dazzled (slower, unable to raise) and you get four seconds of speed.
+
+**The Bluff.** Press **Q** to leave a porcelain double where you stand and vanish for a moment. A rival who frames the double shatters it, is dazzled for longer and drops their glass. It returns every 16 seconds.
+
+**The house stirs** at 0:30 and every 38 seconds after, with a three-second warning. **Candles Out** darkens the manor. **Gilded Glass** puts a piece worth two on the floor. In the **Silver Hour** any portrait breaks a fitted piece. Results hand out Master Bluffer, Sharpest Eye and Light Fingers.
 
 | Action | Control |
 | --- | --- |
@@ -23,6 +29,9 @@ Open **Glass Bluff.html** in a desktop browser with WebGL 2. Choose **Shard Race
 | Change camera | V for eye level or follow view |
 | Pick up, fit or light | Tap E to pick up, hold E while stationary to fit or light |
 | Frame a rival | Stand still and hold Space or left click for 0.6 seconds. Move to cancel |
+| Bluff | Q |
+| Gamepad | Sticks move and look, A jump, X use, triggers frame, B or RB bluff, Y map, Start menu (menus still need a pointer) |
+| Touch | Left stick moves (push to the rim to run), drag elsewhere to look, Frame, Use, Jump and Bluff buttons |
 | Jump, map, standings, menu | J, M, hold Tab, P or Escape |
 
 **Points Soirée** keeps the original three-minute scoring game: +1 for a direct catch, +3 through a wall mirror. **More ways to play** has Explore alone, a full house of 31 bots and the Silver Salon duel. Bots walk to glass and pause after each piece, so a solo race lasts about a minute and a half.
@@ -76,7 +85,7 @@ The command uses public examples and calls only the [pricing estimate API](https
 
 - `npm run offline` checks TypeScript and rebuilds the served client and standalone HTML.
 - `node --experimental-strip-types --test apps/client/src/house/guidance.test.ts` checks the Shard Race tips and replay behavior.
-- `npm test` runs 43 gameplay tests. `npm run test:rooms` runs four socket suites including 32 links, host handoff, reconnection, shard theft, victory and rematch.
+- `npm test` runs 57 gameplay tests. `npm run test:rooms` runs four socket suites including 32 links, host handoff, reconnection, shard theft, victory and rematch.
 - With Playwright available to Node and Chrome installed, run `GLASS_OUT=evidence/glass/live node tools/shard-3act.cjs` for the four-session race, music transitions and Points regression. Run `node tools/integrated-offline.cjs` for the offline guest, music, camera, map, mute and portrait checks.
 - `node tools/glass.mjs` uses Playwright and Chrome to stage the game camera with bloom disabled. It checks the four seats, three ejections, landing coordinates and pickup cleanup. Compare [cradle](evidence/glass/finish-A.jpg), [parquet](evidence/glass/finish-B.jpg), [7.6 m starter](evidence/glass/finish-far.jpg), [crossing guests](evidence/glass/finish-cross.jpg), [carpet](evidence/glass/finish-rug.jpg), [carry](evidence/glass/finish-held.jpg) and [fit](evidence/glass/finish-fit.jpg).
 - Captures show [the first reflection](evidence/glass/live/02-mirror-alive.jpg), [upstairs opening](evidence/glass/live/03-upstairs-lights-on.jpg), [Ballroom lighting](evidence/glass/live/04-ballroom-lighting.jpg) and [victory](evidence/glass/live/05-ballroom-win-mirror.jpg). Local socket tests measure protocol behavior. They do not establish public capacity or performance on 32 physical devices.

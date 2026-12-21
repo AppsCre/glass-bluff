@@ -1,10 +1,27 @@
 # Shard Race — 3-Act Build & Playtest Guide
 
-The integrated edition lives on `integration/shard-manor`. Shard Race is the main title action. Points Soirée remains available separately. Online rounds and rematches start from the host’s private house with a three-second countdown.
+Shard Race is the main title action. Points Soirée remains available separately. Online rounds and rematches start from the host’s private house with a three-second countdown.
 
 **"Build a mirror, then try to get away with winning in front of everybody."**
 
 ---
+
+## Bluffs, portraits and house stirs
+
+| Rule | Value (`packages/manor`) |
+|---|---|
+| Portrait | victim dazed 2.5 s (0.62x pace, cannot raise); framer rushes 4 s |
+| Bluff (`Q`) | double stands 8 s, owner unseen 1.2 s, cooldown 16 s, needs a starter center |
+| Framing a double | it shatters; the framer is dazed 3.5 s and drops carried glass |
+| First stir / every | 30 s / 38 s, with a 3 s warning |
+| Candles Out | 11 s of dark; bots only seek rivals within 7 m |
+| Gilded Glass | one piece worth two fits, gone after 18 s if ignored |
+| Silver Hour | 13 s where direct catches also break fitted pieces |
+| Ballroom lighting | 2.5 s, drops any protection, keeps half its progress when interrupted |
+
+Network protocol is version 6. The rooms server and the client must be built from the same commit.
+
+In 40 simulated 4-bot races all 40 finished in the Ballroom, averaging 96 s (61 to 139 s), with about 5 interrupted lightings per race. This is bot play, not a human playtest.
 
 ## The 3-Act Match Loop
 
@@ -30,7 +47,7 @@ The integrated edition lives on `integration/shard-manor`. Shard Race is the mai
 - Upfront cue: **`Complete your mirror. Light it in the Ballroom.`**
 - Completing `3/3` outer pieces triggers a house-wide cue (`<Name> has a whole mirror · Stop them in the Ballroom!`) with **no wallhack marker tracking the leader**.
 - **Ballroom** (Room 16, Upper Floor, `0, 4.8, 14.0`) has **3 wide doorways** (North from Upper Landing, West from Guest Chamber, East from Bathing Room), **2 separate staircases** (Grand Stair + Service Stair), and **Wall Mirror 14** right on its north wall reflecting straight onto the chandelier skylight!
-- Hold `E` stationary inside the golden Ballroom skylight for **1.50 s** (`45` ticks):
+- Hold `E` stationary inside the golden Ballroom skylight for **2.50 s** (`75` ticks):
   - Starting the channel fires a house-wide golden bell cue (`<Name> is lighting the mirror in the Ballroom!`).
   - **Direct catch** interrupts the attempt while leaving the `3/3` mirror intact to retry.
   - **Wall-mirror catch** (e.g., Ballroom Mirror 14) interrupts AND knocks 1 fitted outer piece loose (`3/3 → 2/3`) right onto the Ballroom floor!
@@ -55,7 +72,7 @@ HOST=127.0.0.1 npm start
 # Open http://127.0.0.1:8787/ -> Shard Race -> Play with friends (or Race 3 bots solo)
 ```
 
-Bots now walk to glass and pause after each fitted piece (`BOT_REST` in `packages/manor/shards.ts`). The 4-bot test averages about 90 s per race, up from 39 s. The table below predates that change.
+Bots walk to glass and pause after each fitted piece (`BOT_REST` in `packages/manor/shards.ts`). The table below predates that change and the rules above.
 
 ### Original mode branch scripted 4-bot benchmark (10 rounds each — strictly separate from human playtests)
 | Variant (4 Bots) | Ballroom Finishes | Avg Round | First Center | All 4 Equipped | First Outer | Drops/Rnd | Fitted Breaks/Rnd | Steals/Rnd |

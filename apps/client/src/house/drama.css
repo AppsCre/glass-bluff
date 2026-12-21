@@ -1,0 +1,40 @@
+/* Shard Race: cracks, speed, stirs, the Bluff and the victory shot. */
+#cracks,#speedLines{position:absolute;inset:0;pointer-events:none;z-index:1}
+#cracks svg{width:100%;height:100%;display:block}
+#cracks path{fill:none;stroke:#eaffff;stroke-width:1.2px;stroke-opacity:.46;vector-effect:non-scaling-stroke;filter:drop-shadow(1px 1px 0 #0a2a38)}
+#speedLines{background:repeating-conic-gradient(from 0deg,transparent 0 4deg,#d9fff41f 4.4deg 4.8deg,transparent 5.2deg 11deg);
+ -webkit-mask-image:radial-gradient(ellipse at center,transparent 38%,#000 82%);mask-image:radial-gradient(ellipse at center,transparent 38%,#000 82%);
+ animation:rushSpin .5s steps(6) infinite}
+@keyframes rushSpin{to{transform:scale(1.03) rotate(3deg)}}
+#stirBanner{position:absolute;left:50%;top:calc(3.7vh + 6em);transform:translateX(-50%);pointer-events:none;white-space:nowrap;z-index:2;
+ font:700 .9em 'Cinzel',serif;letter-spacing:.14em;color:#ffe9b6;padding:.4em 1.2em;border-block:1px solid #e5b763;
+ background:linear-gradient(90deg,transparent,#2a1d0cf0 20% 80%,transparent);animation:stirIn .45s cubic-bezier(.16,.84,.28,1)}
+#stirBanner.candles{color:#cfe0ff;border-color:#7d9be0;background:linear-gradient(90deg,transparent,#070d24f4 20% 80%,transparent)}
+#stirBanner.silver{color:#f1fbff;border-color:#bfe8f2;background:linear-gradient(90deg,transparent,#24414ef2 20% 80%,transparent)}
+#stirBanner.winner{top:auto;bottom:14%;font-size:1.7em;padding:.55em 1.8em}
+@keyframes stirIn{from{opacity:0;letter-spacing:.5em}}
+#stateTag{position:absolute;left:50%;top:65%;transform:translateX(-50%);pointer-events:none;font:700 .82em 'Cinzel',serif;letter-spacing:.3em;text-transform:uppercase;text-shadow:0 2px 8px #000}
+#stateTag.dazzled{color:#ffb9a8}
+#stateTag.rush{color:#a5fff0}
+#bluffChip{position:absolute;right:2.6vw;bottom:9vh;width:4.6em;height:4.6em;border-radius:50%;padding:0;pointer-events:auto;z-index:3;cursor:pointer;
+ display:grid;place-content:center;gap:.05em;text-align:center;border:1px solid #e3bd79;color:#f6e7c4;background:#08242cd9;box-shadow:0 4px 18px #02060eaa;touch-action:none}
+#bluffChip[hidden]{display:none}
+#bluffChip b{font:700 1.25em 'Cinzel',serif;line-height:1}
+#bluffChip span{font-size:.68em;letter-spacing:.14em;text-transform:uppercase}
+#bluffChip i{position:absolute;inset:-1px;border-radius:50%;background:conic-gradient(#020a10d0 var(--cool,0deg),transparent 0)}
+#bluffChip.ready{box-shadow:0 0 18px #82eee0aa,0 4px 18px #02060eaa;border-color:#9ff5e8}
+#awards{list-style:none;display:flex;flex-wrap:wrap;justify-content:center;gap:.6em;margin:.9em 0 0;padding:0}
+#awards[hidden]{display:none}
+#awards li{display:grid;min-width:11em;padding:.55em .9em;border:1px solid #c6a46e88;background:#0b2c33cc}
+#awards small{font:700 .68em 'Cinzel',serif;letter-spacing:.14em;text-transform:uppercase;color:#e3bd79}
+#awards b{font-size:1.15em;color:#ffefc8}
+#awards span{font-size:.78em;opacity:.8}
+/* The winner gets the screen to themselves before the results card arrives. */
+#manor.cinema #results{animation:resultsIn .7s ease 3.6s both}
+@keyframes resultsIn{from{opacity:0;visibility:hidden}to{opacity:1;visibility:visible}}
+#manor.cinema #guest,#manor.cinema #north,#manor.cinema #mark,#manor.cinema #bead,#manor.cinema #prompt,#manor.cinema #raceGoal,#manor.cinema #shardCompass{opacity:0}
+#manor.cinema #stirBanner.winner{z-index:3}
+#manor.candles #place{color:#cfe0ff}
+body.reduced #speedLines,body.reduced #stirBanner{animation:none}
+@media(prefers-reduced-motion:reduce){#speedLines,#stirBanner{animation:none}}
+@media(max-width:740px){#stirBanner{font-size:.74em;top:calc(3.7vh + 6.4em)}#bluffChip{bottom:24vh}}
