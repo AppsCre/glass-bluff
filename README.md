@@ -73,7 +73,7 @@ Run `sh atelier/glass.sh` with Node 22 and Blender 5.2 on PATH to regenerate the
 
 The title loop is filmed from the game itself with `node tools/title-loop.mjs frames` (Playwright and Chrome; a virtual clock makes every frame exact). The winner painting is [legacy.webp](apps/client/src/house/legacy.webp), generated from the figurine references. The cover is [salon.webp](apps/client/public/salon.webp).
 
-The waiting room plays `dir2-calm`. Racing uses `manor-bed`, with `manor-pressure` during sustained locks and Ballroom lighting. Points keeps its own score. Nearby footstep and third-party glass sounds check line of sight. **P** opens music, effects, ambience and mute controls. The seven recorded tracks are included in the standalone build. Only regenerating the music via `npm run music` needs the original AiStudios MP3s and FFmpeg.
+The waiting room plays `dir2-calm`. Racing uses `manor-bed`, with `manor-pressure` during sustained locks and Ballroom lighting. Points keeps its own score. Nearby footstep and third-party glass sounds check line of sight. **P** opens the menu; **Settings** there has the music, effects, ambience and mute controls. The seven recorded tracks are included in the standalone build. Only regenerating the music via `npm run music` needs the original AiStudios MP3s and FFmpeg.
 
 ## Trailer pricing
 

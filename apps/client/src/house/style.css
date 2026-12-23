@@ -258,16 +258,12 @@ body.reduced #mirrorHud.carrying .loose{animation:none}
  padding:.42em 1.8em;background:linear-gradient(90deg,transparent,#07191dd1 12%,#07191dd1 88%,transparent)}
 #manor:has(#mirrorHud:not([hidden])) #warning:not(:empty)+#instruction{display:block;width:fit-content;margin:auto}
 #prompt{white-space:normal}
+/* One slider width, so the Settings page lines up. */
+#houseDialog input[type=range]{width:60%;padding:.2em 0}
 @keyframes inscription{from{opacity:0}to{opacity:1}}
 .reduced #raceGoal{animation:none}
 @media(max-height:540px),(max-width:640px){
  #raceGoal{top:calc(3.7vh + 5.4em);font-size:.9em;padding:.25em 1em}
  #raceGoal b{letter-spacing:.04em}
  #manor:has(#mirrorHud:not([hidden])) #instruction:not(:empty){font-size:1em;padding:.25em .75em}
-}
-#houseDialog:has([data-house="replayGuide"]) label{padding:.42em 0}
-#houseDialog:has([data-house="replayGuide"]) input[type=range]{width:60%;padding:.2em 0}
-@media(max-height:760px){
- #houseDialog:has([data-house="replayGuide"]) p{margin:.4em auto}
- #houseDialog:has([data-house="replayGuide"]) button.quiet{padding:.28em;margin:.15em auto}
 }

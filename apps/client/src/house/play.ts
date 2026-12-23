@@ -114,7 +114,7 @@ export function installHouse(sound:Sound,opts:Options,apply:()=>void,legacy:()=>
   '<div id="prompt" hidden></div>'+
   '<div id="holdBanner" hidden role="status"></div>'+
   '<section id="countdownOverlay" hidden aria-live="assertive"><div class="countdown-card"><small id="countdownRound"></small><div id="countdownNum">3</div><p>Get ready</p></div></section>'+
-  '<section id="pauseOverlay" hidden><div class="overlay-card"><small id="pauseEyebrow"></small><h2>Paused by host</h2><p id="pauseSub"></p><p id="pauseNotice" class="notice-line" role="status"></p><div id="pauseHostActions" class="action-row"></div><div class="action-row secondary-row"><button type="button" data-house="pause">Settings</button><button type="button" data-house="quit" class="danger-quiet">Leave house</button></div></div></section>'+
+  '<section id="pauseOverlay" hidden><div class="overlay-card"><small id="pauseEyebrow"></small><h2>Paused by host</h2><p id="pauseSub"></p><p id="pauseNotice" class="notice-line" role="status"></p><div id="pauseHostActions" class="action-row"></div><div class="action-row secondary-row"><button type="button" data-house="pause-settings">Settings</button><button type="button" data-house="quit" class="danger-quiet">Leave house</button></div></div></section>'+
   '<section id="houseOverlay" hidden><div class="overlay-card lobby-card">'+
    '<small id="lobbyEyebrow"></small><h2 id="lobbyHeading"></h2>'+
    '<p id="lobbyMeta" class="meta-line"></p>'+
@@ -123,7 +123,7 @@ export function installHouse(sound:Sound,opts:Options,apply:()=>void,legacy:()=>
    '<div class="roster-section guest-book"><div class="roster-head"><span>Guest book</span><span id="rosterCount"></span></div><ul id="rosterList" class="roster-list"></ul></div>'+
    '<div class="invite-box"><small id="lobbyInviteLabel"></small><div class="invite-row"><input id="lobbyInviteInput" aria-label="House invitation" readonly><button type="button" data-house="copy-lobby">Copy invite</button></div></div>'+
    '<div id="lobbyPrimaryActions" class="action-row"></div>'+
-   '<div class="action-row secondary-row"><button type="button" data-house="pause">Settings</button><button type="button" data-house="quit" class="danger-quiet">Leave house</button></div>'+
+   '<div class="action-row secondary-row"><button type="button" data-house="pause-settings">Settings</button><button type="button" data-house="quit" class="danger-quiet">Leave house</button></div>'+
   '</div></section>'+
   '<section id="results" hidden><div class="results-card">'+
    '<small id="resultHeading"></small><div id="winMirror" hidden>'+winningMirrorSvg+'</div><h2 id="victor"></h2><p id="resultSub" class="result-sub"></p><p id="resultSpoil" class="result-sub" hidden></p>'+
@@ -147,7 +147,7 @@ export function installHouse(sound:Sound,opts:Options,apply:()=>void,legacy:()=>
  const panel=document.createElement('dialog')
  panel.id='houseDialog';panel.setAttribute('aria-labelledby','houseHeading');document.body.append(panel)
  const canvas=$<HTMLCanvasElement>('houseview')
- let view:View|undefined,active=false,panelMode='',link:ManorLink|undefined,pos:Person|undefined
+ let view:View|undefined,active=false,panelMode='',pausePage='main',link:ManorLink|undefined,pos:Person|undefined
  let agents:Person[]=[],me=1,yaw=0,latched=false,mouse=false,drag=false,danger=false
  let tLast=0,bank=0,foot=0,portraitTimer=0,started=0,lastRaise=false,netStatus='',mapOpen=false
  let message='',stamp='',netReady=false,arrival=false,sensitivity=1
@@ -243,41 +243,54 @@ let round=newRound(),use=false,jumpBuffer=0,lastRound=0,lastFade=0,previousTime=
    '<div class="confirm-row"><button type="button" data-house="close" autofocus>Cancel</button><button type="button" data-house="host-end-confirm" class="danger-btn">End round early</button></div>')
   panel.querySelector<HTMLButtonElement>('[autofocus]')?.focus()
  }
- function pause(){
-  if(!active||panel.open)return
-    const shard = isShardMode()
-    const devBlock = devFlag && shard && !link
-      ? '<label>Dev damage rule<select id="devDamage"><option value="wall-breaks-fitted" ' + (shardDamageRule === 'wall-breaks-fitted' ? 'selected' : '') + '>Wall catches break fitted</option><option value="loose-only" ' + (shardDamageRule === 'loose-only' ? 'selected' : '') + '>Loose glass only (baseline)</option></select></label>' +
-        '<label>Dev wider glass per fit<input type="checkbox" id="devGrowth" ' + (shardApertureGrowth ? 'checked' : '') + '></label>' +
-        '<label>Dev upstairs lights rollout<input type="checkbox" id="devUpstairs" ' + (shardUpstairsEnabled ? 'checked' : '') + '></label>'
-      : ''
-  const online=!!link
-  const host=!!link?.isHost
-  const activePhase=round.phase==='playing'||round.phase==='paused'||round.phase==='countdown'
-  const hostSection=online&&host&&activePhase?
-   '<div class="host-box"><small>Host</small>'+
-    (round.phase==='playing'?button('host-pause','Pause for everyone','primary'):
-     round.phase==='paused'?button('host-resume','Resume for everyone','primary'):'')+
-    button('host-end','End round early','danger-outline')+
-   '</div>':''
-  modal('pause',online?'Menu':'Paused',
-   (online?'<p>The game keeps going while this is open.</p>'+
-    '<div class="invite-box compact"><small>'+esc(inviteLabel(link!.linkKind))+'</small><div class="invite-row"><input id="houseURL" aria-label="Invitation" readonly>'+button('copy','Copy invite')+'</div></div>':'')+
-   hostSection+
-   '<p><b>WASD</b> move · <b>Shift</b> run · Mouse or <b>← →</b> turn<br>Wheel zoom · <b>V</b> camera · <b>M</b> map · Hold <b>Tab</b> for standings</p>'+
-      (touring() ? '<label>Visit a room<select id="visit">' + rooms.map((v, i) => '<option value="' + i + '" ' + (roomId(pos!.x, pos!.y, pos!.z) === i ? 'selected' : '') + '>' + v + '</option>').join('') + '</select></label>' + button('visit', 'Visit selected room') :
-        shard ? '<p>Tap <b>E</b> for glass. Stand still and hold <b>E</b> to fit the center, then three more pieces. Hold <b>E</b> in the upstairs Ballroom light to win.<br>Stand still and ' + (opts.toggle?'tap':'hold') + ' <b>Space</b> to frame a rival. Every portrait dazzles them and speeds you up. Watch for reflections in wall mirrors.<br><b>Q</b> leaves a porcelain double and hides you for a moment. Whoever frames the double is the one who shatters it.</p>' + button('replayGuide','Replay Shard Race hints','quiet') :
-   '<p>Most points in 3 minutes wins. Stand still and hold <b>Space</b> on a rival: +1, or +3 through a wall mirror. Catch someone every 30 seconds or you fade and lose 2 points. <b>E</b> use · <b>J</b> jump.</p>')+
-      devBlock +
-   '<label>Camera speed<input id="speed" type="range" min=".3" max="2" step=".1" value="'+sensitivity+'"></label>'+
-   '<label>Effects<input id="houseSfx" type="range" min="0" max="100" value="'+opts.volume+'"></label>'+
-   '<label>Music<input id="houseMusic" type="range" min="0" max="100" value="'+opts.music+'"></label>'+
-   '<label>Ambience<input id="houseAmbience" type="range" min="0" max="100" value="'+opts.ambience+'"></label>'+
-   '<label>Reduce motion<input type="checkbox" id="gently" '+(opts.reduced?'checked':'')+'></label>'+
-   '<label>Mute sound<input type="checkbox" id="quietly" '+(opts.mute?'checked':'')+'></label>'+
-   button('resume',online?'Close menu':'Resume','primary')+button('quit',online?'Leave house':'Exit to title','quiet danger-quiet'))
-  panel.querySelector<HTMLButtonElement>('[data-house="resume"]')?.focus({preventScroll:true})
-  if(link)$<HTMLInputElement>('houseURL').value=link.link||link.code
+ // One short menu, with the rules and the sliders a step behind it.
+ function pause(page:'main'|'help'|'settings'='main'){
+  if(!active||(panel.open&&panelMode!=='pause'))return
+  const shard=isShardMode(),online=!!link
+  pausePage=page
+  if(page==='help'){
+   modal('pause','How to Play',
+    '<p><b>WASD</b> move · <b>Shift</b> run · Mouse or <b>← →</b> turn<br>Wheel zoom · <b>V</b> camera · <b>M</b> map · Hold <b>Tab</b> for standings</p>'+
+    (touring()?'<p><b>E</b> use · <b>J</b> jump · <b>[ ]</b> visit rooms</p>':
+     shard?'<p>Tap <b>E</b> for glass. Stand still and hold <b>E</b> to fit the center, then three more pieces. Hold <b>E</b> in the upstairs Ballroom light to win.</p>'+
+      '<p>Stand still and '+(opts.toggle?'tap':'hold')+' <b>Space</b> to frame a rival. Every portrait dazzles them and speeds you up. Watch for reflections in wall mirrors.</p>'+
+      '<p><b>Q</b> leaves a porcelain double and hides you for a moment. Whoever frames the double is the one who shatters it.</p>'+
+      button('replayGuide','Replay Shard Race hints','quiet'):
+     '<p>Most points in 3 minutes wins. Stand still and hold <b>Space</b> on a rival: +1, or +3 through a wall mirror. Catch someone every 30 seconds or you fade and lose 2 points. <b>E</b> use · <b>J</b> jump.</p>')+
+    button('pause-main','Back','primary'))
+  }else if(page==='settings'){
+   const devBlock = devFlag && shard && !link
+    ? '<label>Dev damage rule<select id="devDamage"><option value="wall-breaks-fitted" ' + (shardDamageRule === 'wall-breaks-fitted' ? 'selected' : '') + '>Wall catches break fitted</option><option value="loose-only" ' + (shardDamageRule === 'loose-only' ? 'selected' : '') + '>Loose glass only (baseline)</option></select></label>' +
+      '<label>Dev wider glass per fit<input type="checkbox" id="devGrowth" ' + (shardApertureGrowth ? 'checked' : '') + '></label>' +
+      '<label>Dev upstairs lights rollout<input type="checkbox" id="devUpstairs" ' + (shardUpstairsEnabled ? 'checked' : '') + '></label>'
+    : ''
+   modal('pause','Settings',
+    devBlock+
+    '<label>Camera speed<input id="speed" type="range" min=".3" max="2" step=".1" value="'+sensitivity+'"></label>'+
+    '<label>Effects<input id="houseSfx" type="range" min="0" max="100" value="'+opts.volume+'"></label>'+
+    '<label>Music<input id="houseMusic" type="range" min="0" max="100" value="'+opts.music+'"></label>'+
+    '<label>Ambience<input id="houseAmbience" type="range" min="0" max="100" value="'+opts.ambience+'"></label>'+
+    '<label>Reduce motion<input type="checkbox" id="gently" '+(opts.reduced?'checked':'')+'></label>'+
+    '<label>Mute sound<input type="checkbox" id="quietly" '+(opts.mute?'checked':'')+'></label>'+
+    button('pause-main','Back','primary'))
+  }else{
+   const activePhase=round.phase==='playing'||round.phase==='paused'||round.phase==='countdown'
+   const hostSection=online&&link!.isHost&&activePhase?
+    '<div class="host-box"><small>Host</small>'+
+     (round.phase==='playing'?button('host-pause','Pause for everyone','primary'):
+      round.phase==='paused'?button('host-resume','Resume for everyone','primary'):'')+
+     button('host-end','End round early','danger-outline')+
+    '</div>':''
+   modal('pause',online?'Menu':'Paused',
+    (online?'<p>The game keeps going while this is open.</p>'+
+     '<div class="invite-box compact"><small>'+esc(inviteLabel(link!.linkKind))+'</small><div class="invite-row"><input id="houseURL" aria-label="Invitation" readonly>'+button('copy','Copy invite')+'</div></div>':'')+
+    hostSection+
+    (touring()?'<label>Visit a room<select id="visit">'+rooms.map((v,i)=>'<option value="'+i+'" '+(roomId(pos!.x,pos!.y,pos!.z)===i?'selected':'')+'>'+v+'</option>').join('')+'</select></label>'+button('visit','Visit selected room'):'')+
+    button('resume',online?'Close menu':'Resume','primary')+button('pause-help','How to Play')+button('pause-settings','Settings')+
+    button('quit',online?'Leave house':'Exit to title','quiet danger-quiet'))
+   if(link)$<HTMLInputElement>('houseURL').value=link.link||link.code
+  }
+  panel.querySelector<HTMLButtonElement>('[data-house="resume"],[data-house="pause-main"]')?.focus({preventScroll:true})
  }
  function savedName(){
   try{return (localStorage.getItem('manor.name')||'').trim()}catch{return ''}
@@ -458,6 +471,9 @@ let round=newRound(),use=false,jumpBuffer=0,lastRound=0,lastFade=0,previousTime=
    b.textContent = 'Hints restored'
   }
   if(a==='pause')pause()
+  if(a==='pause-main')pause('main')
+  if(a==='pause-help')pause('help')
+  if(a==='pause-settings')pause('settings')
   if(a==='quit')quit(true)
   if(a==='close'||a==='resume'){
    const wasParty=panelMode==='party'
@@ -535,6 +551,7 @@ let round=newRound(),use=false,jumpBuffer=0,lastRound=0,lastFade=0,previousTime=
  panel.oncancel=e=>{
   e.preventDefault()
   if(panelMode==='error')quit(true)
+  else if(panelMode==='pause'&&pausePage!=='main')pause('main')
   else{
    const wasParty=panelMode==='party'
    dismiss()
